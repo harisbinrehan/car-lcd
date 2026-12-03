@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- suggesting the owner's phone hotspot to Android (Settings > Internet from the phone) -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission"
         xmlns:tools="http://schemas.android.com/tools" />
@@ -54,6 +57,21 @@
         <activity
             android:windowSoftInputMode="stateHidden|adjustPan"
             android:name=".AppsActivity"
+            android:launchMode="singleTop"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|navigation" />
+
+        <activity
+            android:windowSoftInputMode="stateHidden|adjustPan"
+            android:name=".SettingsActivity"
+            android:launchMode="singleTop"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|navigation" />
+
+        <activity
+            android:name=".DriveActivity"
             android:launchMode="singleTop"
             android:exported="false"
             android:screenOrientation="sensorLandscape"

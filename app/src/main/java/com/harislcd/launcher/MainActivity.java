@@ -68,11 +68,13 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private TextView txtTime, txtAmpm, txtGreeting, txtDate, txtSpeed, txtHeadingCard, txtHeadingDeg;
     private TextView txtTemp, txtCond, txtHigh, txtLow;
     private CompassView compass;
+    private HomeExtras extras;
 
     private final Runnable clockTick = new Runnable() {
         @Override public void run() {
             updateClock();
             refreshNowPlaying();
+            if (extras != null) extras.tick();
             ui.postDelayed(this, 1000);
         }
     };
@@ -123,6 +125,28 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             }
         }
         setupNowPlaying();
+        extras = new HomeExtras(this);
+        // a tap on the speed opens the trip computer
+        if (txtSpeed != null) {
+            txtSpeed.setOnClickListener(v -> startActivity(new Intent(this, DriveActivity.class)));
+            // a single digit is too small a target for a finger in a moving car: its touch area is at least 96 x 72 dp
+            final View sp = txtSpeed;
+            sp.post(() -> {
+                android.graphics.Rect r = new android.graphics.Rect(0, 0, sp.getWidth(), sp.getHeight());
+                r.inset(-Math.max(0, (dp(96) - r.width()) / 2), -Math.max(0, (dp(72) - r.height()) / 2));
+                // the delegate goes on the first parent the grown area fits in (a wrap_content parent clips touches)
+                android.view.ViewGroup host = (android.view.ViewGroup) sp.getParent();
+                android.graphics.Rect inHost = new android.graphics.Rect(r);
+                host.offsetDescendantRectToMyCoords(sp, inHost);
+                while ((inHost.left < 0 || inHost.top < 0 || inHost.right > host.getWidth() || inHost.bottom > host.getHeight())
+                        && host.getParent() instanceof android.view.ViewGroup && host.getId() != android.R.id.content) {
+                    host = (android.view.ViewGroup) host.getParent();
+                    inHost.set(r);
+                    host.offsetDescendantRectToMyCoords(sp, inHost);
+                }
+                host.setTouchDelegate(new android.view.TouchDelegate(inHost, sp));
+            });
+        }
 
         // rail
         launchOn(R.id.item_music, PKG_MUSIC);
@@ -252,8 +276,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         player = best;
         String title = "Nothing playing", sub = "Tap play to open Music";
         boolean playing = false;
+        MediaMetadata md = null;
         if (best != null) {
-            MediaMetadata md = best.getMetadata();
+            md = best.getMetadata();
             CharSequence t = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_TITLE);
             if ((t == null || t.length() == 0) && md != null) t = md.getText(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
             CharSequence a = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ARTIST);
@@ -267,6 +292,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             PlaybackState st = best.getPlaybackState();
             playing = st != null && st.getState() == PlaybackState.STATE_PLAYING;
         }
+        if (extras != null) extras.setArt(art(md), title);
         String key = title + "|" + sub + "|" + playing;
         if (key.equals(npShown)) return;
         npShown = key;
@@ -274,6 +300,16 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         npTitle.setText(title);
         set(npSub, sub);
         if (npPlay != null) npPlay.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
+    }
+
+    /** The artwork of what is playing, if the app gives one. */
+    private static android.graphics.Bitmap art(MediaMetadata md) {
+        if (md == null) return null;
+        for (String k : new String[]{MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON}) {
+            android.graphics.Bitmap b = md.getBitmap(k);
+            if (b != null && b.getWidth() > 1) return b;
+        }
+        return null;
     }
 
     private String appLabel(String pkg) {
@@ -345,6 +381,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             lightsStreak = 0;
             Diag.log("lights", "switching to " + (want ? "dark" : "light") + ", mode " + ThemeStore.mode(this)
                     + ", lights signal " + (ThemeStore.lightsOn(this) ? 1 : 0));
+            HomeExtras.captureFade(this);
             ThemeStore.applyNight(this);
         }
     }
@@ -402,7 +439,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         if (compass != null) compass.setPosition(lat, lon);
         if (LocationManager.GPS_PROVIDER.equals(location.getProvider())) {
             Diag.logChange("gps-fix", "gps has a fix");   // the position itself is never written down
-            float kmh = steadySpeed(location.hasSpeed() ? location.getSpeed() * 3.6f : 0f);
+            float raw = location.hasSpeed() ? location.getSpeed() * 3.6f : 0f;
+            float kmh = steadySpeed(raw);
+            Trip.onFix(this, location, kmh, raw);
+            ThemeStore.saveSunPlace(this, lat, lon);      // for the sunrise / sunset mode (rounded, never logged)
+            if (extras != null) extras.setSpeed((int) kmh);
             if (shownSpeed != (int) kmh) {
                 shownSpeed = (int) kmh;
                 set(txtSpeed, String.valueOf(shownSpeed));
@@ -487,7 +528,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     protected void onResume() {
         super.onResume();
-        if (!ThemeStore.theme(this).equals(appliedMode)) { recreate(); return; }   // changed on the Themes page
+        if (!ThemeStore.theme(this).equals(appliedMode)) {   // changed on the Themes page
+            HomeExtras.captureFade(this);
+            recreate();
+            return;
+        }
         Diag.log("home", "shown");
         getContentResolver().registerContentObserver(
                 Settings.System.getUriFor(ThemeStore.LIGHTS_SETTING), false, lightsObserver);
@@ -510,6 +555,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (extras != null) extras.release();
+        Trip.save(this);
         ui.removeCallbacksAndMessages(null);
         if (locationManager != null) {
             try { locationManager.removeUpdates(this); } catch (SecurityException ignored) {}

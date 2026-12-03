@@ -1,0 +1,5 @@
+<!-- A tile drawn as an outline only (Lagoon). Focused: a thick ring in the text colour. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true"><shape android:shape="rectangle"><solid android:color="?attr/cGlow"/><stroke android:width="3dp" android:color="?attr/cFg"/><corners android:radius="18dp"/></shape></item>
+    <item><ripple android:color="#33808080"><item><shape android:shape="rectangle"><solid android:color="#00000000"/><stroke android:width="1.5dp" android:color="?attr/cAccent"/><corners android:radius="18dp"/></shape></item></ripple></item>
+</selector>

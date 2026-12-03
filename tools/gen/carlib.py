@@ -13,6 +13,9 @@
 #                        only when the lamp is lit in the picture: recess [x,y,rx,ry], spill [x,y,rx,ry]
 #   spills               optional [x,y,rx,ry,strength]: lamp glow lying on the paint, to be taken off
 #   body_ref             a patch of plain paint [x0,y0,x1,y1] (gives the paint's tint)
+#   ground               optional: footprint = the car's shadow on the ground in the picture's perspective
+#                        (far front, near front, near rear, far rear tyre) and contacts = [x,y,rx,ry] under each
+#                        visible tyre; without it the shadow is a level ellipse
 #   wheel_f, wheel_r     rim centre c, radii rx/ry and lean (tilt, degrees)
 #   mirror               head polygon, turn strip + bulb, hinge, sill (the direction in which the door's
 #                        lines run behind the head: the gap is filled by carrying pixels along it; a
@@ -26,13 +29,18 @@ PICTURES = ("silver", "sky", "noir", "amber", "crimson", "forest", "violet", "go
 THEMES = {p: p for p in PICTURES}; THEMES["classic"] = "violet"
 # themes added later reuse one of the nine pictures
 THEMES.update(nordic="gold", midnight="noir", mocha="sky", carbon="crimson")
+# the ten themes of 2.11 (their colours are in palettes.py)
+NEW = ("glass", "halo", "nocturne", "wave", "lagoon", "trail", "tonal", "panorama", "dusk", "campfire")
+THEMES.update({k: "forest" for k in NEW})
 # 2026-11-26: the owner chose one car for every theme, the "forest" picture. The other pictures and their
 # geometry stay in this folder; to give a theme its own picture again, take it out of this line.
 THEMES = {k: "forest" for k in list(THEMES)}
 # the slot each theme's layout gives the car (dp); the car with its shadow margins is fitted inside it
 BOX = {"silver": (590, 430), "sky": (760, 410), "noir": (740, 450), "amber": (690, 380), "crimson": (640, 400),
        "forest": (680, 380), "violet": (700, 400), "gold": (620, 400), "ivory": (640, 400), "classic": (520, 300),
-       "nordic": (640, 440), "midnight": (720, 390), "mocha": (700, 470), "carbon": (600, 400)}
+       "nordic": (640, 440), "midnight": (720, 390), "mocha": (700, 470), "carbon": (600, 400),
+       "glass": (740, 420), "halo": (700, 420), "nocturne": (620, 400), "wave": (760, 440), "lagoon": (700, 420),
+       "trail": (740, 420), "tonal": (700, 400), "panorama": (720, 400), "dusk": (720, 420), "campfire": (620, 400)}
 MS, MT, MB = 24, 8, 46                                           # margins around the car: room for the shadow
 Y3 = np.array([0.299, 0.587, 0.114], np.float32)
 

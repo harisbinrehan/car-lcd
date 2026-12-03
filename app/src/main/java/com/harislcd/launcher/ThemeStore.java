@@ -28,10 +28,21 @@ final class ThemeStore {
             {"midnight", "Midnight"},
             {"mocha", "Mocha"},
             {"carbon", "Carbon"},
+            // 2.11: ten themes after the world's best-loved interfaces (tools/gen/palettes.py says which)
+            {"glass", "Glass"},
+            {"halo", "Halo"},
+            {"nocturne", "Nocturne"},
+            {"wave", "Wave"},
+            {"lagoon", "Lagoon"},
+            {"trail", "Trail"},
+            {"tonal", "Tonal"},
+            {"panorama", "Panorama"},
+            {"dusk", "Dusk"},
+            {"campfire", "Campfire"},
     };
 
-    /** auto = follow the car's lights, light, dark */
-    static final String[] MODES = {"auto", "light", "dark"};
+    /** auto = follow the car's lights, sun = dark from sunset to sunrise, light, dark */
+    static final String[] MODES = {"auto", "sun", "light", "dark"};
 
     /**
      * The unit's MCU reports the parking/head lights in this system setting:
@@ -49,7 +60,74 @@ final class ThemeStore {
             prefs(c).edit().putString("mode", t).putString("theme", "classic").apply();
             return "classic";
         }
-        return t;
+        return label(t) == null ? "classic" : t;
+    }
+
+    static String label(String key) {
+        for (String[] t : THEMES) if (t[0].equals(key)) return t[1];
+        return null;
+    }
+
+    // ---------- favourite and deleted themes ----------
+
+    static java.util.Set<String> favourites(Context c) { return new java.util.HashSet<>(prefs(c).getStringSet("theme_favs", new java.util.HashSet<>())); }
+
+    static java.util.Set<String> deleted(Context c) { return new java.util.HashSet<>(prefs(c).getStringSet("theme_deleted", new java.util.HashSet<>())); }
+
+    static boolean toggleFavourite(Context c, String key) {
+        java.util.Set<String> f = favourites(c);
+        boolean now = !f.remove(key);
+        if (now) f.add(key);
+        prefs(c).edit().putStringSet("theme_favs", f).apply();
+        return now;
+    }
+
+    /** Hides a theme from the Themes page. The theme in use cannot be deleted, so at least one always stays. */
+    static boolean delete(Context c, String key) {
+        if (key.equals(theme(c))) return false;
+        java.util.Set<String> d = deleted(c);
+        d.add(key);
+        java.util.Set<String> f = favourites(c);
+        if (f.remove(key)) prefs(c).edit().putStringSet("theme_favs", f).apply();
+        prefs(c).edit().putStringSet("theme_deleted", d).apply();
+        return true;
+    }
+
+    /** Brings every deleted theme back; returns how many there were. */
+    static int restoreAll(Context c) {
+        int n = deleted(c).size();
+        prefs(c).edit().remove("theme_deleted").apply();
+        return n;
+    }
+
+    /** The themes the Themes page shows: favourites first, then the rest, each group in the usual order. */
+    static java.util.List<String[]> shown(Context c) {
+        java.util.Set<String> f = favourites(c), d = deleted(c);
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        for (String[] t : THEMES) if (f.contains(t[0]) && !d.contains(t[0])) out.add(t);
+        for (String[] t : THEMES) if (!f.contains(t[0]) && !d.contains(t[0])) out.add(t);
+        return out;
+    }
+
+    // ---------- feature switches (the Car LCD settings page) ----------
+
+    static boolean flag(Context c, String key, boolean def) { return prefs(c).getBoolean(key, def); }
+
+    static void setFlag(Context c, String key, boolean on) { prefs(c).edit().putBoolean(key, on).apply(); }
+
+    static int speedLimit(Context c) { return prefs(c).getInt("speed_limit", 0); }   // km/h, 0 = no warning
+
+    static void setSpeedLimit(Context c, int kmh) { prefs(c).edit().putInt("speed_limit", kmh).apply(); }
+
+    /**
+     * Where the sun is worked out for: the last GPS position, rounded to about 10 km (that is plenty for
+     * sunrise and sunset). Kept on the unit only and never logged.
+     */
+    static void saveSunPlace(Context c, double lat, double lon) {
+        float la = Math.round(lat * 10) / 10f, lo = Math.round(lon * 10) / 10f;
+        SharedPreferences p = prefs(c);
+        if (p.getFloat("sun_lat", 999f) != la || p.getFloat("sun_lon", 999f) != lo)
+            p.edit().putFloat("sun_lat", la).putFloat("sun_lon", lo).apply();
     }
 
     static void saveTheme(Context c, String theme) { prefs(c).edit().putString("theme", theme).apply(); }
@@ -81,6 +159,16 @@ final class ThemeStore {
             case "midnight": return R.style.Theme_CarLCD_Midnight;
             case "mocha": return R.style.Theme_CarLCD_Mocha;
             case "carbon": return R.style.Theme_CarLCD_Carbon;
+            case "glass": return R.style.Theme_CarLCD_Glass;
+            case "halo": return R.style.Theme_CarLCD_Halo;
+            case "nocturne": return R.style.Theme_CarLCD_Nocturne;
+            case "wave": return R.style.Theme_CarLCD_Wave;
+            case "lagoon": return R.style.Theme_CarLCD_Lagoon;
+            case "trail": return R.style.Theme_CarLCD_Trail;
+            case "tonal": return R.style.Theme_CarLCD_Tonal;
+            case "panorama": return R.style.Theme_CarLCD_Panorama;
+            case "dusk": return R.style.Theme_CarLCD_Dusk;
+            case "campfire": return R.style.Theme_CarLCD_Campfire;
             default: return R.style.Theme_CarLCD;
         }
     }
@@ -101,6 +189,16 @@ final class ThemeStore {
             case "midnight": return R.layout.activity_main_midnight;
             case "mocha": return R.layout.activity_main_mocha;
             case "carbon": return R.layout.activity_main_carbon;
+            case "glass": return R.layout.activity_main_glass;
+            case "halo": return R.layout.activity_main_halo;
+            case "nocturne": return R.layout.activity_main_nocturne;
+            case "wave": return R.layout.activity_main_wave;
+            case "lagoon": return R.layout.activity_main_lagoon;
+            case "trail": return R.layout.activity_main_trail;
+            case "tonal": return R.layout.activity_main_tonal;
+            case "panorama": return R.layout.activity_main_panorama;
+            case "dusk": return R.layout.activity_main_dusk;
+            case "campfire": return R.layout.activity_main_campfire;
             default: return R.layout.activity_main;
         }
     }
@@ -109,9 +207,15 @@ final class ThemeStore {
         return Settings.System.getInt(c.getContentResolver(), LIGHTS_SETTING, 0) == 1;
     }
 
-    /** Auto follows the car's lights: lights on = dark, lights off = light. */
+    /** Auto follows the car's lights (lights on = dark), sun is dark between sunset and sunrise. */
     static boolean isDark(Context c) {
         String m = mode(c);
+        if (m.equals("sun")) {
+            SharedPreferences p = prefs(c);
+            float la = p.getFloat("sun_lat", 999f), lo = p.getFloat("sun_lon", 999f);
+            if (la == 999f) { la = 31.5f; lo = 74.4f; }   // the city-level default until GPS has had a fix
+            return Sun.isNight(la, lo, System.currentTimeMillis());
+        }
         return m.equals("auto") ? lightsOn(c) : m.equals("dark");
     }
 

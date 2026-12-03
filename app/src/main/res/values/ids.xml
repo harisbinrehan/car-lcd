@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- a view's own alpha, kept while night dimming lowers it -->
+    <item name="dim_alpha" type="id" />
+    <item name="ambient_glow" type="id" />
+</resources>

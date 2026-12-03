@@ -67,8 +67,12 @@ Developer options on the unit: long-press **Settings** in this launcher.
   blip doesn't flip the theme). GPS speed is smoothed (`steadySpeed`) to stop 0/1 flicker.
   Weather from Open-Meteo (`WeatherClient`, no API key). Now Playing via
   `MediaSessionManager.getActiveSessions` + `MediaListener` (a NotificationListenerService).
-- `ThemeStore` — 14 themes x light/dark; modes `auto` / `light` / `dark`; prefs file `carlcd`
-  (keys `theme`, `mode`, `favourites`); maps theme to style and layout.
+- `ThemeStore` — 24 themes x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
+  `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
+  prefs file `carlcd` (keys `theme`, `mode`, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature
+  switches `f_dim` `f_focus` `f_fade` `f_glow` `f_chime`, `speed_limit`); maps theme to style and layout.
+  Favourite themes come first on the Themes page; a deleted theme is only hidden (the one in use cannot be
+  deleted) and "Restore deleted themes" on the settings page brings them all back.
 - `Scale` — overrides density so every screen behaves like 1280x648 dp; fontScale fixed at 1.
 - `CarView` — the static car with tap zones: lights toggle (auto 9 s cycle resumes 10 s after a tap),
   mirror fold (the head swings up about its hinge against the window), wheels spin, indicators flash
@@ -94,11 +98,29 @@ Developer options on the unit: long-press **Settings** in this launcher.
 - `CompassActivity` — the big compass: the same dial at 520 dp, the heading in large letters, the Qibla
   bearing and "Turn left/right N°". Starts from the heading and position the home screen passes in, then
   listens to GPS (and the rotation sensor where there is one) itself. A tap on the dial or Back closes it.
-- `ThemesActivity` — theme cards with previews + mode pills. `AppsActivity` — all apps, search,
-  favourites (star tap, touch-hold, or hold OK on a remote).
+- `ThemesActivity` — theme cards with previews, a star and a delete button each, + mode pills and the
+  Settings pill. `SettingsActivity` — Car LCD's own settings (the home Settings tile still opens the unit's):
+  restore deleted themes, speed warning limit + chime, feature switches, phone hotspot, version/update check,
+  Send report. `DriveActivity` — trip computer and last parked spot (a tap on the speed opens it; the speed's
+  touch area is grown to 96x72 dp with a TouchDelegate). `Ui` — shared pills/headers for these code-built pages.
+  `AppsActivity` — all apps, search, favourites (star tap, touch-hold, or hold OK on a remote).
+- `HomeExtras` — the home screen's 2.11 extras, ticked once a second by `MainActivity`: speed turns red over
+  `speed_limit` (optional chime), night dimming (car lights on + moving: everything but speed and clock to 30%,
+  the views' own alpha kept in tag `dim_alpha`), driving focus (>=10 km/h for 3 s: Apps/Themes/Settings go
+  INVISIBLE so nothing jumps, track title 12% larger; back after 5 s stopped), the cross-fade (a RGB_565
+  snapshot of the content taken before `recreate()`/`applyNight`, faded out over the new screen) and the
+  album-art glow (most colourful hue of the artwork along the bottom edge and on the play button; the art also
+  fills `np_art` where a layout has one).
+- `Trip` — trip computer from GPS fixes (distance, drive time, average, top; new trip after 4 h standing) and
+  the parked spot (kept at every stop of 5 s, because the unit switches off with the ignition). Prefs `trip_*`,
+  `park_*`; never logged.
+- `Hotspot` — the owner's phone hotspot as a `WifiNetworkSuggestion` (Android asks once to allow it; an app
+  cannot switch networks itself). Prefs `hs_ssid`/`hs_pass`, never logged. Untested on the unit with wireless
+  Android Auto, which keeps the unit's Wi-Fi busy.
 
-Resources: theme colours are attributes (`values/attrs.xml`: cFg, cAccent, cCard, ...) defined per
-theme in `values/theme_colors.xml` and `values-night/theme_colors.xml`. Car images, overlays and
+Resources: theme colours are attributes (`values/attrs.xml`: cFg, cAccent, cCard, ..., cAccent2) defined per
+theme in `values/theme_colors.xml` and `values-night/theme_colors.xml` (the first 14, hand-written) and in the
+generated `theme_colors_more.xml` / `themes_more.xml` (the 10 of 2.11, from `tools/gen/palettes.py`). Car images, overlays and
 theme previews live in `drawable-nodpi/` (dark previews in `drawable-night-nodpi/`).
 
 ## In-app updates (GitHub Releases)
@@ -145,6 +167,9 @@ theme previews live in `drawable-nodpi/` (dark previews in `drawable-night-nodpi
 ## Generated files — do not hand-edit
 `tools/gen/` regenerates them; change the generator and rerun (run from `tools/gen`, it reads
 `sizes.json` etc. from the current folder):
+- `palettes.py <res>` → colours and styles of the 10 themes of 2.11 (Glass, Halo, Nocturne, Wave, Lagoon,
+  Trail, Tonal, Panorama, Dusk, Campfire; each inspired by a well-known interface, named neutrally). It fails
+  the run if fg < 7:1, fg2 < 4.5:1 or an accent < 3:1 on its card.
 - Nine car pictures, `cut_<picture>.png` (cut out of the owner's mockups, plates blanked, lamps on). Each
   has its geometry in `geo_<picture>.json`, in that picture's pixels (lamps, indicator sections, fog
   lamps, wheels, mirror outline, hinge and fill directions; the format is described at the top of
@@ -153,18 +178,20 @@ theme previews live in `drawable-nodpi/` (dark previews in `drawable-night-nodpi
   at the end of `THEMES`); the other eight pictures and their geometry stay as spares. `cut_premium.png`
   + `geo_premium.json` (the single studio picture 2.3 to 2.5 used) are kept as a spare. Needs Pillow,
   numpy, opencv.
-- `cars.py <res>` → `car_<theme>.png` (lamps **off**, derived) and `lights_<theme>.png` (the picture's real
+- `cars.py <res>` → `car_<theme>.png` (lamps **off**, derived, on a ground shadow; with `ground` in the geo file
+  the shadow follows the picture's perspective: before 2.11 it was a level ellipse and the higher rear tyre
+  floated above it, so the back of the car looked lifted) and `lights_<theme>.png` (the picture's real
   lit pixels; fully faded in it is the original). Fog lamps are not lit; they are only the indicator
   tap points.
 - `parts.py <res> <javaDir>` → `wheel_f/r`, `mirror`, `mirrorlit`, `mirrorbg`, `blink` overlays + `CarParts.java`.
   Indicators are the lamp's own pixels turned amber, not painted blobs; the fog lamps do not flash.
-- `layouts.py <res>` → `activity_main_<theme>.xml` for 13 themes and the stage block of the classic `activity_main.xml`.
+- `layouts.py <res>` → `activity_main_<theme>.xml` for 23 themes and the stage block of the classic `activity_main.xml`.
   Icon-only buttons (`mini`) are 60 dp to touch; Now Playing uses 72 dp previous/next and an 84 dp play.
 Theme previews are screenshots of the real screens from the emulator (`sweep.sh light|dark <themes>`),
 with the 24 px status bar and 48 px navigation bar cropped off and scaled to 480x243; light ones go in
 `drawable-nodpi/`, dark ones in `drawable-night-nodpi/`. Redo them whenever a layout or car changes.
-Adding a theme: colours in both `theme_colors.xml`, a style in `themes.xml`, three entries in
-`ThemeStore`, a layout block in `layouts.py`, a picture and slot in `carlib.py`, then previews.
+Adding a theme: a palette in `palettes.py`, three entries in `ThemeStore`, a layout block in `layouts.py`,
+a slot in `BOX` and the key in `NEW` in `carlib.py`, rerun cars/parts/palettes/layouts, then previews.
 
 ## Testing
 - Emulator AVD: 1280x720 @ 160 dpi, Android 30 google_apis arm64 (`emulator-5554`, headless works).
@@ -199,7 +226,11 @@ machine-specific paths.
 - Never commit or push without the owner approving that specific commit/push.
 - No `Co-Authored-By: Claude` (or any Claude attribution) in commit messages or PRs.
 
-## Open requests (as of 2026-11-26)
+## Open requests (as of 2026-12-03)
+- Internet while wireless Android Auto is connected: 2.11 adds the hotspot suggestion (Settings > Internet from
+  the phone). Check on the unit whether it can stay on the phone's hotspot while wireless Android Auto runs;
+  if not, try the phone's Bluetooth internet sharing (the settings page links to Bluetooth settings).
+- Album-art glow and the parked spot are only tested on the emulator; check them with real media and a drive.
 - Clock on the unit is wrong — investigate (time zone / format on the unit vs. the app).
 - Remote diagnostics: built as "Send report" (see Bug reports above). The owner still has to create the
   report key and the first release carrying it has to reach the unit.

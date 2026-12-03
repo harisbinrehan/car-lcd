@@ -15,6 +15,7 @@
         <item name="cMuted">@color/muted</item><item name="cAccent">@color/accent</item><item name="cOnAccent">#FFFFFFFF</item>
         <item name="cGlow">@color/glow</item><item name="cDial">@color/compass_dial</item>
         <item name="cTick">@color/compass_tick</item><item name="cTick2">@color/compass_tick_minor</item>
+        <item name="cAccent2">?attr/cAccent</item>
     </style>
     <style name="Theme.CarLCD.Crimson">
         <item name="cScreenTop">@color/crimson_cScreenTop</item>

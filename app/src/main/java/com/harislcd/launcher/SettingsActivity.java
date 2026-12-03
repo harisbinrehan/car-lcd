@@ -1,0 +1,265 @@
+package com.harislcd.launcher;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+
+/**
+ * Car LCD's own settings (the Settings tile on the home screen still opens the unit's settings). Opened from
+ * the Themes page. Deleted themes, the driving aids, the look, the phone hotspot, updates and bug reports.
+ */
+public class SettingsActivity extends AppCompatActivity {
+
+    // switch key, label, what it does, on by default
+    static final Object[][] SWITCHES = {
+            {"f_dim", "Night dimming", "With the car's lights on and the car moving, everything but the speed and the clock dims.", true},
+            {"f_focus", "Driving focus", "Above 10 km/h, Apps, Themes and Settings step aside and Now Playing gets bigger.", true},
+            {"f_fade", "Smooth changes", "Theme and light / dark changes fade over instead of jumping.", true},
+            {"f_glow", "Album-art glow", "A soft light along the bottom of the screen in the colour of the song's artwork.", true},
+            {"f_chime", "Speed warning sound", "A short chime when the car goes over the speed limit above.", false},
+    };
+    static final int[] LIMITS = {0, 60, 80, 100, 120, 140};
+
+    private LinearLayout page;
+    private TextView net;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable netTick = new Runnable() {
+        @Override public void run() { if (net != null) net.setText(Hotspot.status(SettingsActivity.this)); ui.postDelayed(this, 3000); }
+    };
+
+    private int dp(float v) { return Ui.dp(this, v); }
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Scale.wrap(base)); }
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        setTheme(ThemeStore.style(ThemeStore.theme(this)));
+        ThemeStore.applyNight(this);
+        super.onCreate(savedInstanceState);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundResource(R.drawable.screen_bg);
+        root.setPadding(dp(28), dp(16), dp(28), 0);
+        root.addView(Ui.header(this, "CAR LCD SETTINGS"));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(0, dp(4), 0, dp(24));
+        scroll.addView(page);
+        root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        setContentView(root);
+        build();
+    }
+
+    @Override protected void onResume() { super.onResume(); ui.post(netTick); Updater.continueIfWaiting(this); }
+
+    @Override protected void onPause() { super.onPause(); ui.removeCallbacks(netTick); }
+
+    private void build() {
+        page.removeAllViews();
+        // two columns: themes and driving on the left, look, internet and the app on the right
+        LinearLayout cols = new LinearLayout(this);
+        LinearLayout left = column(), right = column();
+        cols.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        rp.setMargins(dp(18), 0, 0, 0);
+        cols.addView(right, rp);
+        page.addView(cols);
+
+        // ---- themes
+        LinearLayout themes = card(left, "Themes");
+        int gone = ThemeStore.deleted(this).size();
+        TextView restore = Ui.pill(this, gone == 0 ? "No deleted themes" : "Restore deleted themes (" + gone + ")", false);
+        restore.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_restore, 0, 0, 0);
+        restore.setCompoundDrawablePadding(dp(10));
+        restore.setEnabled(gone > 0);
+        restore.setAlpha(gone > 0 ? 1f : 0.55f);
+        restore.setOnClickListener(v -> {
+            int n = ThemeStore.restoreAll(this);
+            Diag.log("settings", "restored " + n + " themes");
+            Toast.makeText(this, n + (n == 1 ? " theme is back" : " themes are back") + " on the Themes page", Toast.LENGTH_LONG).show();
+            build();
+        });
+        themes.addView(restore, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56)));
+
+        // ---- driving
+        LinearLayout drive = card(left, "Driving");
+        drive.addView(Ui.text(this, "Speed warning: the speed turns red above", 17, R.attr.cFg));
+        LinearLayout limits = new LinearLayout(this);
+        limits.setPadding(0, dp(10), 0, dp(6));
+        int limit = ThemeStore.speedLimit(this);
+        for (int i = 0; i < LIMITS.length; i++) {
+            final int l = LIMITS[i];
+            TextView p = Ui.pill(this, l == 0 ? "Off" : l + "", l == limit);
+            p.setOnClickListener(v -> { ThemeStore.setSpeedLimit(this, l); Diag.log("settings", "speed limit " + l); build(); });
+            limits.addView(p, Ui.pillParams(this, i == 0 ? 0 : 8));
+        }
+        limits.addView(Ui.text(this, "km/h", 16, R.attr.cMuted), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        ((LinearLayout.LayoutParams) limits.getChildAt(limits.getChildCount() - 1).getLayoutParams()).setMargins(dp(10), dp(16), 0, 0);
+        drive.addView(limits);
+        for (Object[] s : SWITCHES) if (s[0].equals("f_chime") || s[0].equals("f_dim") || s[0].equals("f_focus")) toggle(drive, s);
+        TextView trip = Ui.pill(this, "Trip computer and parked spot", false);
+        trip.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_nav, 0, 0, 0);
+        trip.setCompoundDrawablePadding(dp(10));
+        trip.setOnClickListener(v -> startActivity(new Intent(this, DriveActivity.class)));
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56));
+        tp.setMargins(0, dp(10), 0, 0);
+        drive.addView(trip, tp);
+
+        // ---- look
+        LinearLayout look = card(right, "Look");
+        for (Object[] s : SWITCHES) if (s[0].equals("f_fade") || s[0].equals("f_glow")) toggle(look, s);
+
+        // ---- internet through the phone
+        LinearLayout inet = card(right, "Internet from the phone");
+        net = Ui.text(this, Hotspot.status(this), 17, R.attr.cFg);
+        inet.addView(net);
+        TextView how = Ui.text(this, "Turn on the phone's hotspot and enter its name and password once. The unit then joins it "
+                + "by itself whenever it can (the first time, Android asks you to allow it). With wireless Android Auto the "
+                + "unit's Wi-Fi is busy with the phone, so this may only work while Android Auto is not connected; the "
+                + "phone's Bluetooth internet sharing is the other way to try.", 14, R.attr.cMuted);
+        how.setPadding(0, dp(6), 0, dp(10));
+        inet.addView(how);
+        EditText ssid = field("Hotspot name", false);
+        ssid.setText(Hotspot.name(this));
+        inet.addView(ssid, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56)));
+        EditText pass = field(Hotspot.hasPassword(this) ? "Password (saved; type to change)" : "Password", true);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56));
+        fp.setMargins(0, dp(8), 0, 0);
+        inet.addView(pass, fp);
+        LinearLayout btns = new LinearLayout(this);
+        btns.setPadding(0, dp(10), 0, 0);
+        TextView save = Ui.pill(this, "Save and join", true);
+        save.setOnClickListener(v -> {
+            String err = Hotspot.save(this, ssid.getText().toString(), pass.getText().toString());
+            pass.setText("");
+            Toast.makeText(this, err == null ? (ssid.getText().toString().trim().isEmpty() ? "Hotspot removed"
+                    : "Saved. The unit joins it when it is in range.") : "Couldn't save: " + err, Toast.LENGTH_LONG).show();
+            build();
+        });
+        btns.addView(save, Ui.pillParams(this, 0));
+        TextView wifi = Ui.pill(this, "Wi-Fi settings", false);
+        wifi.setOnClickListener(v -> openSystem(android.provider.Settings.ACTION_WIFI_SETTINGS));
+        btns.addView(wifi, Ui.pillParams(this, 10));
+        TextView bt = Ui.pill(this, "Bluetooth settings", false);
+        bt.setOnClickListener(v -> openSystem(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS));
+        btns.addView(bt, Ui.pillParams(this, 10));
+        inet.addView(btns);
+
+        // ---- the app
+        LinearLayout app = card(right, "App");
+        LinearLayout ab = new LinearLayout(this);
+        TextView ver = Ui.pill(this, "Version " + Updater.installedName(this) + "  ·  Check for updates", false);
+        ver.setOnClickListener(v -> {
+            ver.setText("Checking…");
+            Updater.check(this, (newer, err) -> {
+                ver.setText("Version " + Updater.installedName(this) + "  ·  Check for updates");
+                if (isFinishing()) return;
+                if (newer != null) Updater.offer(this, newer);
+                else Toast.makeText(this, err != null ? "Couldn't check: " + err
+                        : "You have the latest version (" + Updater.installedName(this) + ")", Toast.LENGTH_LONG).show();
+            });
+        });
+        ab.addView(ver, Ui.pillParams(this, 0));
+        // sends the app's diary (see Diag) so a bug can be looked at
+        TextView rep = Ui.pill(this, "Send report", false);
+        rep.setOnClickListener(v -> {
+            if (!rep.getText().toString().equals("Send report")) return;   // one is already on its way
+            rep.setText("Sending…");
+            Diag.send(this, (sent, err) -> {
+                rep.setText("Send report");
+                Toast.makeText(getApplicationContext(), sent != null ? "Report sent (" + sent + ")"
+                        : "Couldn't send the report: " + err, Toast.LENGTH_LONG).show();
+            });
+        });
+        ab.addView(rep, Ui.pillParams(this, 10));
+        app.addView(ab);
+    }
+
+    private LinearLayout column() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        return c;
+    }
+
+    private LinearLayout card(LinearLayout parent, String title) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(22), dp(16), dp(22), dp(18));
+        c.setBackgroundResource(R.drawable.card_bg);
+        TextView t = Ui.text(this, title.toUpperCase(java.util.Locale.US), 13, R.attr.cMuted);
+        t.setLetterSpacing(0.16f);
+        t.setPadding(0, 0, 0, dp(10));
+        c.addView(t);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(12), 0, 0);
+        parent.addView(c, lp);
+        return c;
+    }
+
+    /** A row: name and explanation on the left, an On / Off pill on the right (the whole row is one stop for the remote). */
+    private void toggle(LinearLayout parent, Object[] s) {
+        final String key = (String) s[0];
+        boolean on = ThemeStore.flag(this, key, (Boolean) s[3]);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10), dp(8), dp(8), dp(8));
+        row.setBackgroundResource(R.drawable.focus_bg);
+        row.setFocusable(true);
+        row.setClickable(true);
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(Ui.text(this, (String) s[1], 18, R.attr.cFg));
+        TextView d = Ui.text(this, (String) s[2], 14, R.attr.cMuted);
+        d.setPadding(0, dp(2), dp(12), 0);
+        words.addView(d);
+        row.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView pill = Ui.pill(this, on ? "On" : "Off", on);
+        pill.setFocusable(false);
+        pill.setClickable(false);
+        row.addView(pill, new LinearLayout.LayoutParams(dp(84), dp(48)));
+        row.setOnClickListener(v -> {
+            ThemeStore.setFlag(this, key, !on);
+            Diag.log("settings", key + (on ? " off" : " on"));
+            build();
+            View again = page.findViewWithTag(key);
+            if (again != null) again.requestFocus();
+        });
+        row.setTag(key);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(4), 0, 0);
+        parent.addView(row, lp);
+    }
+
+    private EditText field(String hint, boolean secret) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setSingleLine(true);
+        e.setTextSize(17);
+        e.setTextColor(ThemeStore.color(this, R.attr.cFg));
+        e.setHintTextColor(ThemeStore.color(this, R.attr.cMuted));
+        e.setPadding(dp(16), 0, dp(16), 0);
+        e.setBackground(Ui.focusable(this, ThemeStore.color(this, R.attr.cTile), 14, 1, ThemeStore.color(this, R.attr.cHair)));
+        e.setInputType(secret ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_CLASS_TEXT);
+        e.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_ACTION_DONE);
+        return e;
+    }
+
+    private void openSystem(String action) {
+        try { startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Exception e) { Toast.makeText(this, "Not available on this unit", Toast.LENGTH_SHORT).show(); }
+    }
+}

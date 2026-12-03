@@ -1,0 +1,2 @@
+<!-- A card with a heavy ink outline (Trail). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="?attr/cCard"/><stroke android:width="2dp" android:color="?attr/cHair"/><corners android:radius="16dp"/></shape>

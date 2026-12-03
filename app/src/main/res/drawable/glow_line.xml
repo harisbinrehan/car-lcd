@@ -1,0 +1,2 @@
+<!-- A soft accent light along an edge (Halo). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><gradient android:angle="0" android:startColor="#00000000" android:centerColor="?attr/cAccent" android:endColor="#00000000"/></shape>

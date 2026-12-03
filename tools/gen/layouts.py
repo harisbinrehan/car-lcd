@@ -77,7 +77,7 @@ def nptv(id,text,size,color,extra=""):
     return f'<TextView android:id="@+id/{id}" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="{text}" android:textSize="{size}sp" android:textColor="?attr/{color}" {ONE} {extra}/>\n'
 def np(w="0dp",h="match_parent",extra="",wt=True,art=True,bg=None,weight="1",side=72,play=84):
     txt=L([nptv("np_title","Nothing playing",22,"cFg",MED+MARQ),nptv("np_sub","Tap play to start",16,"cMuted",mt(4))],"vertical",w="0dp",extra=f'{W1()} android:layout_marginStart="{14 if art else 4}dp" android:layout_marginEnd="6dp"')
-    pic=[F([I("ic_music",28,extra=GC)],w="54dp",h="54dp",extra='android:background="@drawable/tile_bg"')] if art else []
+    pic=[F([I("ic_music",28,id="np_art",extra=GC)],w="54dp",h="54dp",extra='android:background="@drawable/tile_bg"')] if art else []
     return L(pic+[txt,npbtn("np_prev","ic_prev",side),npplay(play),npbtn("np_next","ic_next",side)],w=w,h=h,id="np_root",
              extra=f'android:gravity="center_vertical" android:minHeight="{play+4}dp" android:background="{bg or BL}" android:clickable="true" android:focusable="false" '+(f'android:layout_weight="{weight}" ' if wt else "")+extra)
 def npcard(extra="",art=False,weight="1.3",side=72,play=84): return np(art=art,weight=weight,side=side,play=play,bg="@drawable/card_focus_bg",extra=f'android:paddingStart="16dp" android:paddingEnd="6dp" {extra}')
@@ -219,6 +219,110 @@ ctop=L([clock(36,18,BOLD),date(16,ms(18)),SP(),wmini('android:layout_marginEnd="
 cmid=L([cleft,F([car("carbon",GC)],w="0dp",h="match_parent",extra=W1()),cright],h="0dp",extra=W1())
 save("carbon",root("L",[ctop,V("match_parent","1dp","?attr/cHair"),cmid,V("match_parent","1dp","?attr/cHair"),
      np(w="match_parent",h="100dp",wt=False,extra='android:paddingStart="16dp" android:paddingEnd="6dp"')]))
+
+
+# ---------- the ten themes of 2.11 ----------
+SERIF='android:fontFamily="serif"'; MONO='android:fontFamily="monospace"'
+def chip(ch,extra=""): return L(ch,w="wrap_content",h="64dp",extra=f'{CARD} android:gravity="center_vertical" android:paddingStart="18dp" android:paddingEnd="18dp" {extra}')
+def hrow(sz=26,dsz=16,extra=""):   # the heading as one line: "NE  45°"
+    return L([T("--",sz,id="txt_heading_card",extra=LIGHT),T("",dsz,"cMuted",id="txt_heading_deg",extra=ms(10))],w="wrap_content",extra=f'android:gravity="center_vertical" {extra}')
+def cellx(k,size=15,bg=BL,extra=""):
+    i,ic,lb=A[k]
+    return L([I(ic,30),T(lb,size,extra=f'{mt(8)} {MED} android:maxLines="1"')],"vertical",w="0dp",h="match_parent",id=i,extra=f'{W1()} android:gravity="center" android:background="{bg}" {CLICK} {extra}')
+def bigspeed(sz,font=LIGHT,extra=""): return T("0",sz,id="txt_speed",extra=f'{font} {extra}')
+def npart(box=190,extra=""):       # a big album-art square (the art itself is set by MainActivity)
+    return F([I("ic_music",72,id="np_art",extra=GC)],w=f"{box}dp",h=f"{box}dp",extra=f'android:background="@drawable/tile_bg" {extra}')
+
+# GLASS: frosted chips along the top, the car in the open, a glass player and a glass dock along the bottom
+gltop=L([clock(52,20),date(16,f'{ms(16)} android:layout_gravity="bottom" android:layout_marginBottom="10dp"'),SP(),
+         chip(speed(36,15)+[div(30,14),compass(52),hrow(22,14,ms(12))]),chip([L([I("ic_sun",28,id="img_weather"),T("--°",24,id="txt_temp",extra=ms(10)),T("",14,"cMuted",id="txt_cond",extra=ms(10))],w="wrap_content",extra='android:gravity="center_vertical"')],ms(10)),
+         mini("theme"),mini("set")],h="76dp",extra='android:gravity="center_vertical"')
+gldock=L([cellx(k) for k in ["radio","bt","aa","eq","yt","music","apps"]],w="0dp",h="match_parent",extra=f'android:layout_weight="1.75" {CARD} {ms(12)} android:paddingStart="6dp" android:paddingEnd="6dp"')
+save("glass",root("L",[gltop,F([car("glass",GC)],h="0dp",extra=W1()),L([npcard(art=True,weight="1.25"),gldock],h="104dp",extra=mt(12))]))
+
+# HALO: black glass; content floats in three columns, the car on a lit floor, a glow line over the app row
+hleft=L([clock(60,22),date(16,mt(4)),V("120dp","1dp","?attr/cHair",mt(24)),L(weather_row(40,34),extra=f'android:gravity="center_vertical" {mt(20)}'),hilo(14,mt(10))],"vertical",w="280dp",h="match_parent",extra='android:gravity="center_vertical" android:paddingStart="12dp"')
+hmid=F([V("640dp","170dp","@drawable/floor_glow",'android:layout_gravity="bottom|center_horizontal"'),car("halo",GC)],w="0dp",h="match_parent",extra=W1())
+hright=L([label("Speed"),L(speed(68),w="wrap_content",extra=f'android:gravity="bottom" {mt(6)}'),compass(96,mt(16)),hrow(26,16,mt(8))],"vertical",w="260dp",h="match_parent",extra='android:gravity="center"')
+save("halo",root("L",[L([hleft,hmid,hright],h="0dp",extra=W1()),
+     np(w="match_parent",h="96dp",wt=False,extra='android:layout_marginStart="170dp" android:layout_marginEnd="170dp" android:paddingStart="12dp"'),
+     V("match_parent","2dp","@drawable/glow_line",f'{mt(6)} android:alpha="0.8"'),
+     L([nav(k,24,15) for k in ["radio","bt","aa","eq","yt","music","apps","theme","set"]],h="66dp")]))
+
+# NOCTURNE: a grid of tiles on the left, the car, a tall instrument panel with a glowing speed on the right
+ngrow=lambda a,b,first: L([sq(a,ic_sz=34,size=16),sq(b,ic_sz=34,size=16,extra=f'{W1()} {ms(12)}')],h="0dp",extra=f'{W1()} '+("" if first else mt(12)))
+ngrid=L([ngrow("radio","bt",True),ngrow("aa","eq",False),ngrow("yt","apps",False)],"vertical",w="300dp",h="match_parent")
+GLOWTXT='android:shadowColor="?attr/cAccent" android:shadowRadius="22" android:shadowDx="0" android:shadowDy="0"'
+npanel=L([clock(46,18,BOLD),date(15,mt(2)),V("match_parent","1dp","?attr/cHair",mt(16)),label("Speed",mt(16)),
+          L([bigspeed(72,LIGHT,GLOWTXT),T("km/h",17,"cMuted",extra=f'{ms(8)} {MED}')],w="wrap_content",extra=f'android:gravity="bottom" {mt(4)}'),
+          L([compass(72),heading(28)],extra=f'android:gravity="center_vertical" {mt(12)}'),wmini(mt(16))],
+         "vertical",w="300dp",h="match_parent",extra=f'{CARD} android:paddingStart="22dp" android:paddingEnd="18dp" android:gravity="center_vertical"')
+nmid=L([ngrid,F([car("nocturne",GC)],w="0dp",h="match_parent",extra=f'{W1()} android:layout_marginStart="12dp" android:layout_marginEnd="12dp"'),npanel],h="0dp",extra=W1())
+save("nocturne",root("L",[nmid,L([npcard(art=True),mini("music"),mini("theme"),mini("set")],h="96dp",extra=f'{mt(12)} android:gravity="center_vertical"')]))
+
+# WAVE: ink-wash calm; a serif clock and a column of cards on the right, the car with the instruments on the left
+wleft=F([car("wave",f'{GC} android:layout_marginBottom="20dp"'),
+         L([mini("music"),mini("theme"),mini("set")],w="wrap_content",extra='android:layout_gravity="top|start"'),
+         L(speed(48)+[div(36,18),compass(64),heading(26)],w="wrap_content",extra='android:layout_gravity="bottom|start" android:gravity="center_vertical" android:layout_marginStart="10dp"')],w="0dp",h="match_parent",extra=W1())
+wtiles=lambda ks,first: L([row(k,w="0dp",h="match_parent",extra=f'{W1()} {ms(0 if n==0 else 10)}',icon=28,size=17,gap=10) for n,k in enumerate(ks)],h="58dp",extra=mt(12 if first else 8))
+wright=L([clock(76,24,SERIF),date(17,f'{mt(2)} {SERIF}'),V("110dp","2dp","?attr/cAccent",mt(16)),
+          L(weather_row(38,32)+[SP(),hilo(14)],extra=f'android:gravity="center_vertical" {mt(16)}'),
+          F([npv(h="match_parent")],h="0dp",extra=f'{W1()} {CARD} {mt(16)}'),wtiles(["radio","bt","aa"],True),wtiles(["eq","yt","apps"],False)],
+         "vertical",w="440dp",h="match_parent",extra=ms(12))
+save("wave",root("L",[wleft,wright],"horizontal"))
+
+# LAGOON: outline tiles; the speed inside a ring on the left, a big compass on the right
+ltop=L([clock(36,18,BOLD),date(16,ms(18)),SP(),wmini('android:layout_marginEnd="10dp"'),mini("music"),mini("theme"),mini("set")],h="60dp",extra='android:gravity="center_vertical" android:paddingStart="8dp"')
+lring=F([L([bigspeed(80),T("km/h",17,"cMuted",extra=MED)],"vertical",w="wrap_content",extra=f'{GC} android:gravity="center_horizontal"')],w="250dp",h="250dp",extra=f'android:background="@drawable/ring_bg" {GC}')
+lmid=L([F([lring],w="290dp",h="match_parent"),F([car("lagoon",GC)],w="0dp",h="match_parent",extra=W1()),
+        L([compass(130),hrow(28,16,mt(12))],"vertical",w="240dp",h="match_parent",extra='android:gravity="center"')],h="0dp",extra=W1())
+lcells=L([cellx(k,14,"@drawable/outline_bg",'android:layout_marginStart="5dp" android:layout_marginEnd="5dp"') for k in ["radio","bt","aa","eq","yt","apps"]],w="0dp",h="match_parent",extra='android:layout_weight="1.5"')
+save("lagoon",root("L",[ltop,lmid,L([lcells,npcard(ms(12),weight="1.4")],h="104dp",extra=mt(12))]))
+
+# TRAIL: heavy ink outlines; clock, weather and a grid of tiles on the left, the car in one big outlined card
+INK='android:background="@drawable/ink_bg"'
+tgrow=lambda a,b,first: L([sq(a,ic_sz=34,size=16,bg="@drawable/ink_tile_bg"),sq(b,ic_sz=34,size=16,bg="@drawable/ink_tile_bg",extra=f'{W1()} {ms(12)}')],h="0dp",extra=f'{W1()} '+("" if first else mt(12)))
+tleft=L([L([clock(54,20),date(15,mt(2)),L(weather_row(34,28)+[SP(),hilo(13)],extra=f'android:gravity="center_vertical" {mt(12)}')],"vertical",extra=f'{INK} android:padding="18dp"'),
+         L([tgrow("radio","bt",True),tgrow("aa","eq",False),tgrow("yt","apps",False)],"vertical",h="0dp",extra=f'{W1()} {mt(12)}')],"vertical",w="440dp",h="match_parent")
+tright=L([L([title(14,"0.42"),SP(),mini("music"),mini("theme"),mini("set")],h="60dp",extra='android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="6dp"'),
+          F([car("trail",GC)],h="0dp",extra=W1()),
+          L(speed(46)+[div(40,16),compass(62),heading(24),div(40,14),np(art=False)],h="100dp",extra='android:gravity="center_vertical" android:paddingStart="22dp" android:paddingEnd="6dp"')],
+         "vertical",w="0dp",h="match_parent",extra=f'{W1()} {INK} {ms(12)}')
+save("trail",root("L",[tleft,tright],"horizontal"))
+
+# TONAL: an extra-large clock, tonal pills for the player and every app
+tnleft=L([clock(100,26),date(19,mt(4)),L(weather_row(40,34),extra=f'android:gravity="center_vertical" {mt(20)}'),
+          L(speed(48)+[div(36,18),compass(64),heading(26)],extra=f'android:gravity="center_vertical" {mt(20)}')],"vertical",w="400dp",h="match_parent",extra='android:gravity="center_vertical" android:paddingStart="16dp"')
+save("tonal",root("L",[L([tnleft,F([car("tonal",GC)],w="0dp",h="match_parent",extra=W1())],h="0dp",extra=W1()),
+     np(w="match_parent",h="96dp",wt=False,bg="@drawable/pill_card_bg",extra=f'android:paddingStart="22dp" android:paddingEnd="8dp" {mt(12)}'),
+     L([sq(k,ic_sz=30,size=14,bg="@drawable/pill_bg",extra=f'{W1()} '+("" if n==0 else ms(10))) for n,k in enumerate(["radio","bt","aa","eq","yt","music","apps","theme","set"])],h="96dp",extra=mt(12))]))
+
+# PANORAMA: one band of information across the top, a two-colour line under it, the car, a row of every app
+pband=L([L([clock(40,18,BOLD),date(14,mt(2))],"vertical",w="wrap_content"),div(48,18),
+         L([I("ic_sun",32,id="img_weather"),L([T("--°",26,id="txt_temp",extra=MED),T("",13,"cMuted",id="txt_cond")],"vertical",w="wrap_content",extra=ms(10))],w="wrap_content",extra='android:gravity="center_vertical"'),
+         div(48,18)]+speed(40)+[div(48,18),compass(64),heading(24),div(48,12),np(art=False)],
+        h="100dp",extra=f'{CARD} android:gravity="center_vertical" android:paddingStart="22dp" android:paddingEnd="6dp"')
+save("panorama",root("L",[pband,V("match_parent","3dp","@drawable/duo_line",mt(10)),F([car("panorama",GC)],h="0dp",extra=W1()),
+     L([icon(k,box=60,ic_sz=30,size=14) for k in ["radio","bt","aa","eq","yt","music","apps","theme","set"]],h="100dp")]))
+
+# DUSK: soft and muted; a tall player card with big album art on the right
+dleft=L([L([clock(42,18,BOLD),date(16,ms(16)),SP(),wmini()],h="64dp",extra='android:gravity="center_vertical" android:paddingStart="8dp"'),
+         F([car("dusk",GC)],h="0dp",extra=W1()),
+         L([sq(k,ic_sz=30,size=14,extra=f'{W1()} '+("" if n==0 else ms(10))) for n,k in enumerate(["radio","bt","aa","eq","yt","apps"])],h="96dp",extra=mt(12))],
+        "vertical",w="0dp",h="match_parent",extra=W1())
+dright=L([L([SP(),mini("music"),mini("theme"),mini("set")],h="60dp",extra='android:gravity="center_vertical"'),npart(190),npv(mt(8)),
+          V("match_parent","1dp","?attr/cHair",mt(10)),L(speed(40)+[SP(),compass(56),heading(22)],extra=f'android:gravity="center_vertical" {mt(8)}')],
+         "vertical",w="380dp",h="match_parent",extra=f'{CARD} android:gravity="center_horizontal" android:paddingStart="20dp" android:paddingEnd="14dp" android:paddingBottom="12dp" {ms(14)}')
+save("dusk",root("L",[dleft,dright],"horizontal"))
+
+# CAMPFIRE: retro instruments; a speed read-out in a mono face, chunky square tiles
+cfleft=L([label("Speed"),bigspeed(92,f'{MONO} {BOLD}',mt(2)),T("km/h",18,"cMuted",extra=MED),V("80dp","3dp","?attr/cAccent",mt(14)),
+          L([compass(70),heading(26)],w="wrap_content",extra=f'android:gravity="center_vertical" {mt(14)}')],"vertical",w="290dp",h="match_parent",extra=f'{CARD} android:gravity="center_vertical" android:paddingStart="22dp"')
+cfright=L([L([clock(54,20,MONO),date(15,mt(2))],"vertical",extra=f'{CARD} android:padding="16dp"'),
+           L([I("ic_sun",30,id="img_weather"),T("--°",24,id="txt_temp",extra=f'{ms(10)} {MONO}'),T("",14,"cMuted",id="txt_cond",extra=ms(10))],extra=f'android:gravity="center_vertical" {mt(12)} android:paddingStart="8dp"'),
+           F([npv(h="match_parent")],h="0dp",extra=f'{W1()} {CARD} {mt(12)}')],"vertical",w="300dp",h="match_parent")
+save("campfire",root("L",[L([cfleft,F([car("campfire",GC)],w="0dp",h="match_parent",extra=f'{W1()} android:layout_marginStart="12dp" android:layout_marginEnd="12dp"'),cfright],h="0dp",extra=W1()),
+     L([sq(k,ic_sz=36,size=15,extra=f'{W1()} '+("" if n==0 else ms(10))) for n,k in enumerate(["radio","bt","aa","eq","yt","music","apps","theme","set"])],h="110dp",extra=mt(12))]))
 
 p=f"{R}/layout/activity_main.xml"; c=open(p).read()
 w,h=SZ["classic"]

@@ -1,0 +1,2 @@
+<!-- The lit floor under the car (Halo). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval"><gradient android:type="radial" android:gradientRadius="300dp" android:startColor="?attr/cGlow" android:endColor="#00000000"/></shape>

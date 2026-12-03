@@ -1,0 +1,99 @@
+# palettes.py <res>: the colours and styles of the ten themes added in 2.11 (the first fourteen are hand-written
+# in values/theme_colors.xml, values-night/theme_colors.xml and values/themes.xml). Writes
+# values/theme_colors_more.xml, values-night/theme_colors_more.xml and values/themes_more.xml.
+#
+# Each theme is given as bg -> bg2 (screen gradient), card, card border, fg, fg2 (secondary text), accent, accent2,
+# for light and for dark. Every fg is at least 7:1 on its card, every fg2 at least 4.5:1 and every accent at least
+# 3:1 (WCAG 2); check() below fails the run if a change breaks that. Names are neutral on purpose: the comment says
+# what each theme is inspired by, nothing in the app does.
+import sys
+
+KEYS = ("bg", "bg2", "card", "border", "fg", "fg2", "accent", "accent2")
+T = {
+    # Apple's Liquid Glass (iOS 26 / CarPlay): frosted cards over a vivid gradient
+    "glass": dict(label="Glass",
+        light=("#C9D8F2", "#F2D6E6", "#B8FFFFFF", "#D9DEEA", "#0A0A0F", "#3C3C43", "#007AFF", "#C55300"),
+        dark=("#0E1330", "#3A1747", "#1FFFFFFF", "#38FFFFFF", "#FFFFFF", "#C9CCDA", "#64B5FF", "#FFB340"),
+        solid=dict(light="#F7F8FC", dark="#262A45")),       # what the translucent card looks like on the gradient
+    # Mercedes MBUX Hyperscreen: black glass, rose-gold accents, floating content
+    "halo": dict(label="Halo",
+        light=("#F7F4F2", "#ECE5E1", "#FFFFFF", "#E6D5CF", "#15161B", "#474B57", "#A65A47", "#2F5BD3"),
+        dark=("#000000", "#0B1022", "#0D0F17", "#3A2C2A", "#F4F1EE", "#ADB3C2", "#E6A595", "#5A8CFF")),
+    # Dracula / Alucard
+    "nocturne": dict(label="Nocturne",
+        light=("#FFFBEB", "#ECE9DF", "#FFFDF5", "#DEDCCF", "#1F1F1F", "#6C664B", "#A3144D", "#644AC9"),
+        dark=("#282A36", "#191A21", "#343746", "#44475A", "#F8F8F2", "#C0C4DA", "#FF79C6", "#8BE9FD")),
+    # Kanagawa (after Hokusai's Great Wave): Lotus / Wave
+    "wave": dict(label="Wave",
+        light=("#F2ECBC", "#E5DDB0", "#F9F5DC", "#D5CEA3", "#43436C", "#545464", "#4D699B", "#C84053"),
+        dark=("#1F1F28", "#16161D", "#2A2A37", "#54546D", "#DCD7BA", "#C8C093", "#E6C384", "#D27E99")),
+    # Solarized
+    "lagoon": dict(label="Lagoon",
+        light=("#FDF6E3", "#EEE8D5", "#FFFCF2", "#DDD6C1", "#002B36", "#586E75", "#268BD2", "#CB4B16"),
+        dark=("#002B36", "#001E26", "#073642", "#0E4B59", "#FDF6E3", "#93A1A1", "#B58900", "#2AA198")),
+    # Rivian's 2025 cel-shaded interface: ink outlines, signal yellow
+    "trail": dict(label="Trail",
+        light=("#F3EFE4", "#E4DECD", "#FFFDF6", "#1E2528", "#1B2124", "#4A5457", "#9A6A00", "#0F7C70"),
+        dark=("#161B1E", "#1F2629", "#222A2E", "#5D7076", "#F6F2E9", "#B8C1C3", "#FFC72C", "#6FD3C4")),
+    # Material 3 Expressive, mint seed: tonal fills, pills
+    "tonal": dict(label="Tonal",
+        light=("#F4FBF8", "#E3EAE7", "#DDEBE6", "#BEC9C5", "#161D1C", "#3F4947", "#006A60", "#3D6373"),
+        dark=("#0E1513", "#161D1B", "#1F2A27", "#3F4946", "#DDE4E1", "#BEC9C5", "#82D5C8", "#ADCAE6")),
+    # BMW Panoramic iDrive: a band of information across the top
+    "panorama": dict(label="Panorama",
+        light=("#F2F3F5", "#E3E6EA", "#FFFFFF", "#CDD3DB", "#0B0E13", "#4B5361", "#1C69D4", "#C4161C"),
+        dark=("#000000", "#0A0D12", "#11151B", "#262C35", "#F5F7FA", "#A3ACB9", "#3FA9F5", "#E3262F")),
+    # Rosé Pine: Dawn / Main
+    "dusk": dict(label="Dusk",
+        light=("#FAF4ED", "#F2E9E1", "#FFFAF3", "#DFDAD9", "#4F4A70", "#6B6788", "#B4637A", "#286983"),
+        dark=("#191724", "#16141F", "#1F1D2E", "#403D52", "#E0DEF4", "#908CAA", "#EBBCBA", "#F6C177")),
+    # Gruvbox: retro warm instruments
+    "campfire": dict(label="Campfire",
+        light=("#FBF1C7", "#F2E5BC", "#F9F5D7", "#D5C4A1", "#282828", "#665C54", "#AF3A03", "#427B58"),
+        dark=("#282828", "#1D2021", "#32302F", "#504945", "#FBF1C7", "#BDAE93", "#FABD2F", "#8EC07C")),
+}
+
+def rgb(h): h = h.lstrip("#")[-6:]; return [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+def lum(h): return sum(w * (c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4) for w, c in zip((0.2126, 0.7152, 0.0722), rgb(h)))
+def ratio(a, b): la, lb = sorted((lum(a), lum(b)), reverse=True); return (la + 0.05) / (lb + 0.05)
+def mix(a, b, t): return "#" + "".join(f"{round((x * (1 - t) + y * t) * 255):02X}" for x, y in zip(rgb(a), rgb(b)))
+def argb(h, alpha="FF"): h = h.lstrip("#"); return "#" + (h if len(h) == 8 else alpha + h)
+
+def colours(name, mode):
+    p = dict(zip(KEYS, T[name][mode])); dark = mode == "dark"
+    solid = T[name].get("solid", {}).get(mode, p["card"])
+    on = "#FFFFFF" if ratio(p["accent"], "#FFFFFF") >= ratio(p["accent"], "#000000") else mix(p["bg"], "#000000", 0.3)
+    if ratio(p["accent"], on) < 4.5: on = "#000000" if ratio(p["accent"], "#000000") > ratio(p["accent"], "#FFFFFF") else "#FFFFFF"
+    return solid, {
+        "cScreenTop": argb(p["bg"]), "cScreenBottom": argb(p["bg2"]), "cRail": argb(p["card"]), "cCard": argb(p["card"]),
+        "cTile": argb(p["card"]), "cHair": argb(p["border"]), "cFg": argb(p["fg"]), "cSoft": argb(mix(p["fg"], p["fg2"], 0.5)),
+        "cMuted": argb(p["fg2"]), "cAccent": argb(p["accent"]), "cOnAccent": argb(on), "cGlow": argb(p["accent"], "33"),
+        "cDial": "#0DFFFFFF" if dark else argb(p["fg"], "0F"), "cTick": argb(mix(p["fg"], p["fg2"], 0.5)),
+        "cTick2": argb(p["fg2"], "99"), "cAccent2": argb(p["accent2"]),
+    }
+
+def check():
+    bad = []
+    for n in T:
+        for m in ("light", "dark"):
+            p = dict(zip(KEYS, T[n][m])); card = T[n].get("solid", {}).get(m, p["card"])
+            for k, need in (("fg", 7), ("fg2", 4.5), ("accent", 3), ("accent2", 3)):
+                r = ratio(p[k], card)
+                if r < need: bad.append(f"{n} {m}: {k} {r:.2f} < {need}")
+    if bad: sys.exit("contrast too low:\n  " + "\n  ".join(bad))
+
+if __name__ == "__main__":
+    check()
+    R = sys.argv[1]
+    for mode, folder in (("light", "values"), ("dark", "values-night")):
+        out = ['<?xml version="1.0" encoding="utf-8"?>', "<!-- Generated by tools/gen/palettes.py: do not edit. -->", "<resources>"]
+        for n in T:
+            for k, v in colours(n, mode)[1].items(): out.append(f'    <color name="{n}_{k}">{v}</color>')
+        open(f"{R}/{folder}/theme_colors_more.xml", "w").write("\n".join(out + ["</resources>", ""]))
+    out = ['<?xml version="1.0" encoding="utf-8"?>', "<!-- Generated by tools/gen/palettes.py: do not edit. -->", "<resources>"]
+    for n, t in T.items():
+        out.append(f'    <style name="Theme.CarLCD.{t["label"]}">')
+        for k in colours(n, "light")[1]: out.append(f'        <item name="{k}">@color/{n}_{k}</item>')
+        out.append("    </style>")
+    open(f"{R}/values/themes_more.xml", "w").write("\n".join(out + ["</resources>", ""]))
+    print("palettes written:", ", ".join(T))

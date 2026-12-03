@@ -30,10 +30,29 @@ button is remapped, so nothing in the unit's own software is changed.
 - Hold **Settings** to open Developer options.
 
 **Themes page** (Themes button on Home and on the Apps page)
-- 14 themes, each with its own layout: Classic, Crimson, Ivory, Gold, Forest, Violet, Silver, Sky,
-  Noir, Amber, Nordic, Midnight, Mocha, Carbon. Each card shows a preview of that theme.
-- Every theme has a light and a dark version. Mode: **Auto (car lights)**, **Light**, **Dark**.
-  Auto follows the parking lights: lights off = light, lights on = dark.
+- 24 themes, each with its own layout: Classic, Crimson, Ivory, Gold, Forest, Violet, Silver, Sky,
+  Noir, Amber, Nordic, Midnight, Mocha, Carbon, and since 2.11 ten after the world's best-loved
+  interfaces: Glass, Halo, Nocturne, Wave, Lagoon, Trail, Tonal, Panorama, Dusk, Campfire.
+  Each card shows a preview of that theme.
+- Star a theme to keep it at the front; delete the ones you don't want (Settings › Restore deleted
+  themes brings them back). The theme in use can't be deleted.
+- Every theme has a light and a dark version. Mode: **Auto (car lights)**, **Sunrise / sunset**,
+  **Light**, **Dark**. Auto follows the parking lights: lights off = light, lights on = dark.
+  Sunrise / sunset is dark from sunset to sunrise where the car is (worked out without internet).
+
+**Car LCD settings** (Settings on the Themes page; the home Settings tile still opens the unit's own)
+- Restore deleted themes.
+- Speed warning: the speed turns red above a limit you choose (60–140 km/h), with an optional chime.
+- Night dimming: with the lights on and the car moving, everything but the speed and clock dims.
+- Driving focus: above 10 km/h, Apps, Themes and Settings step aside and the track title grows.
+- Smooth changes (themes and light / dark fade over) and the album-art glow (a soft light in the
+  colour of the song's artwork).
+- Internet from the phone: enter your phone hotspot once and the unit joins it by itself when it can.
+- Version / Check for updates, Send report.
+
+**Drive page** (tap the speed)
+- Trip computer: distance, driving time, average and top speed; a new trip starts by itself after
+  the car has stood for four hours. Last parked: when, and Show on the map.
 
 **Apps page**
 - Every installed app, a search box, and favourites: tap the star (or hold the tile / hold OK on
@@ -42,11 +61,11 @@ button is remapped, so nothing in the unit's own software is changed.
 **Updates**
 - The app checks this repo's GitHub Releases and offers a newer version on the car screen
   (any internet connection). Install now downloads, checks and installs it; Android asks to confirm.
-  Themes page: "Check for updates". Publish a version with `tools/release.sh 2.1 "what's new"`.
+  Car LCD settings: "Check for updates". Publish a version with `tools/release.sh 2.1 "what's new"`.
 
 **Bug reports**
 - The app keeps a small log of its own (what was opened, theme and lights changes, errors, crashes;
-  never the GPS position). Nothing is sent by itself: "Send report" on the Themes page files it as an
+  never the GPS position). Nothing is sent by itself: "Send report" on the Car LCD settings page files it as an
   issue in a private repo. To use this in your own build, point `Diag.REPO` at a private repo of yours
   and put a token limited to that repo's issues in `~/.carlcd/reports.properties` (`token=...`).
 
@@ -83,10 +102,11 @@ gradle :app:assembleDebug        # Gradle 8.2, AGP 8.1.4
 Plain Java + Android Views (no Kotlin/Compose), about 10 MB, about 46 MB of memory in use.
 
 ## Regenerating themes
-The thirteen non-classic home layouts, the car images, the wheel / mirror / indicator overlays and
+The theme colours of 2.11, the 23 non-classic home layouts, the car images, the wheel / mirror / indicator overlays and
 `CarParts.java` are generated. Do not edit them by hand; change the generator and rerun:
 ```sh
 cd tools/gen
+python3 palettes.py ../../app/src/main/res      # colours of the ten 2.11 themes
 python3 cars.py ../../app/src/main/res          # car + lights images from the cut_*.png pictures
 python3 parts.py ../../app/src/main/res ../../app/src/main/java/com/harislcd/launcher
 python3 layouts.py ../../app/src/main/res       # all theme layouts

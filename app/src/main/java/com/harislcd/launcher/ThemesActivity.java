@@ -1,7 +1,6 @@
 package com.harislcd.launcher;
 
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -9,14 +8,30 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
-/** The Themes page: a card with a preview for every theme, and the light / dark / auto switch. */
+/**
+ * The Themes page: a card with a preview for every theme, the light / dark / auto / sun switch and the way to
+ * the Car LCD settings. Each card has a star (favourites come first) and a delete button; deleted themes come
+ * back with "Restore deleted themes" in Settings. The theme in use cannot be deleted.
+ */
 public class ThemesActivity extends AppCompatActivity {
 
-    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    private static final int PER_ROW = 5;
+    private LinearLayout list;
+    private String current, built = "";
+
+    private String shownKey() {
+        StringBuilder b = new StringBuilder();
+        for (String[] t : ThemeStore.shown(this)) b.append(t[0]).append(',');
+        return b.append(ThemeStore.favourites(this)).toString();
+    }
+
+    private int dp(float v) { return Ui.dp(this, v); }
 
     @Override
     protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Scale.wrap(base)); }
@@ -25,176 +40,77 @@ public class ThemesActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         Updater.continueIfWaiting(this);   // back from allowing installs
+        if (list != null && !shownKey().equals(built)) buildCards(null);   // themes may have been restored in Settings
     }
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
-        final String current = ThemeStore.theme(this), mode = ThemeStore.mode(this);
+        current = ThemeStore.theme(this);
+        final String mode = ThemeStore.mode(this);
         setTheme(ThemeStore.style(current));
         ThemeStore.applyNight(this);
         super.onCreate(savedInstanceState);
-        int fg = ThemeStore.color(this, R.attr.cFg), hair = ThemeStore.color(this, R.attr.cHair), muted = ThemeStore.color(this, R.attr.cMuted);
-        int accent = ThemeStore.color(this, R.attr.cAccent), onAccent = ThemeStore.color(this, R.attr.cOnAccent);
-        int card = ThemeStore.color(this, R.attr.cCard);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundResource(R.drawable.screen_bg);
         root.setPadding(dp(28), dp(16), dp(28), 0);
 
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView back = new ImageView(this);
-        back.setImageResource(R.drawable.ic_back);
-        back.setPadding(dp(8), dp(8), dp(8), dp(8));
-        back.setOnClickListener(v -> finish());
-        back.setBackgroundResource(R.drawable.focus_bg);
-        back.setFocusable(true);
-        head.addView(back, new LinearLayout.LayoutParams(dp(64), dp(64)));
-        TextView title = new TextView(this);
-        title.setText("THEMES");
-        title.setTextColor(fg);
-        title.setTextSize(26);
-        title.setLetterSpacing(0.1f);
-        title.setTypeface(title.getTypeface(), Typeface.BOLD);
-        title.setPadding(dp(10), 0, 0, 0);
-        head.addView(title);
-        head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-
-        // version + manual update check
-        TextView ver = new TextView(this);
-        ver.setText("Version " + Updater.installedName(this) + "  ·  Check for updates");
-        ver.setTextSize(16);
-        ver.setTextColor(fg);
-        ver.setGravity(Gravity.CENTER);
-        ver.setPadding(dp(18), 0, dp(18), 0);
-        GradientDrawable vb = new GradientDrawable();
-        vb.setCornerRadius(dp(28));
-        vb.setColor(card);
-        vb.setStroke(dp(1), hair);
-        GradientDrawable vf = new GradientDrawable();
-        vf.setCornerRadius(dp(28));
-        vf.setColor(card);
-        vf.setStroke(dp(3), fg);
-        android.graphics.drawable.StateListDrawable vs = new android.graphics.drawable.StateListDrawable();
-        vs.addState(new int[]{android.R.attr.state_focused}, vf);
-        vs.addState(new int[]{}, vb);
-        ver.setBackground(vs);
-        ver.setFocusable(true);
-        ver.setOnClickListener(v -> {
-            ver.setText("Checking…");
-            Updater.check(this, (newer, err) -> {
-                ver.setText("Version " + Updater.installedName(this) + "  ·  Check for updates");
-                if (isFinishing()) return;
-                if (newer != null) Updater.offer(this, newer);
-                else android.widget.Toast.makeText(this, err != null ? "Couldn't check: " + err
-                        : "You have the latest version (" + Updater.installedName(this) + ")", android.widget.Toast.LENGTH_LONG).show();
-            });
-        });
-        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56));
-        vlp.setMargins(0, 0, dp(14), 0);
-        head.addView(ver, vlp);
-
-        // sends the app's diary (see Diag) so a bug can be looked at
-        TextView rep = new TextView(this);
-        rep.setText("Send report");
-        rep.setTextSize(16);
-        rep.setTextColor(fg);
-        rep.setGravity(Gravity.CENTER);
-        rep.setPadding(dp(18), 0, dp(18), 0);
-        GradientDrawable rb = new GradientDrawable();
-        rb.setCornerRadius(dp(28));
-        rb.setColor(card);
-        rb.setStroke(dp(1), hair);
-        GradientDrawable rf = new GradientDrawable();
-        rf.setCornerRadius(dp(28));
-        rf.setColor(card);
-        rf.setStroke(dp(3), fg);
-        android.graphics.drawable.StateListDrawable rs = new android.graphics.drawable.StateListDrawable();
-        rs.addState(new int[]{android.R.attr.state_focused}, rf);
-        rs.addState(new int[]{}, rb);
-        rep.setBackground(rs);
-        rep.setFocusable(true);
-        rep.setOnClickListener(v -> {
-            if (!rep.getText().toString().equals("Send report")) return;   // one is already on its way
-            rep.setText("Sending…");
-            Diag.send(this, (sent, err) -> {
-                rep.setText("Send report");
-                android.widget.Toast.makeText(getApplicationContext(), sent != null ? "Report sent (" + sent + ")"
-                        : "Couldn't send the report: " + err, android.widget.Toast.LENGTH_LONG).show();
-            });
-        });
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56));
-        rlp.setMargins(0, 0, dp(4), 0);
-        head.addView(rep, rlp);
-
+        LinearLayout head = Ui.header(this, "THEMES");
         // light / dark switch: applies to whichever theme is chosen
-        String[] labels = {"Auto (car lights)", "Light", "Dark"};
+        String[] labels = {"Auto (car lights)", "Sunrise / sunset", "Light", "Dark"};
         for (int i = 0; i < ThemeStore.MODES.length; i++) {
             final String m = ThemeStore.MODES[i];
-            boolean on = m.equals(mode);
-            TextView pill = new TextView(this);
-            pill.setText(labels[i]);
-            pill.setTextSize(17);
-            pill.setTextColor(on ? onAccent : fg);
-            pill.setGravity(Gravity.CENTER);
-            pill.setPadding(dp(20), 0, dp(20), 0);
-            GradientDrawable pb = new GradientDrawable();
-            pb.setCornerRadius(dp(28));
-            pb.setColor(on ? accent : card);
-            pb.setStroke(dp(1), on ? accent : hair);
-            GradientDrawable pf = new GradientDrawable();
-            pf.setCornerRadius(dp(28));
-            pf.setColor(on ? accent : card);
-            pf.setStroke(dp(3), fg);
-            android.graphics.drawable.StateListDrawable ps = new android.graphics.drawable.StateListDrawable();
-            ps.addState(new int[]{android.R.attr.state_focused}, pf);
-            ps.addState(new int[]{}, pb);
-            pill.setBackground(ps);
-            pill.setFocusable(true);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56));
-            lp.setMargins(dp(10), 0, 0, 0);
-            head.addView(pill, lp);
+            TextView pill = Ui.pill(this, labels[i], m.equals(mode));
+            head.addView(pill, Ui.pillParams(this, 10));
             pill.setOnClickListener(v -> {
                 Diag.log("themes", "mode " + m);
                 ThemeStore.saveMode(this, m);
                 if (!ThemeStore.applyNight(this)) recreate();   // a real change recreates the page by itself
             });
         }
+        TextView settings = Ui.pill(this, "Settings", false);
+        settings.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_settings, 0, 0, 0);
+        settings.setCompoundDrawablePadding(dp(8));
+        settings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        head.addView(settings, Ui.pillParams(this, 22));
         root.addView(head);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
-        LinearLayout list = new LinearLayout(this);
+        list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(0, dp(12), 0, dp(18));
         scroll.addView(list);
         root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        setContentView(root);
+        buildCards(null);
+    }
+
+    /** (Re)builds the cards; focus = "<theme>/<part>" to put the remote's focus back where it was. */
+    private void buildCards(@Nullable String focus) {
+        list.removeAllViews();
+        built = shownKey();
+        int fg = ThemeStore.color(this, R.attr.cFg), hair = ThemeStore.color(this, R.attr.cHair);
+        int accent = ThemeStore.color(this, R.attr.cAccent), card = ThemeStore.color(this, R.attr.cCard);
+        java.util.Set<String> favs = ThemeStore.favourites(this);
+        java.util.List<String[]> shown = ThemeStore.shown(this);
+        View toFocus = null;
 
         LinearLayout row = null;
-        for (int i = 0; i < ThemeStore.THEMES.length; i++) {
-            final String[] t = ThemeStore.THEMES[i];
-            if (i % 5 == 0) {
+        for (int i = 0; i < shown.size(); i++) {
+            final String[] t = shown.get(i);
+            if (i % PER_ROW == 0) {
                 row = new LinearLayout(this);
                 list.addView(row);
             }
-            boolean on = t[0].equals(current);
+            boolean on = t[0].equals(current), fav = favs.contains(t[0]);
             LinearLayout tile = new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setPadding(dp(9), dp(9), dp(9), dp(11));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(card);
-            bg.setCornerRadius(dp(18));
-            bg.setStroke(dp(on ? 3 : 1), on ? accent : hair);
-            GradientDrawable fb = new GradientDrawable();
-            fb.setColor(card);
-            fb.setCornerRadius(dp(18));
-            fb.setStroke(dp(4), fg);
-            android.graphics.drawable.StateListDrawable sl = new android.graphics.drawable.StateListDrawable();
-            sl.addState(new int[]{android.R.attr.state_focused}, fb);
-            sl.addState(new int[]{}, bg);
-            tile.setBackground(sl);
+            tile.setPadding(dp(9), dp(9), dp(9), dp(4));
+            tile.setBackground(Ui.focusable(this, card, 18, on ? 3 : 1, on ? accent : hair));
             tile.setFocusable(true);
+            tile.setContentDescription(t[1] + " theme");
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             lp.setMargins(dp(6), dp(7), dp(6), dp(7));
             row.addView(tile, lp);
@@ -205,25 +121,69 @@ public class ThemesActivity extends AppCompatActivity {
             if (res != 0) preview.setImageResource(res);
             tile.addView(preview, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(112)));
 
+            LinearLayout bar = new LinearLayout(this);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
             TextView name = new TextView(this);
             name.setText(on ? t[1] + "  ✓" : t[1]);
             name.setTextColor(on ? accent : fg);
             name.setTextSize(18);
-            name.setPadding(dp(4), dp(9), 0, 0);
-            tile.addView(name);
+            name.setSingleLine(true);
+            name.setPadding(dp(4), 0, 0, 0);
+            bar.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            ImageView star = Ui.iconButton(this, fav ? R.drawable.ic_star : R.drawable.ic_star_border,
+                    fav ? "Remove " + t[1] + " from favourites" : "Add " + t[1] + " to favourites");
+            star.setOnClickListener(v -> {
+                boolean now = ThemeStore.toggleFavourite(this, t[0]);
+                Diag.log("themes", (now ? "favourite " : "not favourite ") + t[0]);
+                buildCards(t[0] + "/star");
+            });
+            bar.addView(star, new LinearLayout.LayoutParams(dp(56), dp(56)));
+
+            ImageView del = Ui.iconButton(this, R.drawable.ic_delete, "Delete " + t[1]);
+            del.setOnClickListener(v -> confirmDelete(t));
+            if (on) del.setVisibility(View.INVISIBLE);      // the theme in use stays
+            bar.addView(del, new LinearLayout.LayoutParams(dp(56), dp(56)));
+            tile.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(58)));
 
             tile.setOnClickListener(v -> {
                 Diag.log("themes", "theme " + t[0]);
                 ThemeStore.saveTheme(this, t[0]);
                 finish();   // the home screen rebuilds itself with the new theme when it comes back
             });
+            if (focus != null) {
+                if (focus.equals(t[0] + "/star")) toFocus = star;
+                else if (focus.equals(t[0] + "/card")) toFocus = tile;
+            }
         }
         // a last row that is not full gets empty places, so its cards stay the size of the others
-        for (int i = ThemeStore.THEMES.length; i % 5 != 0; i++) {
+        for (int i = shown.size(); row != null && i % PER_ROW != 0; i++) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, 1f);
             lp.setMargins(dp(6), dp(7), dp(6), dp(7));
             row.addView(new View(this), lp);
         }
-        setContentView(root);
+        int gone = ThemeStore.deleted(this).size();
+        if (gone > 0) {
+            TextView note = Ui.text(this, gone + (gone == 1 ? " theme is" : " themes are")
+                    + " deleted. Bring them back with Settings › Restore deleted themes.", 15, R.attr.cMuted);
+            note.setPadding(dp(8), dp(10), 0, 0);
+            list.addView(note);
+        }
+        if (toFocus != null) toFocus.requestFocus();
+    }
+
+    private void confirmDelete(String[] t) {
+        new AlertDialog.Builder(this)
+                .setTitle("Delete " + t[1] + "?")
+                .setMessage("It disappears from this page. You can bring it back at any time with Settings › Restore deleted themes.")
+                .setPositiveButton("Delete", (d, w) -> {
+                    if (ThemeStore.delete(this, t[0])) {
+                        Diag.log("themes", "deleted " + t[0]);
+                        Toast.makeText(this, t[1] + " deleted", Toast.LENGTH_SHORT).show();
+                        buildCards(null);
+                    }
+                })
+                .setNegativeButton("Keep", null)
+                .show();
     }
 }
