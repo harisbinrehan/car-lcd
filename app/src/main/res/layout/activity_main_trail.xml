@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false" xmlns:android="http://schemas.android.com/apk/res/android" android:background="@drawable/screen_bg" android:padding="14dp">
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" xmlns:android="http://schemas.android.com/apk/res/android" android:background="@drawable/screen_bg">
+<com.harislcd.launcher.BackdropView android:layout_width="match_parent" android:layout_height="match_parent" android:tag="topo" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false" android:padding="14dp">
 <LinearLayout android:layout_width="440dp" android:layout_height="match_parent" android:orientation="vertical" android:baselineAligned="false" >
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:baselineAligned="false" android:background="@drawable/ink_bg" android:padding="18dp">
 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false" >
@@ -88,3 +90,4 @@
 </LinearLayout>
 </LinearLayout>
 </LinearLayout>
+</FrameLayout>

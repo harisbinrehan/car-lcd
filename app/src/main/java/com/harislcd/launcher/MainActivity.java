@@ -449,6 +449,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 set(txtSpeed, String.valueOf(shownSpeed));
                 CarView car = findViewById(R.id.car_view);
                 if (car != null) car.setSpeed(shownSpeed);   // the wheels turn as fast as the car goes
+                GaugeView gauge = findViewById(R.id.gauge_view);
+                if (gauge != null) gauge.setSpeed(shownSpeed);   // the dial of the gauge themes
             }
             // Head units often have no magnetometer: use the GPS direction of travel instead.
             if (rotation == null && location.hasBearing() && kmh > 3f) showHeading(location.getBearing());

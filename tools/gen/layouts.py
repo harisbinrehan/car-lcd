@@ -63,7 +63,17 @@ def hcard(extra=""): return L([compass(80),heading(32),SP(),label("Heading")],w=
 def root(kind,ch,orient="vertical"):
     ex=f'{NS} android:background="@drawable/screen_bg" android:padding="14dp"'
     return '<?xml version="1.0" encoding="utf-8"?>\n'+(L(ch,orient,h="match_parent",extra=ex) if kind=="L" else F(ch,h="match_parent",extra=ex))
-def save(name,xml): open(f"{R}/layout/activity_main_{name}.xml","w").write(xml)
+# A theme's signature background (BackdropView draws it in code in the theme's colours); see BackdropView.java.
+BD=dict(glass="blobs",halo="rays",nocturne="stars",wave="waves",lagoon="ripples",trail="topo",tonal="shapes",panorama="horizon",
+        dusk="sunset",campfire="embers",outrun="grid",apex="hex",dot="dots",pilot="hud",chrono="sunburst",velocity="beams",cockpit="arcs")
+def save(name,xml):
+    if name in BD:   # the screen background moves to a frame under the pattern; the layout keeps its padding
+        head='<?xml version="1.0" encoding="utf-8"?>\n'; body=xml[len(head):]
+        root_attrs=f'{NS} android:background="@drawable/screen_bg" android:padding="14dp"'
+        assert root_attrs in body
+        body=body.replace(root_attrs,'android:padding="14dp"',1)
+        xml=head+F([f'<com.harislcd.launcher.BackdropView android:layout_width="match_parent" android:layout_height="match_parent" android:tag="{BD[name]}" />\n',body],h="match_parent",extra=f'{NS} android:background="@drawable/screen_bg"')
+    open(f"{R}/layout/activity_main_{name}.xml","w").write(xml)
 PADNAV='android:paddingStart="16dp" android:paddingEnd="16dp"'
 ONE='android:maxLines="1" android:includeFontPadding="false"'
 MARQ=' android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever"'
@@ -233,6 +243,18 @@ def bigspeed(sz,font=LIGHT,extra=""): return T("0",sz,id="txt_speed",extra=f'{fo
 def npart(box=190,extra=""):       # a big album-art square (the art itself is set by MainActivity)
     return F([I("ic_music",72,id="np_art",extra=GC)],w=f"{box}dp",h=f"{box}dp",extra=f'android:background="@drawable/tile_bg" {extra}')
 
+ITAL='android:textStyle="bold|italic"'
+def gauge(size,look,numsz,font=LIGHT,extra="",unit=True):
+    """GaugeView draws the dial; the number is the usual txt_speed laid over its middle."""
+    g=f'<com.harislcd.launcher.GaugeView android:id="@+id/gauge_view" android:layout_width="match_parent" android:layout_height="match_parent" android:tag="{look}" />\n'
+    num=L([bigspeed(numsz,font)]+([T("km/h",max(14,numsz//5),"cMuted",extra=f'{MED} {mt(2)}')] if unit else []),"vertical",w="wrap_content",extra=f'{GC} android:gravity="center_horizontal"')
+    return F([g,num],w=f"{size}dp",h=f"{size}dp",extra=extra)
+def dial(size,extra=""): return f'<com.harislcd.launcher.DialClockView android:layout_width="{size}dp" android:layout_height="{size}dp" {extra}/>\n'
+def dots(id,text,size,color="cFg",extra=""):
+    return f'<com.harislcd.launcher.DotText android:id="@+id/{id}" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="{text}" android:textSize="{size}sp" android:textColor="?attr/{color}" {extra}/>\n'
+def approws(ks,bg,size=19,icon_=30,gap=10,h="match_parent",w="match_parent",extra=""):
+    return L([row(k,extra=f'{W1()} android:paddingStart="22dp" {mt(0 if n==0 else gap)}',grav="center_vertical",icon=icon_,size=size).replace('android:background="@drawable/tile_bg"',f'android:background="{bg}"') for n,k in enumerate(ks)],"vertical",w=w,h=h,extra=extra)
+
 # GLASS: frosted chips along the top, the car in the open, a glass player and a glass dock along the bottom
 gltop=L([clock(52,20),date(16,f'{ms(16)} android:layout_gravity="bottom" android:layout_marginBottom="10dp"'),SP(),
          chip(speed(36,15)+[div(30,14),compass(52),hrow(22,14,ms(12))]),chip([L([I("ic_sun",28,id="img_weather"),T("--°",24,id="txt_temp",extra=ms(10)),T("",14,"cMuted",id="txt_cond",extra=ms(10))],w="wrap_content",extra='android:gravity="center_vertical"')],ms(10)),
@@ -252,7 +274,8 @@ save("halo",root("L",[L([hleft,hmid,hright],h="0dp",extra=W1()),
 # NOCTURNE: a grid of tiles on the left, the car, a tall instrument panel with a glowing speed on the right
 ngrow=lambda a,b,first: L([sq(a,ic_sz=34,size=16),sq(b,ic_sz=34,size=16,extra=f'{W1()} {ms(12)}')],h="0dp",extra=f'{W1()} '+("" if first else mt(12)))
 ngrid=L([ngrow("radio","bt",True),ngrow("aa","eq",False),ngrow("yt","apps",False)],"vertical",w="300dp",h="match_parent")
-GLOWTXT='android:shadowColor="?attr/cAccent" android:shadowRadius="22" android:shadowDx="0" android:shadowDy="0"'
+# a glow round the text; the padding gives the glow room (a TextView clips its shadow to its own bounds)
+GLOWTXT='android:shadowColor="?attr/cAccent" android:shadowRadius="16" android:shadowDx="0" android:shadowDy="0" android:padding="14dp"'
 npanel=L([clock(46,18,BOLD),date(15,mt(2)),V("match_parent","1dp","?attr/cHair",mt(16)),label("Speed",mt(16)),
           L([bigspeed(72,LIGHT,GLOWTXT),T("km/h",17,"cMuted",extra=f'{ms(8)} {MED}')],w="wrap_content",extra=f'android:gravity="bottom" {mt(4)}'),
           L([compass(72),heading(28)],extra=f'android:gravity="center_vertical" {mt(12)}'),wmini(mt(16))],
@@ -273,8 +296,7 @@ save("wave",root("L",[wleft,wright],"horizontal"))
 
 # LAGOON: outline tiles; the speed inside a ring on the left, a big compass on the right
 ltop=L([clock(36,18,BOLD),date(16,ms(18)),SP(),wmini('android:layout_marginEnd="10dp"'),mini("music"),mini("theme"),mini("set")],h="60dp",extra='android:gravity="center_vertical" android:paddingStart="8dp"')
-lring=F([L([bigspeed(80),T("km/h",17,"cMuted",extra=MED)],"vertical",w="wrap_content",extra=f'{GC} android:gravity="center_horizontal"')],w="250dp",h="250dp",extra=f'android:background="@drawable/ring_bg" {GC}')
-lmid=L([F([lring],w="290dp",h="match_parent"),F([car("lagoon",GC)],w="0dp",h="match_parent",extra=W1()),
+lmid=L([F([gauge(270,"sport",72,LIGHT,GC)],w="290dp",h="match_parent"),F([car("lagoon",GC)],w="0dp",h="match_parent",extra=W1()),
         L([compass(130),hrow(28,16,mt(12))],"vertical",w="240dp",h="match_parent",extra='android:gravity="center"')],h="0dp",extra=W1())
 lcells=L([cellx(k,14,"@drawable/outline_bg",'android:layout_marginStart="5dp" android:layout_marginEnd="5dp"') for k in ["radio","bt","aa","eq","yt","apps"]],w="0dp",h="match_parent",extra='android:layout_weight="1.5"')
 save("lagoon",root("L",[ltop,lmid,L([lcells,npcard(ms(12),weight="1.4")],h="104dp",extra=mt(12))]))
@@ -323,6 +345,73 @@ cfright=L([L([clock(54,20,MONO),date(15,mt(2))],"vertical",extra=f'{CARD} androi
            F([npv(h="match_parent")],h="0dp",extra=f'{W1()} {CARD} {mt(12)}')],"vertical",w="300dp",h="match_parent")
 save("campfire",root("L",[L([cfleft,F([car("campfire",GC)],w="0dp",h="match_parent",extra=f'{W1()} android:layout_marginStart="12dp" android:layout_marginEnd="12dp"'),cfright],h="0dp",extra=W1()),
      L([sq(k,ic_sz=36,size=15,extra=f'{W1()} '+("" if n==0 else ms(10))) for n,k in enumerate(["radio","bt","aa","eq","yt","music","apps","theme","set"])],h="110dp",extra=mt(12))]))
+
+
+# ---------- 2.12: premium themes (some without the car) ----------
+# VELOCITY: the big-gauge dashboard of the paid car launchers. No car: a speedometer in the middle, the apps either side.
+vtop=F([L([clock(42,18,BOLD),date(16,f'{ms(16)} android:layout_gravity="center_vertical"')],w="wrap_content",extra='android:layout_gravity="start|center_vertical" android:gravity="bottom"'),
+        L([compass(56),hrow(24,15,ms(12))],w="wrap_content",extra=f'{GC} android:gravity="center_vertical"'),
+        L([wmini('android:layout_marginEnd="8dp"'),mini("music"),mini("theme"),mini("set")],w="wrap_content",extra='android:layout_gravity="end|center_vertical" android:gravity="center_vertical"')],h="64dp")
+vmid=L([approws(["radio","bt","aa"],"@drawable/tile_bg",size=20,w="300dp",gap=12),
+        F([gauge(420,"sport",110,LIGHT)],w="0dp",h="match_parent",extra=W1()),
+        approws(["eq","yt","apps"],"@drawable/tile_bg",size=20,w="300dp",gap=12)],h="0dp",extra=f'{W1()} {mt(8)}')
+save("velocity",root("L",[vtop,vmid,L([npcard(art=True)],h="100dp",extra=mt(12))]))
+
+# CHRONO: a luxury watch dial in the middle. No car: date and weather on the left, speed, heading and music on the right.
+cl=L([label("Today"),date(22,f'{SERIF} {mt(8)}'),clock(54,20,SERIF,mt(6)),V("90dp","1dp","?attr/cAccent",mt(22)),
+      L(weather_row(40,34),extra=f'android:gravity="center_vertical" {mt(22)}'),hilo(14,mt(10)),
+      L([compass(84),heading(28)],w="wrap_content",extra=f'android:gravity="center_vertical" {mt(22)}')],"vertical",w="320dp",h="match_parent",extra='android:gravity="center_vertical" android:paddingStart="18dp"')
+cr=L([label("Speed"),L([bigspeed(66,SERIF),T("km/h",17,"cMuted",extra=f'{ms(8)} {MED}')],w="wrap_content",extra=f'android:gravity="bottom" {mt(4)}'),
+      V("90dp","1dp","?attr/cAccent",mt(18)),F([npv(h="wrap_content")],extra=f'{CARD} {mt(18)} android:paddingTop="10dp" android:paddingBottom="8dp"')],
+     "vertical",w="330dp",h="match_parent",extra='android:gravity="center_vertical"')
+cmid2=L([cl,F([dial(470,GC)],w="0dp",h="match_parent",extra=W1()),cr],h="0dp",extra=W1())
+save("chrono",root("L",[cmid2,V("match_parent","1dp","?attr/cAccent",f'{mt(8)} android:alpha="0.5"'),
+     L([nav(k,24,16) for k in ["radio","bt","aa","eq","yt","music","apps","theme","set"]],h="64dp")]))
+
+# APEX: an Italian supercar cockpit. Hexagons, a segmented speed bar, the car, sharp tiles with an accent edge.
+atop2=L([clock(40,18,f'{BOLD} android:letterSpacing="0.06"'),date(15,f'{ms(18)} android:letterSpacing="0.2" android:textAllCaps="true"'),SP(),wmini('android:layout_marginEnd="10dp"'),mini("music"),mini("theme"),mini("set")],h="64dp",extra='android:gravity="center_vertical" android:paddingStart="8dp"')
+aleft=L([gauge(250,"hex",72,f'{BOLD} android:letterSpacing="0.02"'),L([compass(76),heading(26)],w="wrap_content",extra=f'android:gravity="center_vertical" {mt(8)}')],"vertical",w="260dp",h="match_parent",extra='android:gravity="center"')
+amid=L([aleft,F([car("apex",GC)],w="0dp",h="match_parent",extra=W1()),approws(["radio","bt","aa","eq","yt","apps"],"@drawable/angle_bg",size=18,icon_=28,gap=8,w="250dp")],h="0dp",extra=W1())
+save("apex",root("L",[atop2,amid,L([npcard(art=True)],h="100dp",extra=mt(12))]))
+
+# OUTRUN: synthwave. The car drives on a neon grid under a striped sun; neon pills for the apps.
+oleft=approws(["radio","bt","aa","eq","yt","apps"],"@drawable/neon_bg",size=17,icon_=26,gap=8,w="200dp",extra='android:layout_gravity="start" android:layout_marginBottom="106dp"')
+oright=L([L([bigspeed(70,ITAL,GLOWTXT),T("km/h",17,"cMuted",extra=f'{ms(8)} {MED}')],w="wrap_content",extra='android:gravity="bottom"'),
+          compass(88,mt(10)),hrow(24,15,mt(6)),wmini(mt(12)),L([mini("music"),mini("theme"),mini("set")],w="wrap_content",extra=mt(6))],
+         "vertical",w="220dp",extra='android:layout_gravity="end|top" android:gravity="center_horizontal"')
+otop=L([clock(58,22,f'{ITAL} {GLOWTXT}'),date(16,f'android:letterSpacing="0.3" android:textAllCaps="true" {mt(2)}')],"vertical",w="wrap_content",extra='android:layout_gravity="top|center_horizontal" android:gravity="center_horizontal"')
+save("outrun",root("F",[otop,car("outrun",'android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="104dp"'),oleft,oright,
+     np(w="match_parent",h="92dp",wt=False,bg="@drawable/neon_bg",extra='android:layout_gravity="bottom" android:paddingStart="22dp" android:paddingEnd="8dp"')]))
+
+# DOT: monochrome widgets with a dot-matrix clock and speed and one red dot. No car.
+dcard2=lambda ch,extra="": L(ch,"vertical",w="0dp",h="match_parent",extra=f'{CARD} android:paddingStart="26dp" android:paddingEnd="20dp" android:gravity="center_vertical" {extra}')
+redot=V("14dp","14dp","@drawable/dot_accent",'android:layout_gravity="center_vertical"')
+drow1=L([dcard2([L([redot,label("Now",ms(10))],w="wrap_content",extra='android:gravity="center_vertical"'),
+                 L([dots("txt_time","9:41",112),T("PM",22,"cMuted",id="txt_ampm",extra=f'{ms(12)} {MED}')],w="wrap_content",extra=f'android:gravity="bottom" {mt(16)}'),
+                 date(19,f'{mt(14)} android:letterSpacing="0.08"')],'android:layout_weight="1.6"'),
+         dcard2([label("Speed"),dots("txt_speed","0",96,extra=mt(16)),T("km/h",17,"cMuted",extra=f'{MED} {mt(10)}')],f'{W1()} {ms(12)}'),
+         L([compass(130),hrow(26,15,mt(10))],"vertical",w="0dp",h="match_parent",extra=f'android:layout_weight="0.9" {CARD} android:gravity="center" {ms(12)}')],h="0dp",extra='android:layout_weight="1.45"')
+drow2=L([np(w="0dp",h="match_parent",weight="1.6",bg="@drawable/card_focus_bg",extra='android:paddingStart="18dp" android:paddingEnd="8dp"'),
+         L([L(weather_row(44,40),extra='android:gravity="center_vertical"'),hilo(15,mt(12))],"vertical",w="0dp",h="match_parent",extra=f'android:layout_weight="1.9" {CARD} android:paddingStart="26dp" android:gravity="center_vertical" {ms(12)}')],h="0dp",extra=f'{W1()} {mt(12)}')
+save("dot",root("L",[drow1,drow2,L([sq(k,ic_sz=30,size=14,extra=f'{W1()} '+("" if n==0 else ms(10))) for n,k in enumerate(["radio","bt","aa","eq","yt","music","apps","theme","set"])],h="92dp",extra=mt(12))]))
+
+# COCKPIT: a German virtual cockpit. A round speedometer and a big compass either side of the car.
+ctop2=F([wmini('android:layout_gravity="start|center_vertical" android:layout_marginStart="8dp"'),
+         L([clock(38,18,BOLD),date(14,mt(2))],"vertical",w="wrap_content",extra=f'{GC} android:gravity="center_horizontal"'),
+         L([mini("music"),mini("theme"),mini("set")],w="wrap_content",extra='android:layout_gravity="end|center_vertical"')],h="64dp")
+cmid3=L([F([gauge(330,"classic",80,LIGHT,GC)],w="336dp",h="match_parent"),F([car("cockpit",GC)],w="0dp",h="match_parent",extra=W1()),
+         L([compass(260),hrow(28,16,mt(10))],"vertical",w="336dp",h="match_parent",extra='android:gravity="center"')],h="0dp",extra=W1())
+cdock=L([cellx(k) for k in ["radio","bt","aa","eq","yt","apps"]],w="0dp",h="match_parent",extra=f'android:layout_weight="1.6" {CARD} android:paddingStart="6dp" android:paddingEnd="6dp"')
+save("cockpit",root("L",[ctop2,cmid3,L([cdock,npcard(ms(12),art=True,weight="1.4")],h="100dp",extra=mt(12))]))
+
+# PILOT: a fighter-jet head-up display. No car: the heading in the middle, the speed in a bracket box, square outlines.
+ptop=L([clock(34,16,MONO),date(14,f'{ms(16)} {MONO} android:textAllCaps="true"'),SP(),wmini('android:layout_marginEnd="10dp"'),mini("music"),mini("theme"),mini("set")],h="60dp",extra='android:gravity="center_vertical" android:paddingStart="12dp"')
+pleft=L([label("Ground speed"),F([L([bigspeed(84,f'{MONO} {BOLD}'),T("KM/H",16,"cMuted",extra=f'{MONO} {mt(2)}')],"vertical",w="wrap_content",extra=f'{GC} android:gravity="center_horizontal"')],
+         w="230dp",h="170dp",extra=f'android:background="@drawable/hud_bg" {mt(10)}')],"vertical",w="300dp",h="match_parent",extra='android:gravity="center"')
+pmid=L([L([T("--",30,id="txt_heading_card",extra=f'{MONO} {BOLD}'),T("",18,"cMuted",id="txt_heading_deg",extra=f'{ms(12)} {MONO}')],w="wrap_content",extra='android:gravity="center_vertical"'),
+        compass(320,mt(8))],"vertical",w="0dp",h="match_parent",extra=f'{W1()} android:gravity="center"')
+pmain=L([pleft,pmid,approws(["radio","bt","aa","eq","yt","apps"],"@drawable/hud_bg",size=17,icon_=26,gap=8,w="270dp")],h="0dp",extra=W1())
+save("pilot",root("L",[ptop,pmain,np(w="match_parent",h="96dp",wt=False,bg="@drawable/hud_bg",extra=f'android:paddingStart="16dp" android:paddingEnd="6dp" {mt(12)}')]))
 
 p=f"{R}/layout/activity_main.xml"; c=open(p).read()
 w,h=SZ["classic"]

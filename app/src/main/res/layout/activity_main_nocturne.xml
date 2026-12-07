@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:baselineAligned="false" xmlns:android="http://schemas.android.com/apk/res/android" android:background="@drawable/screen_bg" android:padding="14dp">
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" xmlns:android="http://schemas.android.com/apk/res/android" android:background="@drawable/screen_bg">
+<com.harislcd.launcher.BackdropView android:layout_width="match_parent" android:layout_height="match_parent" android:tag="stars" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:baselineAligned="false" android:padding="14dp">
 <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:orientation="horizontal" android:baselineAligned="false" android:layout_weight="1">
 <LinearLayout android:layout_width="300dp" android:layout_height="match_parent" android:orientation="vertical" android:baselineAligned="false" >
 <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:orientation="horizontal" android:baselineAligned="false" android:layout_weight="1" >
@@ -45,7 +47,7 @@
 <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/cHair" android:layout_marginTop="16dp"/>
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Speed" android:textSize="12.5sp" android:textColor="?attr/cMuted" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:letterSpacing="0.16" android:textAllCaps="true" android:layout_marginTop="16dp"/>
 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false" android:gravity="bottom" android:layout_marginTop="4dp">
-<TextView android:id="@+id/txt_speed" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textSize="72sp" android:textColor="?attr/cFg" android:includeFontPadding="false" android:fontFamily="sans-serif-light" android:shadowColor="?attr/cAccent" android:shadowRadius="22" android:shadowDx="0" android:shadowDy="0"/>
+<TextView android:id="@+id/txt_speed" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textSize="72sp" android:textColor="?attr/cFg" android:includeFontPadding="false" android:fontFamily="sans-serif-light" android:shadowColor="?attr/cAccent" android:shadowRadius="16" android:shadowDx="0" android:shadowDy="0" android:padding="14dp"/>
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="km/h" android:textSize="17sp" android:textColor="?attr/cMuted" android:includeFontPadding="false" android:layout_marginStart="8dp" android:fontFamily="sans-serif-medium"/>
 </LinearLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false" android:gravity="center_vertical" android:layout_marginTop="12dp">
@@ -80,3 +82,4 @@
 <ImageView android:id="@+id/item_settings" android:layout_width="60dp" android:layout_height="60dp" android:src="@drawable/ic_settings" android:padding="15dp" android:background="@drawable/focus_bg" android:clickable="true" android:focusable="true" android:contentDescription="Settings"/>
 </LinearLayout>
 </LinearLayout>
+</FrameLayout>

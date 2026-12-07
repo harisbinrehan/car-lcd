@@ -39,6 +39,14 @@ final class ThemeStore {
             {"panorama", "Panorama"},
             {"dusk", "Dusk"},
             {"campfire", "Campfire"},
+            // 2.12: after famous premium car interfaces and paid car launchers; Velocity, Chrono, Dot and Pilot have no car
+            {"velocity", "Velocity"},
+            {"chrono", "Chrono"},
+            {"apex", "Apex"},
+            {"outrun", "Outrun"},
+            {"dot", "Dot"},
+            {"cockpit", "Cockpit"},
+            {"pilot", "Pilot"},
     };
 
     /** auto = follow the car's lights, sun = dark from sunset to sunrise, light, dark */
@@ -169,6 +177,13 @@ final class ThemeStore {
             case "panorama": return R.style.Theme_CarLCD_Panorama;
             case "dusk": return R.style.Theme_CarLCD_Dusk;
             case "campfire": return R.style.Theme_CarLCD_Campfire;
+            case "velocity": return R.style.Theme_CarLCD_Velocity;
+            case "chrono": return R.style.Theme_CarLCD_Chrono;
+            case "apex": return R.style.Theme_CarLCD_Apex;
+            case "outrun": return R.style.Theme_CarLCD_Outrun;
+            case "dot": return R.style.Theme_CarLCD_Dot;
+            case "cockpit": return R.style.Theme_CarLCD_Cockpit;
+            case "pilot": return R.style.Theme_CarLCD_Pilot;
             default: return R.style.Theme_CarLCD;
         }
     }
@@ -199,6 +214,13 @@ final class ThemeStore {
             case "panorama": return R.layout.activity_main_panorama;
             case "dusk": return R.layout.activity_main_dusk;
             case "campfire": return R.layout.activity_main_campfire;
+            case "velocity": return R.layout.activity_main_velocity;
+            case "chrono": return R.layout.activity_main_chrono;
+            case "apex": return R.layout.activity_main_apex;
+            case "outrun": return R.layout.activity_main_outrun;
+            case "dot": return R.layout.activity_main_dot;
+            case "cockpit": return R.layout.activity_main_cockpit;
+            case "pilot": return R.layout.activity_main_pilot;
             default: return R.layout.activity_main;
         }
     }

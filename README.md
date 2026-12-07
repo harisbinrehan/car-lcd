@@ -30,9 +30,14 @@ button is remapped, so nothing in the unit's own software is changed.
 - Hold **Settings** to open Developer options.
 
 **Themes page** (Themes button on Home and on the Apps page)
-- 24 themes, each with its own layout: Classic, Crimson, Ivory, Gold, Forest, Violet, Silver, Sky,
+- 31 themes, each with its own layout: Classic, Crimson, Ivory, Gold, Forest, Violet, Silver, Sky,
   Noir, Amber, Nordic, Midnight, Mocha, Carbon, and since 2.11 ten after the world's best-loved
-  interfaces: Glass, Halo, Nocturne, Wave, Lagoon, Trail, Tonal, Panorama, Dusk, Campfire.
+  interfaces: Glass, Halo, Nocturne, Wave, Lagoon, Trail, Tonal, Panorama, Dusk, Campfire (each with its
+  own background pattern since 2.12).
+- Since 2.12, seven premium themes: **Velocity** (a big speedometer dashboard, no car), **Chrono** (a luxury
+  watch dial, no car), **Apex** (supercar cockpit with hexagons), **Outrun** (synthwave sun and neon grid),
+  **Dot** (dot-matrix clock and speed, no car), **Cockpit** (round speedometer and compass either side of the
+  car) and **Pilot** (head-up display, no car).
   Each card shows a preview of that theme.
 - Star a theme to keep it at the front; delete the ones you don't want (Settings › Restore deleted
   themes brings them back). The theme in use can't be deleted.
@@ -99,14 +104,14 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@17
 export ANDROID_SDK_ROOT=/opt/homebrew/share/android-commandlinetools
 gradle :app:assembleDebug        # Gradle 8.2, AGP 8.1.4
 ```
-Plain Java + Android Views (no Kotlin/Compose), about 10 MB, about 46 MB of memory in use.
+Plain Java + Android Views (no Kotlin/Compose), about 10 MB (pictures are WebP), about 46 MB of memory in use.
 
 ## Regenerating themes
-The theme colours of 2.11, the 23 non-classic home layouts, the car images, the wheel / mirror / indicator overlays and
+The theme colours of 2.11 and 2.12, the 30 non-classic home layouts, the car images, the wheel / mirror / indicator overlays and
 `CarParts.java` are generated. Do not edit them by hand; change the generator and rerun:
 ```sh
 cd tools/gen
-python3 palettes.py ../../app/src/main/res      # colours of the ten 2.11 themes
+python3 palettes.py ../../app/src/main/res      # colours of the 2.11 and 2.12 themes
 python3 cars.py ../../app/src/main/res          # car + lights images from the cut_*.png pictures
 python3 parts.py ../../app/src/main/res ../../app/src/main/java/com/harislcd/launcher
 python3 layouts.py ../../app/src/main/res       # all theme layouts

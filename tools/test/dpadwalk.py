@@ -11,9 +11,12 @@ def focused():
             g=re.search(r'app:id/(\w+)',line); return g.group(1) if g else "?"
     return None
 WANT={"item_music","item_apps","item_theme","item_settings","tile_radio","tile_bt","tile_auto","tile_eq","tile_youtube","np_prev","np_play","np_next","car_view","compass_view"}
+# themes without the car (2.12: velocity, chrono, dot, pilot) are the ones CarParts.java has no line for
+CARS=set(re.findall(r'case "(\w+)"',open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"../../app/src/main/java/com/harislcd/launcher/CarParts.java")).read()))
 random.seed(7); allok=True
 for t in sys.argv[1:]:
     subprocess.run([S+"/emu.sh","set",t,"dark"]); time.sleep(6)
+    need=WANT if t in CARS else WANT-{"car_view"}
     seen=set(); keys=["DPAD_RIGHT","DPAD_DOWN","DPAD_LEFT","DPAD_UP"]
     # sweeps in each direction, then a random walk
     plan=["DPAD_DOWN"]*6+["DPAD_RIGHT"]*10+["DPAD_UP"]*6+["DPAD_LEFT"]*10+["DPAD_DOWN"]*3+["DPAD_RIGHT"]*5+["DPAD_UP"]*2+["DPAD_RIGHT"]*5+[random.choice(keys) for _ in range(45)]
@@ -30,8 +33,8 @@ for t in sys.argv[1:]:
             for kk,want in route:
                 sh("input","keyevent","KEYCODE_"+kk); g=focused(); got.append(g); chain&=(g==want)
             seen.update(x for x in got if x)
-        if WANT<=seen: break
+        if need<=seen: break
     if chain is False: print(f"{t:8s} playback buttons did not chain correctly",flush=True); allok=False
-    miss=sorted(WANT-seen); allok&=not miss
-    print(f"{t:8s}", f"all {len(WANT)} controls reachable" if not miss else "NOT REACHED: "+", ".join(miss), flush=True)
+    miss=sorted(need-seen); allok&=not miss
+    print(f"{t:8s}", f"all {len(need)} controls reachable" if not miss else "NOT REACHED: "+", ".join(miss), flush=True)
 print("crashes:",sh("logcat","-d","-s","AndroidRuntime:E").count("FATAL EXCEPTION")); print("DONE", "OK" if allok else "GAPS")

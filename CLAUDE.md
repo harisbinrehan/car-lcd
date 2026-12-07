@@ -67,7 +67,7 @@ Developer options on the unit: long-press **Settings** in this launcher.
   blip doesn't flip the theme). GPS speed is smoothed (`steadySpeed`) to stop 0/1 flicker.
   Weather from Open-Meteo (`WeatherClient`, no API key). Now Playing via
   `MediaSessionManager.getActiveSessions` + `MediaListener` (a NotificationListenerService).
-- `ThemeStore` — 24 themes x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
+- `ThemeStore` — 31 themes x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature
   switches `f_dim` `f_focus` `f_fade` `f_glow` `f_chime`, `speed_limit`); maps theme to style and layout.
@@ -80,6 +80,8 @@ Developer options on the unit: long-press **Settings** in this launcher.
 - **Wheels and speed:** `CarView.setSpeed(kmh)` (called from `MainActivity.onLocationChanged`) turns the
   wheels in direct proportion to the GPS speed, 7 degrees a second per km/h, and stops them at 0. That is
   geared down on purpose: at real wheel speed the spokes blur or appear to run backwards.
+  The car faces left, so forward is anticlockwise on screen (`postRotate(-wheelAngle)`; 2.11 and earlier turned
+  them clockwise, i.e. backwards).
 - **No rotation for now.** 2.8 turned the car through six photos on a sideways drag; the owner had it
   removed in 2.9 and wants it back only as a proper 3D turntable once that is ready and approved. The
   work for it is outside this repo: a photogrammetry scan of the real car in `~/Desktop/Projects/vitz-scan`
@@ -89,6 +91,18 @@ Developer options on the unit: long-press **Settings** in this launcher.
   blank plates; this applies to the forest picture only. The typed-plate feature of 2.7 to 2.9 (Themes
   button, prefs key `plate`, `CarView.setPlate`, perspective warp onto `plate` corners in `geo_<picture>.json`)
   is still in the code but switched off: the button is gone and `geo_forest.json` has no `plate` entry.
+- **Themes without the car (2.12):** on 2026-12-04 the owner said the car need not be in every theme. Velocity,
+  Chrono, Dot and Pilot have no `car_view`; everything else (all apps, Now Playing, speed, compass, weather, clock)
+  is still there. `CarParts`, `carlib.THEMES` and `taptest.py` simply leave them out; `dpadwalk.py` does not
+  expect `car_view` there.
+- `GaugeView` — analog speedometer (0–180 km/h, 270°; tag `sport` lit arc, `classic` needle, `hex` segmented bars)
+  with a red mark at the speed warning limit. The number is the layout's own `txt_speed` laid over it, so the
+  warning colour, dimming and the tap to the Drive page work unchanged; `MainActivity` calls `setSpeed`.
+- `DialClockView` — the watch dial of Chrono (batons and hands in cAccent, seconds hand in cAccent2), ticks itself.
+- `DotText` — a TextView drawn as a 5x7 dot matrix (Dot's clock and speed); still `txt_time` / `txt_speed`.
+- `BackdropView` — a theme's background pattern drawn in code in its colours (tag: `blobs`, `rays`, `stars`,
+  `waves`, `ripples`, `topo`, `shapes`, `horizon`, `sunset`, `embers`, `grid`, `hex`, `dots`, `hud`, `sunburst`,
+  `beams`, `arcs`); `layouts.py` (`BD`) puts it under the 2.11 and 2.12 layouts. Drawn once into a bitmap.
 - `CarParts` — **generated** per-theme geometry (leaning wheel ellipses, mirror patch, hinge and fold
   angle, fog lamp tap points). The float layout is documented in the file; `taptest.py` reads it too.
 - `CompassView` — the owner's reference design, identical in every theme **and in both light and dark**
@@ -120,8 +134,9 @@ Developer options on the unit: long-press **Settings** in this launcher.
 
 Resources: theme colours are attributes (`values/attrs.xml`: cFg, cAccent, cCard, ..., cAccent2) defined per
 theme in `values/theme_colors.xml` and `values-night/theme_colors.xml` (the first 14, hand-written) and in the
-generated `theme_colors_more.xml` / `themes_more.xml` (the 10 of 2.11, from `tools/gen/palettes.py`). Car images, overlays and
-theme previews live in `drawable-nodpi/` (dark previews in `drawable-night-nodpi/`).
+generated `theme_colors_more.xml` / `themes_more.xml` (the 17 of 2.11 and 2.12, from `tools/gen/palettes.py`). Car images,
+overlays and theme previews live in `drawable-nodpi/` (dark previews in `drawable-night-nodpi/`). Since 2.12 they are
+**WebP** (lossy, alpha kept exact): the APK went from about 20 MB to about 10 MB, which matters at the unit's ~9 KB/s.
 
 ## In-app updates (GitHub Releases)
 - `Updater.java`: the home screen reads `github.com/harisbinrehan/car-lcd/releases/latest/download/latest.json`
@@ -168,7 +183,9 @@ theme previews live in `drawable-nodpi/` (dark previews in `drawable-night-nodpi
 `tools/gen/` regenerates them; change the generator and rerun (run from `tools/gen`, it reads
 `sizes.json` etc. from the current folder):
 - `palettes.py <res>` → colours and styles of the 10 themes of 2.11 (Glass, Halo, Nocturne, Wave, Lagoon,
-  Trail, Tonal, Panorama, Dusk, Campfire; each inspired by a well-known interface, named neutrally). It fails
+  Trail, Tonal, Panorama, Dusk, Campfire; each inspired by a well-known interface, named neutrally) and the 7 premium
+  themes of 2.12 (Velocity, Chrono, Apex, Outrun, Dot, Cockpit, Pilot: after paid car launchers' gauge dashboards, a
+  luxury watch, Italian supercar cockpits, synthwave, Nothing OS, German virtual cockpits and a jet HUD). It fails
   the run if fg < 7:1, fg2 < 4.5:1 or an accent < 3:1 on its card.
 - Nine car pictures, `cut_<picture>.png` (cut out of the owner's mockups, plates blanked, lamps on). Each
   has its geometry in `geo_<picture>.json`, in that picture's pixels (lamps, indicator sections, fog
@@ -177,21 +194,24 @@ theme previews live in `drawable-nodpi/` (dark previews in `drawable-night-nodpi
   theme shows and `BOX` the slot it gets. Since 2.9 **every theme shows the "forest" picture** (one line
   at the end of `THEMES`); the other eight pictures and their geometry stay as spares. `cut_premium.png`
   + `geo_premium.json` (the single studio picture 2.3 to 2.5 used) are kept as a spare. Needs Pillow,
-  numpy, opencv.
-- `cars.py <res>` → `car_<theme>.png` (lamps **off**, derived, on a ground shadow; with `ground` in the geo file
+  numpy, opencv. `edge` in `geo_forest.json` rebuilds the cutout's outline sharp (`carlib.sharp_edge`): the
+  mockup cutouts fade out over ~14 px carrying their dark background, which showed as a blurred dark rim on
+  the back of the car on light themes (fixed in 2.12). All drawables are written by `carlib.save` as WebP.
+- `cars.py <res>` → `car_<theme>.webp` (lamps **off**, derived, on a ground shadow; with `ground` in the geo file
   the shadow follows the picture's perspective: before 2.11 it was a level ellipse and the higher rear tyre
-  floated above it, so the back of the car looked lifted) and `lights_<theme>.png` (the picture's real
+  floated above it, so the back of the car looked lifted) and `lights_<theme>.webp` (the picture's real
   lit pixels; fully faded in it is the original). Fog lamps are not lit; they are only the indicator
   tap points.
 - `parts.py <res> <javaDir>` → `wheel_f/r`, `mirror`, `mirrorlit`, `mirrorbg`, `blink` overlays + `CarParts.java`.
   Indicators are the lamp's own pixels turned amber, not painted blobs; the fog lamps do not flash.
-- `layouts.py <res>` → `activity_main_<theme>.xml` for 23 themes and the stage block of the classic `activity_main.xml`.
+- `layouts.py <res>` → `activity_main_<theme>.xml` for 30 themes and the stage block of the classic `activity_main.xml`.
   Icon-only buttons (`mini`) are 60 dp to touch; Now Playing uses 72 dp previous/next and an 84 dp play.
-Theme previews are screenshots of the real screens from the emulator (`sweep.sh light|dark <themes>`),
-with the 24 px status bar and 48 px navigation bar cropped off and scaled to 480x243; light ones go in
-`drawable-nodpi/`, dark ones in `drawable-night-nodpi/`. Redo them whenever a layout or car changes.
-Adding a theme: a palette in `palettes.py`, three entries in `ThemeStore`, a layout block in `layouts.py`,
-a slot in `BOX` and the key in `NEW` in `carlib.py`, rerun cars/parts/palettes/layouts, then previews.
+Theme previews are screenshots of the real screens from the emulator (`sweep.sh light|dark <themes>`, then
+`tools/test/previews.py <res> <themes>`: the 24 px status bar and 48 px navigation bar cropped off, scaled to 480x243,
+WebP; light ones go in `drawable-nodpi/`, dark ones in `drawable-night-nodpi/`). Redo them whenever a layout or car changes.
+Adding a theme: a palette in `palettes.py`, three entries in `ThemeStore`, a layout block in `layouts.py` (and a
+pattern in `BD` if it has one); with the car also a slot in `BOX` and the key in `NEW2` in `carlib.py`; rerun
+cars/parts/palettes/layouts, then previews.
 
 ## Testing
 - Emulator AVD: 1280x720 @ 160 dpi, Android 30 google_apis arm64 (`emulator-5554`, headless works).
@@ -202,7 +222,7 @@ a slot in `BOX` and the key in `NEW` in `carlib.py`, rerun cars/parts/palettes/l
   (car parts in every theme; an odd single-theme failure is usually timing, rerun that theme),
   `dpadwalk.py` (remote reachability), `unit.sh` (flaky-link adb).
   They use `$ADB` (default `adb`) and write screenshots to `$CARLCD_WORK` (default `/tmp/carlcd`).
-- Check every change in **all 14 themes x light and dark** for clipping, and with a remote (D-pad):
+- Check every change in **all 31 themes x light and dark** for clipping, and with a remote (D-pad):
   every control must be reachable and show a focus ring.
 - Things only the real unit can prove: radio/Android Auto/Bluetooth playback and station
   switching, the parking-light signal, GPS speed/heading, the physical Home button, remote hold.
@@ -216,7 +236,8 @@ machine-specific paths.
 ## Product rules from the owner
 - Keep the apps they use: Radio, Bluetooth, Android Auto, Equalizer, YouTube, Music, Apps, Themes, Settings.
 - Every feature must work in **every** theme and in both light and dark.
-- Car is static; only parts move (lights, mirrors, wheels, indicators). One car everywhere: on 2026-11-26
+- Car is static; only parts move (lights, mirrors, wheels, indicators). The car is not required in every theme
+  (owner, 2026-12-04: "having my car in all themes is not compulsory"); where it is shown, one car everywhere: on 2026-11-26
   the owner chose the "forest" picture for all themes ("one car model"). Before that each theme had its own
   of the nine mockup pictures. The single "premium" studio picture was tried in 2.3 to 2.5
   and the owner asked for the previous pictures back (they liked the 2.3 lights, mirror and indicators,

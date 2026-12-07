@@ -42,7 +42,7 @@ if __name__ == "__main__":
         P = C.picture(name)
         if name not in done: done[name] = layers(P)
         base, glow = done[name]; m = P.frame(C.BOX[k]); w, h = m["w"], m["h"]
-        base.resize((w, h), Image.LANCZOS).save(f"{R}/drawable-nodpi/car_{k}.png", optimize=True)
-        glow.resize((w, h), Image.LANCZOS).save(f"{R}/drawable-nodpi/lights_{k}.png", optimize=True)
+        C.save(base.resize((w, h), Image.LANCZOS), f"{R}/drawable-nodpi/car_{k}")
+        C.save(glow.resize((w, h), Image.LANCZOS), f"{R}/drawable-nodpi/lights_{k}")
         sizes[k] = (w, h); meta[k] = m
     json.dump(sizes, open("sizes.json", "w")); json.dump(meta, open("meta.json", "w")); print(sizes)

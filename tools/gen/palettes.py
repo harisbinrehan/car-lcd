@@ -1,4 +1,4 @@
-# palettes.py <res>: the colours and styles of the ten themes added in 2.11 (the first fourteen are hand-written
+# palettes.py <res>: the colours and styles of the themes added in 2.11 and 2.12 (the first fourteen are hand-written
 # in values/theme_colors.xml, values-night/theme_colors.xml and values/themes.xml). Writes
 # values/theme_colors_more.xml, values-night/theme_colors_more.xml and values/themes_more.xml.
 #
@@ -51,6 +51,35 @@ T = {
     "campfire": dict(label="Campfire",
         light=("#FBF1C7", "#F2E5BC", "#F9F5D7", "#D5C4A1", "#282828", "#665C54", "#AF3A03", "#427B58"),
         dark=("#282828", "#1D2021", "#32302F", "#504945", "#FBF1C7", "#BDAE93", "#FABD2F", "#8EC07C")),
+    # ---- 2.12: after famous premium car interfaces and the best-selling paid car launchers ----
+    # the big-gauge dashboards of the paid car launchers (AGAMA, CarWebGuru): no car, a speedometer in the middle
+    "velocity": dict(label="Velocity",
+        light=("#EEF3F8", "#DCE6F0", "#FFFFFF", "#C9D6E3", "#0A1622", "#44566A", "#0072BF", "#6D3FD1"),
+        dark=("#05080F", "#0B1526", "#101B2C", "#1E3550", "#EAF6FF", "#9DB4CC", "#00D1FF", "#8B6CFF")),
+    # a luxury watch dial (Rolls-Royce / Bentley clocks, Swiss watches): no car, gold on navy or ivory
+    "chrono": dict(label="Chrono",
+        light=("#F6F1E7", "#EAE1CF", "#FFFCF5", "#D9CBAE", "#1C1A16", "#5E5546", "#8A6A22", "#8A2230"),
+        dark=("#0A1020", "#121A30", "#141D33", "#2E3550", "#F3EBDD", "#B9AE98", "#D4AF61", "#E0605A")),
+    # Italian supercar cockpits: hexagons, black and orange, a segmented speed bar
+    "apex": dict(label="Apex",
+        light=("#F3F3F1", "#E2E2DE", "#FFFFFF", "#CFCFC8", "#0D0D0D", "#4A4A45", "#C24E00", "#7A6200"),
+        dark=("#060606", "#121212", "#151515", "#33302A", "#F5F5F0", "#A8A69E", "#FF7A1A", "#F5D10A")),
+    # synthwave / outrun: a striped sun over a neon grid
+    "outrun": dict(label="Outrun",
+        light=("#FFE3F1", "#D7EEFF", "#FFF6FB", "#F1C2DD", "#24103A", "#5D4775", "#C2187A", "#00798A"),
+        dark=("#12002A", "#3A0B52", "#1E0A36", "#4A1D6E", "#FFF0FA", "#D0B6E6", "#FF2E97", "#21E6F0")),
+    # Nothing OS: monochrome, a dot-matrix clock and speed, one red dot; no car
+    "dot": dict(label="Dot",
+        light=("#EDEDED", "#E4E4E4", "#FAFAFA", "#D6D6D6", "#000000", "#555555", "#D71921", "#5A5A5A"),
+        dark=("#000000", "#000000", "#111111", "#262626", "#FFFFFF", "#A0A0A0", "#FF3B3B", "#BDBDBD")),
+    # German virtual cockpits (Audi, Porsche): two round instruments either side of the car
+    "cockpit": dict(label="Cockpit",
+        light=("#ECEEF1", "#DADDE2", "#FFFFFF", "#C7CCD3", "#0B0D10", "#4C535C", "#B8001F", "#2D5B9A"),
+        dark=("#05070A", "#10141A", "#12161C", "#2A3038", "#F2F4F7", "#A0A8B3", "#FF2D3F", "#5AA9FF")),
+    # a fighter-jet head-up display: phosphor green lines, a big heading; no car
+    "pilot": dict(label="Pilot",
+        light=("#EEF2EA", "#E0E7DA", "#F8FBF5", "#B9C9B4", "#0B2210", "#3E5843", "#1B7F3A", "#9A5800"),
+        dark=("#020604", "#06120A", "#07140C", "#1D5A30", "#C8FFD4", "#7FCB95", "#3BFF6E", "#FFC83D")),
 }
 
 def rgb(h): h = h.lstrip("#")[-6:]; return [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]

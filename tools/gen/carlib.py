@@ -12,6 +12,7 @@
 #   fogs                 one entry per visible fog lamp: core [x,y,r] (also the indicator tap point);
 #                        only when the lamp is lit in the picture: recess [x,y,rx,ry], spill [x,y,rx,ry]
 #   spills               optional [x,y,rx,ry,strength]: lamp glow lying on the paint, to be taken off
+#   edge                 optional {cut, smooth}: rebuild the soft cutout outline as a sharp one (see sharp_edge)
 #   body_ref             a patch of plain paint [x0,y0,x1,y1] (gives the paint's tint)
 #   ground               optional: footprint = the car's shadow on the ground in the picture's perspective
 #                        (far front, near front, near rear, far rear tyre) and contacts = [x,y,rx,ry] under each
@@ -22,7 +23,7 @@
 #                        list of directions blends them, the nearer edge counting for more),
 #                        optional fills = [{area, sill}] for parts of the gap that need another
 #                        direction, fold_deg / fold_scale (how far it swings, how much shorter it looks)
-import json, numpy as np, cv2
+import json, os, numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFilter
 
 PICTURES = ("silver", "sky", "noir", "amber", "crimson", "forest", "violet", "gold", "ivory")
@@ -32,6 +33,9 @@ THEMES.update(nordic="gold", midnight="noir", mocha="sky", carbon="crimson")
 # the ten themes of 2.11 (their colours are in palettes.py)
 NEW = ("glass", "halo", "nocturne", "wave", "lagoon", "trail", "tonal", "panorama", "dusk", "campfire")
 THEMES.update({k: "forest" for k in NEW})
+# 2.12: the premium themes that show the car (velocity, chrono, dot and pilot have no car at all)
+NEW2 = ("apex", "outrun", "cockpit")
+THEMES.update({k: "forest" for k in NEW2})
 # 2026-11-26: the owner chose one car for every theme, the "forest" picture. The other pictures and their
 # geometry stay in this folder; to give a theme its own picture again, take it out of this line.
 THEMES = {k: "forest" for k in list(THEMES)}
@@ -40,7 +44,8 @@ BOX = {"silver": (590, 430), "sky": (760, 410), "noir": (740, 450), "amber": (69
        "forest": (680, 380), "violet": (700, 400), "gold": (620, 400), "ivory": (640, 400), "classic": (520, 300),
        "nordic": (640, 440), "midnight": (720, 390), "mocha": (700, 470), "carbon": (600, 400),
        "glass": (740, 420), "halo": (700, 420), "nocturne": (620, 400), "wave": (760, 440), "lagoon": (700, 420),
-       "trail": (740, 420), "tonal": (700, 400), "panorama": (720, 400), "dusk": (720, 420), "campfire": (620, 400)}
+       "trail": (740, 420), "tonal": (700, 400), "panorama": (720, 400), "dusk": (720, 420), "campfire": (620, 400),
+       "apex": (720, 420), "outrun": (620, 330), "cockpit": (580, 380)}
 MS, MT, MB = 24, 8, 46                                           # margins around the car: room for the shadow
 Y3 = np.array([0.299, 0.587, 0.114], np.float32)
 
@@ -52,6 +57,7 @@ class Picture:
         self.W, self.H = self.SRC.size
         self.RGB = np.asarray(self.SRC.convert("RGB")).astype(np.float32)
         self.ALPHA = np.asarray(self.SRC.split()[3]).astype(np.float32) / 255.0
+        if "edge" in self.G: self.ALPHA = sharp_edge(self.ALPHA, **self.G["edge"])
         self.LUM = self.RGB @ Y3
         self.YY, self.XX = np.mgrid[0:self.H, 0:self.W].astype(np.float32)
         self.bbox = self.SRC.split()[3].point(lambda v: 255 if v > 100 else 0).getbbox()
@@ -144,6 +150,22 @@ class Picture:
         bx0, by0, bx1, by1 = self.bbox
         out = Image.new("RGBA", (bx1 - bx0 + 2 * MS, by1 - by0 + MT + MB), (0, 0, 0, 0))
         out.alpha_composite(img.crop((bx0, by0, bx1, by1)), (MS, MT)); return out
+
+def sharp_edge(alpha, cut=0.8, smooth=3.0):
+    """A crisp outline instead of the cutout's soft one. The mockup cutouts fade out over about 14 px, and that
+    fade carries the dark background they were cut from: on a light theme the back of the car showed a dark,
+    blurred, stepped rim. Keep what is at least `cut` opaque, round off the mask's steps and give it a one
+    pixel anti-aliased edge."""
+    m = (alpha > cut).astype(np.float32)
+    m = (cv2.GaussianBlur(m, (0, 0), smooth) > 0.5).astype(np.float32)
+    return np.clip(cv2.GaussianBlur(m, (0, 0), 0.7), 0, 1)
+
+def save(img, path):
+    """Writes a drawable as WebP (path without extension) and removes an older PNG of the same name. Lossy WebP
+    with its alpha kept exact is about a fifth of the PNG; the update downloads over a slow link in the car."""
+    if os.path.exists(path + ".png"): os.remove(path + ".png")
+    if img.mode == "RGBA": img.save(path + ".webp", "WEBP", quality=90, alpha_quality=100, method=4)
+    else: img.convert("RGB").save(path + ".webp", "WEBP", quality=88, method=4)
 
 _pics = {}
 def picture(name):

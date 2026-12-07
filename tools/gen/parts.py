@@ -92,11 +92,11 @@ if __name__ == "__main__":
         P = C.picture(m["src"])
         if m["src"] not in done: done[m["src"]] = pieces(P)
         pc = done[m["src"]]; sc = m["sc"]; box = pc["box"]
-        for n in ("f", "r"): pc["wheel_" + n].save(f"{R}/drawable-nodpi/wheel_{n}_{k}.png", optimize=True)
+        for n in ("f", "r"): C.save(pc["wheel_" + n], f"{R}/drawable-nodpi/wheel_{n}_{k}")
         fw, fh = max(2, round((box[2] - box[0]) * sc * 2)), max(2, round((box[3] - box[1]) * sc * 2))   # stored at 2x for sharpness
         for name in ("mirror", "mirrorlit", "mirrorbg"):
-            pc[name].resize((fw, fh), Image.LANCZOS).save(f"{R}/drawable-nodpi/{name}_{k}.png", optimize=True)
-        pc["blink"].resize((m["w"], m["h"]), Image.LANCZOS).save(f"{R}/drawable-nodpi/blink_{k}.png", optimize=True)
+            C.save(pc[name].resize((fw, fh), Image.LANCZOS), f"{R}/drawable-nodpi/{name}_{k}")
+        C.save(pc["blink"].resize((m["w"], m["h"]), Image.LANCZOS), f"{R}/drawable-nodpi/blink_{k}")
         java.append(f'            case "{k}": return new float[]{{' + ", ".join(f"{v:.2f}f" for v in values(P, m, box)) + "};")
     open(J + "/CarParts.java", "w").write('''package com.harislcd.launcher;
 

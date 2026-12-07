@@ -246,7 +246,7 @@ public class CarView extends View {
         if (disc == null) return;
         matrix.reset();
         matrix.postTranslate(-RAD, -RAD);
-        matrix.postRotate(wheelAngle);
+        matrix.postRotate(-wheelAngle);   // the car faces left, so rolling forward is anticlockwise on screen
         matrix.postScale(rx / RAD, ry / RAD);
         matrix.postRotate(lean);
         matrix.postTranslate(cx, cy);
