@@ -128,6 +128,23 @@ Developer options on the unit: long-press **Settings** in this launcher.
 - `Trip` — trip computer from GPS fixes (distance, drive time, average, top; new trip after 4 h standing) and
   the parked spot (kept at every stop of 5 s, because the unit switches off with the ignition). Prefs `trip_*`,
   `park_*`; never logged.
+- **Phone trials (2.13)** — the owner moved from Android to an iPhone. Over the unit's CarPlay, iOS sends every
+  sound to the car (WhatsApp, notifications, voice notes); they want only music and Maps there, and search in YouTube
+  Music. Facts that shape this: the iPhone decides audio routing and draws the CarPlay screens (the unit only shows
+  video and sends touches), the CarPlay receiver needs Apple's licence + auth chip (only the vendor app has them),
+  so a new CarPlay receiver is impossible; and a sound the car drops is *not* replayed on the iPhone. Over
+  AirPlay, iOS keeps alert sounds on the phone. So three trials, each its own LAUNCHER activity (own icon and
+  task) on `TrialActivity` (left: intro, steps, buttons, status; right: sound check + Send report):
+  `MyCarPlayActivity` (opens `com.imotor.phoneconnect/.Carplay` with quiet mode), `MyAirPlayActivity` (opens
+  `.Airplay`, turns quiet mode off for a fair test), `HotspotDriveActivity` (Google Maps / YouTube Music on the unit
+  over the phone's hotspot, `Hotspot`). `PhoneSound`: the sound check (`AudioPlaybackCallback`; usages are visible,
+  apps are not; diary tag `sound`) and quiet mode (`STREAM_NOTIFICATION` + `STREAM_SYSTEM` to 0, old volumes in
+  prefs `quiet_vol_<stream>`, flag `quiet_on`; undoes itself if that moved the music volume, i.e. the unit aliases
+  them). `PhoneLinkService`: silent foreground service that re-applies quiet mode every 2 s and keeps the sound check
+  listening while CarPlay is in front (`probe_on`); `MainActivity.onResume` re-arms it. The Apps page now lists
+  Car LCD's own LAUNCHER activities except `MainActivity`. Untested on the unit: the open question is whether the
+  vendor CarPlay app plays the iPhone's alerts with a notification usage (quiet mode works) or mixed into media
+  (it can't). The speed chime plays on `STREAM_NOTIFICATION`, so quiet mode silences it too.
 - `Hotspot` — the owner's phone hotspot as a `WifiNetworkSuggestion` (Android asks once to allow it; an app
   cannot switch networks itself). Prefs `hs_ssid`/`hs_pass`, never logged. Untested on the unit with wireless
   Android Auto, which keeps the unit's Wi-Fi busy.
@@ -247,7 +264,22 @@ machine-specific paths.
 - Never commit or push without the owner approving that specific commit/push.
 - No `Co-Authored-By: Claude` (or any Claude attribution) in commit messages or PRs.
 
-## Open requests (as of 2026-12-03)
+## Open requests (as of 2026-12-11)
+- Phone trials (2.13): the owner tries My CarPlay, My AirPlay and Hotspot Drive in the car and sends a report from
+  each; read the `sound` lines in the reports, then keep the winner and remove the other trials.
+  Tested on the emulator only (the unit was not reachable over wireless adb when 2.13 was built): all three pages
+  open in light and dark, they are listed on the Apps page, quiet mode takes notification + system to 0 and leaves
+  music alone, the service puts a raised notification volume back to 0 within 2 s, "Quiet mode off" restores the
+  old volumes, the sound check records sounds while another app is in front, and Start without the vendor app shows
+  "not installed" instead of crashing. **Still to check on the unit:**
+  - the three icons in the unit's own app list (not only Car LCD's Apps page);
+  - Start really opens `com.imotor.phoneconnect/.Carplay` and `.Airplay` (component names not yet seen working);
+  - quiet mode on the unit: does `STREAM_NOTIFICATION`/`STREAM_SYSTEM` reach 0 without the music volume moving
+    (if the unit ties them, the page says so and undoes it), and does Android ask for Do Not Disturb access;
+  - the `sound` lines while CarPlay plays music and a WhatsApp arrives (the deciding test for My CarPlay);
+  - the silent "Car LCD" notification of `PhoneLinkService`: once a trial page has been opened, `probe_on` stays true
+    and the service keeps running until "Stop sound check" is tapped. When the winner is chosen, remove the other
+    trials and decide whether the sound check stays.
 - Internet while wireless Android Auto is connected: 2.11 adds the hotspot suggestion (Settings > Internet from
   the phone). Check on the unit whether it can stay on the phone's hotspot while wireless Android Auto runs;
   if not, try the phone's Bluetooth internet sharing (the settings page links to Bluetooth settings).

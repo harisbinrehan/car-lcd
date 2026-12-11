@@ -63,6 +63,15 @@ button is remapped, so nothing in the unit's own software is changed.
 - Every installed app, a search box, and favourites: tap the star (or hold the tile / hold OK on
   the remote) to keep an app at the top.
 
+**Phone trials (2.13)** — three apps with their own icons, for using an iPhone in the car without its
+notification sounds, to be tried side by side; the ones not kept will be removed:
+- **My CarPlay** — the unit's own CarPlay with *quiet mode*: the notification and system-sound volumes are held
+  at 0 while music and Maps' voice keep playing. Stays on until turned off on its page.
+- **My AirPlay** — the unit's own AirPlay instead of CarPlay; the iPhone keeps alert sounds on the phone.
+- **Hotspot Drive** — no CarPlay: Maps and YouTube Music run on the unit, the iPhone only shares its internet.
+- Each page has a *sound check* that records what kinds of sound the car plays (music, navigation voice,
+  notification ...) and goes out with "Send report".
+
 **Updates**
 - The app checks this repo's GitHub Releases and offers a newer version on the car screen
   (any internet connection). Install now downloads, checks and installs it; Android asks to confirm.
