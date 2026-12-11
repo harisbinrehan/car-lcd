@@ -36,6 +36,9 @@ THEMES.update({k: "forest" for k in NEW})
 # 2.12: the premium themes that show the car (velocity, chrono, dot and pilot have no car at all)
 NEW2 = ("apex", "outrun", "cockpit")
 THEMES.update({k: "forest" for k in NEW2})
+# 2.14: the new themes that show the car (bauhaus has none)
+NEW3 = ("aurora", "kumiko", "aero", "gazette", "starlight")
+THEMES.update({k: "forest" for k in NEW3})
 # 2026-11-26: the owner chose one car for every theme, the "forest" picture. The other pictures and their
 # geometry stay in this folder; to give a theme its own picture again, take it out of this line.
 THEMES = {k: "forest" for k in list(THEMES)}
@@ -45,7 +48,8 @@ BOX = {"silver": (590, 430), "sky": (760, 410), "noir": (740, 450), "amber": (69
        "nordic": (640, 440), "midnight": (720, 390), "mocha": (700, 470), "carbon": (600, 400),
        "glass": (740, 420), "halo": (700, 420), "nocturne": (620, 400), "wave": (760, 440), "lagoon": (700, 420),
        "trail": (740, 420), "tonal": (700, 400), "panorama": (720, 400), "dusk": (720, 420), "campfire": (620, 400),
-       "apex": (720, 420), "outrun": (620, 330), "cockpit": (580, 380)}
+       "apex": (720, 420), "outrun": (620, 330), "cockpit": (580, 380),
+       "aurora": (700, 420), "kumiko": (700, 360), "aero": (720, 420), "gazette": (560, 400), "starlight": (640, 340)}
 MS, MT, MB = 24, 8, 46                                           # margins around the car: room for the shadow
 Y3 = np.array([0.299, 0.587, 0.114], np.float32)
 

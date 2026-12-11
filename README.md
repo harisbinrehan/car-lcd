@@ -30,7 +30,7 @@ button is remapped, so nothing in the unit's own software is changed.
 - Hold **Settings** to open Developer options.
 
 **Themes page** (Themes button on Home and on the Apps page)
-- 31 themes, each with its own layout: Classic, Crimson, Ivory, Gold, Forest, Violet, Silver, Sky,
+- 37 themes, each with its own layout: Classic, Crimson, Ivory, Gold, Forest, Violet, Silver, Sky,
   Noir, Amber, Nordic, Midnight, Mocha, Carbon, and since 2.11 ten after the world's best-loved
   interfaces: Glass, Halo, Nocturne, Wave, Lagoon, Trail, Tonal, Panorama, Dusk, Campfire (each with its
   own background pattern since 2.12).
@@ -38,6 +38,10 @@ button is remapped, so nothing in the unit's own software is changed.
   watch dial, no car), **Apex** (supercar cockpit with hexagons), **Outrun** (synthwave sun and neon grid),
   **Dot** (dot-matrix clock and speed, no car), **Cockpit** (round speedometer and compass either side of the
   car) and **Pilot** (head-up display, no car).
+- Since 2.14, six more after design famous well beyond cars: **Aurora** (northern lights behind the car),
+  **Kumiko** (Japanese lattice, serif type, vermilion), **Aero** (glossy sky, green hill and bubbles),
+  **Gazette** (a newspaper front page), **Starlight** (a starlit headliner over the car) and **Bauhaus**
+  (a plain clock with a yellow seconds hand and round buttons, no car).
   Each card shows a preview of that theme.
 - Star a theme to keep it at the front; delete the ones you don't want (Settings › Restore deleted
   themes brings them back). The theme in use can't be deleted.
@@ -62,15 +66,6 @@ button is remapped, so nothing in the unit's own software is changed.
 **Apps page**
 - Every installed app, a search box, and favourites: tap the star (or hold the tile / hold OK on
   the remote) to keep an app at the top.
-
-**Phone trials (2.13)** — three apps with their own icons, for using an iPhone in the car without its
-notification sounds, to be tried side by side; the ones not kept will be removed:
-- **My CarPlay** — the unit's own CarPlay with *quiet mode*: the notification and system-sound volumes are held
-  at 0 while music and Maps' voice keep playing. Stays on until turned off on its page.
-- **My AirPlay** — the unit's own AirPlay instead of CarPlay; the iPhone keeps alert sounds on the phone.
-- **Hotspot Drive** — no CarPlay: Maps and YouTube Music run on the unit, the iPhone only shares its internet.
-- Each page has a *sound check* that records what kinds of sound the car plays (music, navigation voice,
-  notification ...) and goes out with "Send report".
 
 **Updates**
 - The app checks this repo's GitHub Releases and offers a newer version on the car screen
@@ -116,11 +111,11 @@ gradle :app:assembleDebug        # Gradle 8.2, AGP 8.1.4
 Plain Java + Android Views (no Kotlin/Compose), about 10 MB (pictures are WebP), about 46 MB of memory in use.
 
 ## Regenerating themes
-The theme colours of 2.11 and 2.12, the 30 non-classic home layouts, the car images, the wheel / mirror / indicator overlays and
+The theme colours of 2.11, 2.12 and 2.14, the 36 non-classic home layouts, the car images, the wheel / mirror / indicator overlays and
 `CarParts.java` are generated. Do not edit them by hand; change the generator and rerun:
 ```sh
 cd tools/gen
-python3 palettes.py ../../app/src/main/res      # colours of the 2.11 and 2.12 themes
+python3 palettes.py ../../app/src/main/res      # colours of the 2.11, 2.12 and 2.14 themes
 python3 cars.py ../../app/src/main/res          # car + lights images from the cut_*.png pictures
 python3 parts.py ../../app/src/main/res ../../app/src/main/java/com/harislcd/launcher
 python3 layouts.py ../../app/src/main/res       # all theme layouts

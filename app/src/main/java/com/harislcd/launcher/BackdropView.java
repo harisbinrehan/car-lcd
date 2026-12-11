@@ -20,7 +20,8 @@ import java.util.Random;
  * nothing per frame either. android:tag names the pattern:
  *   blobs (Glass), rays (Halo), stars (Nocturne), waves (Wave), ripples (Lagoon), topo (Trail), shapes (Tonal),
  *   horizon (Panorama), sunset (Dusk), embers (Campfire), grid (Outrun), hex (Apex), dots (Dot), hud (Pilot),
- *   sunburst (Chrono), beams (Velocity), arcs (Cockpit).
+ *   sunburst (Chrono), beams (Velocity), arcs (Cockpit), aurora (Aurora), kumiko (Kumiko), bubbles (Aero),
+ *   newsprint (Gazette), starlight (Starlight), grille (Bauhaus).
  */
 public class BackdropView extends View {
     private Bitmap cache;
@@ -313,6 +314,125 @@ public class BackdropView extends View {
                     c.drawArc(new RectF(w / 2f - r, h * 0.06f + i * dp(8), w / 2f + r, h * 0.06f + i * dp(8) + r * 2), 200, 140, false, p);
                 }
                 glow(c, w / 2f, h * 1.1f, w * 0.4f, accent, 0.16f * k);
+                break;
+            }
+            case "aurora": {
+                // curtains of light: soft ribbons with a wavy top edge, falling off downwards; a few stars above
+                if (dark) for (int i = 0; i < 90; i++) {
+                    p.setColor(alpha(fg, 0.25f + rnd.nextFloat() * 0.5f));
+                    c.drawCircle(rnd.nextFloat() * w, rnd.nextFloat() * h * 0.45f, dp(0.6f + rnd.nextFloat()), p);
+                }
+                for (int band = 0; band < 3; band++) {
+                    int col = band == 1 ? accent2 : accent;
+                    float a = (band == 1 ? 0.34f : 0.46f) * k, top = h * (0.10f + band * 0.07f), depth = h * (0.42f - band * 0.06f);
+                    for (int x = 0; x < w; x += Math.max(2, (int) dp(3))) {
+                        double t = x / (double) w * Math.PI * 2;
+                        float y0 = top + h * 0.09f * (float) (Math.sin(t * 1.3 + band * 1.7) + 0.5 * Math.sin(t * 3.1 + band));
+                        float ray = 0.55f + 0.45f * (float) Math.abs(Math.sin(t * 9 + band * 2.3) * Math.sin(t * 2.2 + band));
+                        p.setShader(new LinearGradient(0, y0, 0, y0 + depth, new int[]{alpha(col, 0), alpha(col, a * ray), alpha(col, 0)}, new float[]{0, 0.18f, 1}, Shader.TileMode.CLAMP));
+                        c.drawRect(x, y0, x + dp(3), y0 + depth, p);
+                    }
+                }
+                p.setShader(null);
+                glow(c, w * 0.5f, h * 1.1f, w * 0.45f, accent, 0.12f * k);
+                break;
+            }
+            case "kumiko": {
+                // asanoha, the hemp-leaf lattice of kumiko woodwork: a triangle grid with each triangle's corners
+                // joined to its centre; it fades towards the middle of the screen
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(dp(1f));
+                float s = dp(64), th = s * (float) Math.sqrt(3) / 2;
+                for (int row = -1; row < h / th + 1; row++) {
+                    for (int col = -1; col < w / s + 2; col++) {
+                        float x0 = col * s + (row % 2 == 0 ? 0 : s / 2), y0 = row * th;
+                        float[][] tris = {{x0, y0, x0 + s, y0, x0 + s / 2, y0 + th}, {x0 + s, y0, x0 + s / 2, y0 + th, x0 + s * 1.5f, y0 + th}};
+                        for (float[] t : tris) {
+                            float cx = (t[0] + t[2] + t[4]) / 3, cy = (t[1] + t[3] + t[5]) / 3;
+                            float d = (float) Math.hypot((cx - w * 0.55f) / w, (cy - h * 0.5f) / h);
+                            float a = Math.min(1f, d * 1.5f) * 0.20f * k;
+                            p.setColor(alpha(fg, a * 0.7f));
+                            c.drawLine(t[0], t[1], t[2], t[3], p);
+                            c.drawLine(t[2], t[3], t[4], t[5], p);
+                            c.drawLine(t[4], t[5], t[0], t[1], p);
+                            p.setColor(alpha(accent2, a));
+                            for (int i = 0; i < 6; i += 2) c.drawLine(t[i], t[i + 1], cx, cy, p);
+                        }
+                    }
+                }
+                glow(c, w * 0.12f, h * 0.15f, w * 0.25f, accent, 0.10f * k);
+                break;
+            }
+            case "bubbles": {
+                // a bright sky glow, a green hill along the bottom and glossy bubbles
+                glow(c, w * 0.75f, h * 0.05f, w * 0.5f, 0xFFFFFFFF, dark ? 0.10f : 0.45f);
+                Path hill = new Path();
+                hill.moveTo(0, h);
+                for (int x = 0; x <= w; x += 8) hill.lineTo(x, h * 0.80f - h * 0.07f * (float) Math.sin(x / (double) w * Math.PI * 1.2 + 0.3));
+                hill.lineTo(w, h);
+                hill.close();
+                p.setShader(new LinearGradient(0, h * 0.72f, 0, h, alpha(accent2, 0.40f * k), alpha(accent2, 0.10f * k), Shader.TileMode.CLAMP));
+                c.drawPath(hill, p);
+                p.setShader(null);
+                for (int i = 0; i < 26; i++) {
+                    float x = rnd.nextFloat() * w, y = rnd.nextFloat() * h * 0.8f, r = dp(8 + rnd.nextFloat() * (i % 5 == 0 ? 46 : 22));
+                    p.setStyle(Paint.Style.FILL);
+                    p.setShader(new RadialGradient(x, y, r, new int[]{alpha(accent, 0.02f), alpha(accent, 0.10f * k), alpha(0xFFFFFFFF, 0.45f * k)}, new float[]{0, 0.8f, 1}, Shader.TileMode.CLAMP));
+                    c.drawCircle(x, y, r, p);
+                    p.setShader(null);
+                    p.setColor(alpha(0xFFFFFFFF, (dark ? 0.35f : 0.75f)));
+                    c.drawOval(new RectF(x - r * 0.55f, y - r * 0.7f, x - r * 0.05f, y - r * 0.4f), p);
+                }
+                break;
+            }
+            case "newsprint": {
+                // a halftone dot screen growing into the two lower corners, like a printed photograph's shadow
+                float g = dp(9);
+                p.setColor(alpha(fg, dark ? 0.10f : 0.09f));
+                for (float y = g / 2; y < h; y += g) {
+                    for (float x = g / 2; x < w; x += g) {
+                        float d = Math.min((float) Math.hypot(x / w, (h - y) / h), (float) Math.hypot((w - x) / w, (h - y) / h));
+                        float r = g * 0.42f * Math.max(0f, 1f - d * 2.6f);
+                        if (r > dp(0.4f)) c.drawCircle(x, y, r, p);
+                    }
+                }
+                break;
+            }
+            case "starlight": {
+                // a fibre-optic headliner: many small stars, denser at the top, a few brighter ones and shooting stars
+                // on a light screen dark specks look like dust, so there the stars are fewer and in the champagne colour
+                for (int i = 0; i < (dark ? 520 : 160); i++) {
+                    float y = h * (float) Math.pow(rnd.nextFloat(), 1.6), x = rnd.nextFloat() * w;
+                    boolean bright = i % 23 == 0;
+                    float a = (0.25f + rnd.nextFloat() * 0.6f) * (1f - y / h * 0.6f) * (dark ? 1f : 0.45f);
+                    p.setColor(alpha(dark ? (i % 11 == 0 ? accent : fg) : accent, a));
+                    c.drawCircle(x, y, dp(bright ? 1.6f : 0.5f + rnd.nextFloat() * 0.7f), p);
+                    if (bright) glow(c, x, y, dp(7), accent, 0.35f * k);
+                }
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                float[][] shoot = {{0.18f, 0.10f, 0.30f}, {0.70f, 0.06f, 0.22f}, {0.88f, 0.30f, 0.16f}};
+                for (float[] s : shoot) {
+                    float x1 = w * s[0], y1 = h * s[1], len = w * s[2], x0 = x1 - len, y0 = y1 - len * 0.28f;
+                    p.setStrokeWidth(dp(1.6f));
+                    p.setShader(new LinearGradient(x0, y0, x1, y1, alpha(accent, 0), alpha(accent, 0.6f * k), Shader.TileMode.CLAMP));
+                    c.drawLine(x0, y0, x1, y1, p);
+                }
+                p.setShader(null);
+                p.setStrokeCap(Paint.Cap.BUTT);
+                break;
+            }
+            case "grille": {
+                // a speaker grille of round holes in the lower right corner, fading out towards the middle
+                float g = dp(14), cx = w * 1.0f, cy = h * 1.0f, R = h * 0.95f;
+                for (float y = g / 2; y < h; y += g) {
+                    for (float x = g / 2; x < w; x += g) {
+                        float d = (float) Math.hypot(x - cx, y - cy) / R;
+                        if (d > 1f) continue;
+                        p.setColor(alpha(fg, (1f - d) * (dark ? 0.16f : 0.13f)));
+                        c.drawCircle(x, y, dp(2.6f), p);
+                    }
+                }
                 break;
             }
             default:

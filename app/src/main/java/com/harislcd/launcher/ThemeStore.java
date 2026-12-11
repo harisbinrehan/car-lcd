@@ -47,6 +47,13 @@ final class ThemeStore {
             {"dot", "Dot"},
             {"cockpit", "Cockpit"},
             {"pilot", "Pilot"},
+            // 2.14: after design famous well beyond cars; Bauhaus has no car
+            {"aurora", "Aurora"},
+            {"kumiko", "Kumiko"},
+            {"aero", "Aero"},
+            {"gazette", "Gazette"},
+            {"starlight", "Starlight"},
+            {"bauhaus", "Bauhaus"},
     };
 
     /** auto = follow the car's lights, sun = dark from sunset to sunrise, light, dark */
@@ -184,6 +191,12 @@ final class ThemeStore {
             case "dot": return R.style.Theme_CarLCD_Dot;
             case "cockpit": return R.style.Theme_CarLCD_Cockpit;
             case "pilot": return R.style.Theme_CarLCD_Pilot;
+            case "aurora": return R.style.Theme_CarLCD_Aurora;
+            case "kumiko": return R.style.Theme_CarLCD_Kumiko;
+            case "aero": return R.style.Theme_CarLCD_Aero;
+            case "gazette": return R.style.Theme_CarLCD_Gazette;
+            case "starlight": return R.style.Theme_CarLCD_Starlight;
+            case "bauhaus": return R.style.Theme_CarLCD_Bauhaus;
             default: return R.style.Theme_CarLCD;
         }
     }
@@ -221,6 +234,12 @@ final class ThemeStore {
             case "dot": return R.layout.activity_main_dot;
             case "cockpit": return R.layout.activity_main_cockpit;
             case "pilot": return R.layout.activity_main_pilot;
+            case "aurora": return R.layout.activity_main_aurora;
+            case "kumiko": return R.layout.activity_main_kumiko;
+            case "aero": return R.layout.activity_main_aero;
+            case "gazette": return R.layout.activity_main_gazette;
+            case "starlight": return R.layout.activity_main_starlight;
+            case "bauhaus": return R.layout.activity_main_bauhaus;
             default: return R.layout.activity_main;
         }
     }

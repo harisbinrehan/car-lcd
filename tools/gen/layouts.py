@@ -65,7 +65,8 @@ def root(kind,ch,orient="vertical"):
     return '<?xml version="1.0" encoding="utf-8"?>\n'+(L(ch,orient,h="match_parent",extra=ex) if kind=="L" else F(ch,h="match_parent",extra=ex))
 # A theme's signature background (BackdropView draws it in code in the theme's colours); see BackdropView.java.
 BD=dict(glass="blobs",halo="rays",nocturne="stars",wave="waves",lagoon="ripples",trail="topo",tonal="shapes",panorama="horizon",
-        dusk="sunset",campfire="embers",outrun="grid",apex="hex",dot="dots",pilot="hud",chrono="sunburst",velocity="beams",cockpit="arcs")
+        dusk="sunset",campfire="embers",outrun="grid",apex="hex",dot="dots",pilot="hud",chrono="sunburst",velocity="beams",cockpit="arcs",
+        aurora="aurora",kumiko="kumiko",aero="bubbles",gazette="newsprint",starlight="starlight",bauhaus="grille")
 def save(name,xml):
     if name in BD:   # the screen background moves to a frame under the pattern; the layout keeps its padding
         head='<?xml version="1.0" encoding="utf-8"?>\n'; body=xml[len(head):]
@@ -412,6 +413,88 @@ pmid=L([L([T("--",30,id="txt_heading_card",extra=f'{MONO} {BOLD}'),T("",18,"cMut
         compass(320,mt(8))],"vertical",w="0dp",h="match_parent",extra=f'{W1()} android:gravity="center"')
 pmain=L([pleft,pmid,approws(["radio","bt","aa","eq","yt","apps"],"@drawable/hud_bg",size=17,icon_=26,gap=8,w="270dp")],h="0dp",extra=W1())
 save("pilot",root("L",[ptop,pmain,np(w="match_parent",h="96dp",wt=False,bg="@drawable/hud_bg",extra=f'android:paddingStart="16dp" android:paddingEnd="6dp" {mt(12)}')]))
+
+# ---------- 2.14: six themes after design famous well beyond cars ----------
+# AURORA: the northern lights behind the car; instruments in a frosted card on the left, the apps as lit outlines on the right
+aurtop=L([clock(52,20),date(16,f'{ms(16)} android:layout_gravity="bottom" android:layout_marginBottom="10dp"'),SP(),
+          wmini('android:layout_marginEnd="10dp"'),mini("music"),mini("theme"),mini("set")],h="70dp",extra='android:gravity="center_vertical" android:paddingStart="8dp"')
+aurleft=L([label("Speed"),L(speed(64),w="wrap_content",extra=f'android:gravity="bottom" {mt(6)}'),V("80dp","2dp","?attr/cAccent",mt(18)),
+           compass(96,mt(20)),hrow(26,16,mt(10))],"vertical",w="260dp",h="match_parent",extra=f'{CARD} android:gravity="center"')
+aurmid=L([aurleft,F([car("aurora",GC)],w="0dp",h="match_parent",extra=W1()),
+          approws(["radio","bt","aa","eq","yt","apps"],"@drawable/outline_bg",size=18,icon_=28,gap=8,w="250dp")],h="0dp",extra=W1())
+save("aurora",root("L",[aurtop,aurmid,L([npcard(art=True)],h="100dp",extra=mt(12))]))
+
+# KUMIKO: Japanese craft. A tall paper panel with a serif clock and a vermilion rule on the left; the car, the player
+# and a row of tiles on the right; a kumiko lattice behind everything
+kpanel=L([clock(64,22,SERIF),date(18,f'{mt(4)} {SERIF}'),V("72dp","3dp","?attr/cAccent",mt(20)),
+          L(weather_row(40,34),extra=f'android:gravity="center_vertical" {mt(20)}'),hilo(14,mt(10)),
+          V("match_parent","1dp","?attr/cHair",mt(20)),label("Speed",mt(18)),
+          L([bigspeed(60,SERIF),T("km/h",17,"cMuted",extra=f'{ms(8)} {MED}')],w="wrap_content",extra=f'android:gravity="bottom" {mt(4)}'),
+          L([compass(76),heading(26)],extra=f'android:gravity="center_vertical" {mt(14)}')],
+         "vertical",w="330dp",h="match_parent",extra=f'{CARD} android:paddingStart="26dp" android:paddingEnd="18dp" android:gravity="center_vertical"')
+kright=L([L([T("VITZ HYBRID",14,"cMuted",extra=f'{SERIF} {BOLD} android:letterSpacing="0.5" android:layout_marginStart="12dp"'),SP(),mini("music"),mini("theme"),mini("set")],h="60dp",extra='android:gravity="center_vertical"'),
+          F([car("kumiko",GC)],h="0dp",extra=W1()),
+          np(w="match_parent",h="92dp",wt=False,bg="@drawable/card_focus_bg",extra=f'android:paddingStart="16dp" android:paddingEnd="8dp" {mt(10)}'),
+          L([sq(k,ic_sz=30,size=15,bg="@drawable/ink_tile_bg",extra=f'{W1()} '+("" if n==0 else ms(10))) for n,k in enumerate(["radio","bt","aa","eq","yt","apps"])],h="88dp",extra=mt(10))],
+         "vertical",w="0dp",h="match_parent",extra=f'{W1()} {ms(12)}')
+# the speed comes first in this layout, so without this a remote's first focus would land on it (it has no ring)
+save("kumiko",root("L",[kpanel,kright],"horizontal").replace('android:id="@+id/item_music" ','android:id="@+id/item_music" android:focusedByDefault="true" ',1))
+
+# AERO: glossy 2000s. The car on a green hill under a blue sky with bubbles; a glossy speed dial and compass either side,
+# a glossy player and glossy app tiles along the bottom
+aetop=L([clock(50,20,MED),date(16,f'{ms(16)} android:layout_gravity="bottom" android:layout_marginBottom="10dp"'),SP(),
+         wmini('android:layout_marginEnd="10dp"'),mini("music"),mini("theme"),mini("set")],h="70dp",extra='android:gravity="center_vertical" android:paddingStart="8dp"')
+aemid=L([F([gauge(240,"sport",66,MED,GC)],w="260dp",h="match_parent"),F([car("aero",GC)],w="0dp",h="match_parent",extra=W1()),
+         L([compass(150),hrow(28,16,mt(12))],"vertical",w="240dp",h="match_parent",extra='android:gravity="center"')],h="0dp",extra=W1())
+aecells=L([cellx(k,14,"@drawable/gloss_bg",'android:layout_marginStart="5dp" android:layout_marginEnd="5dp"') for k in ["radio","bt","aa","eq","yt","apps"]],w="0dp",h="match_parent",extra='android:layout_weight="1.5"')
+save("aero",root("L",[aetop,aemid,L([npcard(art=True,weight="1.3"),L([aecells],w="0dp",h="match_parent",extra=f'android:layout_weight="1.5" {ms(12)}')],h="104dp",extra=mt(12))]))
+
+# GAZETTE: a newspaper front page. A masthead with an ear either side, the dateline between rules, three columns
+# divided by rules (the driving news, the car as the front-page photo, the music), the apps along the foot
+INKRULE=lambda hgt,extra="": V("match_parent",f"{hgt}dp","?attr/cFg",extra)
+gzmast=F([wmini('android:layout_gravity="start|center_vertical" android:layout_marginStart="6dp"'),
+          T("VITZ HYBRID",40,extra=f'{GC} {SERIF} {BOLD} android:letterSpacing="0.06"'),
+          L([mini("theme"),mini("set")],w="wrap_content",extra='android:layout_gravity="end|center_vertical"')],h="74dp")
+gzline=L([date(15,f'{SERIF} android:textAllCaps="true" android:letterSpacing="0.12"'),SP(),label("Late edition",'android:layout_marginEnd="12dp"'),clock(24,13,SERIF)],
+         h="40dp",extra='android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="8dp"')
+gzcol=lambda ch,w,extra="": L(ch,"vertical",w=w,h="match_parent",extra=f'android:gravity="center_vertical" {extra}')
+gzleft=gzcol([label("On the road"),L([bigspeed(76,f'{SERIF} {BOLD}'),T("km/h",17,"cMuted",extra=f'{ms(8)} {SERIF}')],w="wrap_content",extra=f'android:gravity="bottom" {mt(6)}'),
+              V("match_parent","1dp","?attr/cHair",mt(16)),label("Heading",mt(16)),L([compass(80),heading(28)],extra=f'android:gravity="center_vertical" {mt(10)}')],"290dp",'android:paddingStart="8dp"')
+gzmid=F([car("gazette",GC)],w="0dp",h="match_parent",extra=W1())
+gzright=gzcol([label("Now playing",'android:layout_gravity="center_horizontal"'),npv(mt(8))],"330dp")
+gzbody=L([gzleft,V("1dp","match_parent","?attr/cHair",'android:layout_marginStart="12dp" android:layout_marginEnd="12dp"'),gzmid,
+          V("1dp","match_parent","?attr/cHair",'android:layout_marginStart="12dp" android:layout_marginEnd="12dp"'),gzright],h="0dp",extra=f'{W1()} {mt(8)}')
+save("gazette",root("L",[gzmast,INKRULE(3),gzline,INKRULE(1),gzbody,INKRULE(3,mt(8)),
+     L([nav(k,24,16) for k in ["radio","bt","aa","eq","yt","music","apps"]],h="62dp",extra=mt(4))]))
+
+# STARLIGHT: a starlit headliner over the car. A thin clock in the middle at the top, speed and heading either side of
+# the car, a slim player and a row of apps under a glow line
+sltop=F([wmini('android:layout_gravity="start|center_vertical" android:layout_marginStart="8dp"'),
+         L([clock(64,22,LIGHT),date(14,f'{mt(4)} android:letterSpacing="0.3" android:textAllCaps="true"')],"vertical",w="wrap_content",extra=f'{GC} android:gravity="center_horizontal"'),
+         L([mini("music"),mini("theme"),mini("set")],w="wrap_content",extra='android:layout_gravity="end|center_vertical"')],h="110dp")
+slmid=L([L([label("Speed"),L(speed(76),w="wrap_content",extra=f'android:gravity="bottom" {mt(6)}')],"vertical",w="220dp",h="match_parent",extra='android:gravity="center"'),
+         F([car("starlight",GC)],w="0dp",h="match_parent",extra=W1()),
+         L([compass(124),hrow(26,16,mt(10))],"vertical",w="220dp",h="match_parent",extra='android:gravity="center"')],h="0dp",extra=W1())
+save("starlight",root("L",[sltop,slmid,
+     np(w="match_parent",h="90dp",wt=False,bg="@drawable/card_focus_bg",extra='android:layout_marginStart="230dp" android:layout_marginEnd="230dp" android:paddingStart="14dp" android:paddingEnd="6dp"'),
+     V("match_parent","2dp","@drawable/glow_line",f'{mt(8)} android:alpha="0.8"'),
+     L([nav(k,24,16) for k in ["radio","bt","aa","eq","yt","apps"]],h="64dp")]))
+
+# BAUHAUS: Braun and Dieter Rams. No car: a big plain clock with a yellow seconds hand on the left; the date, the
+# instruments, the player and a row of round buttons on the right; a speaker grille behind
+def rbtn(k,box=78,ic_sz=32,size=15):
+    i,ic,lb=A[k]
+    return L([F([I(ic,ic_sz,extra=GC)],w=f"{box}dp",h=f"{box}dp",extra='android:background="@drawable/round_bg" android:duplicateParentState="true"'),T(lb,size,extra=f'{mt(8)} {MED} android:maxLines="1"')],
+             "vertical",w="0dp",h="match_parent",id=i,extra=f'{W1()} android:gravity="center" android:background="{BL}" {CLICK}')
+bhleft=L([dial(420),L([T("9:41",26,id="txt_time",extra=MED),T("PM",15,"cMuted",id="txt_ampm",extra=f'{ms(6)} {MED}')],w="wrap_content",extra=f'android:gravity="bottom" {mt(14)}')],
+         "vertical",w="450dp",h="match_parent",extra='android:gravity="center"')
+bhinst=L([L([label("Speed"),L(speed(110,22),w="wrap_content",extra=f'android:gravity="bottom" {mt(6)}')],"vertical",w="wrap_content"),SP(),compass(176),heading(36)],
+         h="0dp",extra=f'{W1()} {CARD} android:gravity="center_vertical" android:paddingStart="28dp" android:paddingEnd="26dp" {mt(10)}')
+bhright=L([L([date(20,MED),SP(),wmini('android:layout_marginEnd="6dp"'),mini("theme"),mini("set")],h="60dp",extra='android:gravity="center_vertical" android:paddingStart="8dp"'),
+           bhinst,L([npcard(art=True)],h="100dp",extra=mt(12)),
+           L([rbtn(k) for k in ["radio","bt","aa","eq","yt","music","apps"]],h="124dp",extra=mt(12))],
+          "vertical",w="0dp",h="match_parent",extra=f'{W1()} {ms(12)}')
+save("bauhaus",root("L",[bhleft,bhright],"horizontal"))
 
 p=f"{R}/layout/activity_main.xml"; c=open(p).read()
 w,h=SZ["classic"]

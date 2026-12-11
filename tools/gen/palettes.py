@@ -80,6 +80,31 @@ T = {
     "pilot": dict(label="Pilot",
         light=("#EEF2EA", "#E0E7DA", "#F8FBF5", "#B9C9B4", "#0B2210", "#3E5843", "#1B7F3A", "#9A5800"),
         dark=("#020604", "#06120A", "#07140C", "#1D5A30", "#C8FFD4", "#7FCB95", "#3BFF6E", "#FFC83D")),
+    # ---- 2.14: six more, after design that is famous well beyond cars ----
+    # the northern lights over a Scandinavian winter night (Polestar's calm, Nordic light)
+    "aurora": dict(label="Aurora",
+        light=("#E3F3F0", "#E8E4F6", "#FFFFFF", "#CFE2DE", "#0B1F24", "#3F5A60", "#007A63", "#6A44C2"),
+        dark=("#03101A", "#0B1430", "#0D1B29", "#1D3A4A", "#E8FFF8", "#9CC2C0", "#3DF5B0", "#B48CFF")),
+    # Japanese craft as in Lexus interiors: kumiko lattice, washi paper, indigo and vermilion
+    "kumiko": dict(label="Kumiko",
+        light=("#F5F0E6", "#ECE4D3", "#FFFBF3", "#DCCFB6", "#1A1F33", "#4F5368", "#B7282E", "#27467A"),
+        dark=("#0D1322", "#141B2E", "#172036", "#2C3756", "#F3ECDD", "#B3AC9C", "#F0645A", "#8FB0E8")),
+    # Frutiger Aero, the glossy 2000s look: blue sky, green hills, bubbles
+    "aero": dict(label="Aero",
+        light=("#BDE5FF", "#E6F7DC", "#F3FAFF", "#A8D4EE", "#062A40", "#355A70", "#0A72B5", "#2B7F1C"),
+        dark=("#04223A", "#082F25", "#0B2E48", "#1E5778", "#F0FAFF", "#A7CDE0", "#4FC3FF", "#7EE06A")),
+    # a newspaper front page: masthead, serif type, column rules, newsprint
+    "gazette": dict(label="Gazette",
+        light=("#F2EDE1", "#EAE3D2", "#FAF6EC", "#2A2723", "#141210", "#4E4840", "#9E1B1B", "#1F4E79"),
+        dark=("#121110", "#191715", "#1C1A17", "#6E665A", "#F2ECDF", "#B5AC9C", "#E8655A", "#8DB6E2")),
+    # the starlight headliner of Rolls-Royce: fibre-optic stars and shooting stars, champagne details
+    "starlight": dict(label="Starlight",
+        light=("#F3EEF6", "#E7DFEE", "#FFFFFF", "#DDD2E4", "#1A1424", "#504761", "#7A5A1E", "#5B3FA8"),
+        dark=("#05040C", "#130B24", "#110D1E", "#2C2340", "#F6F1FF", "#B2A9C6", "#E3C88A", "#A08CFF")),
+    # Braun and Dieter Rams: a plain clock with a yellow seconds hand, round buttons, a speaker grille; no car
+    "bauhaus": dict(label="Bauhaus",
+        light=("#E8E6E1", "#DCD9D1", "#F5F4F0", "#CFCBC2", "#1B1B1A", "#55534E", "#2B2B2A", "#9A6400"),
+        dark=("#171716", "#0E0E0D", "#232321", "#3A3936", "#F2F1EC", "#A9A69E", "#E8E6DF", "#FFC21A")),
 }
 
 def rgb(h): h = h.lstrip("#")[-6:]; return [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]

@@ -67,7 +67,7 @@ Developer options on the unit: long-press **Settings** in this launcher.
   blip doesn't flip the theme). GPS speed is smoothed (`steadySpeed`) to stop 0/1 flicker.
   Weather from Open-Meteo (`WeatherClient`, no API key). Now Playing via
   `MediaSessionManager.getActiveSessions` + `MediaListener` (a NotificationListenerService).
-- `ThemeStore` — 31 themes x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
+- `ThemeStore` — 37 themes x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature
   switches `f_dim` `f_focus` `f_fade` `f_glow` `f_chime`, `speed_limit`); maps theme to style and layout.
@@ -94,7 +94,13 @@ Developer options on the unit: long-press **Settings** in this launcher.
 - **Themes without the car (2.12):** on 2026-12-04 the owner said the car need not be in every theme. Velocity,
   Chrono, Dot and Pilot have no `car_view`; everything else (all apps, Now Playing, speed, compass, weather, clock)
   is still there. `CarParts`, `carlib.THEMES` and `taptest.py` simply leave them out; `dpadwalk.py` does not
-  expect `car_view` there.
+  expect `car_view` there. Bauhaus (2.14) has no car either.
+- **Six themes of 2.14**, after design famous well beyond cars: Aurora (northern lights), Kumiko (Lexus-style Japanese
+  craft: kumiko lattice, serif, vermilion), Aero (the glossy 2000s "Frutiger Aero" look, `gloss_bg` tiles), Gazette
+  (a newspaper front page: masthead, dateline, column rules, halftone), Starlight (the Rolls-Royce starlight
+  headliner) and Bauhaus (Braun / Dieter Rams: `DialClockView` with a yellow seconds hand, round `round_bg` buttons,
+  speaker grille; no car). Kumiko's first remote focus is put on Music (`focusedByDefault`), because its speed comes
+  first in the layout and a clickable TextView only gets Android's grey default highlight, no ring.
 - `GaugeView` — analog speedometer (0–180 km/h, 270°; tag `sport` lit arc, `classic` needle, `hex` segmented bars)
   with a red mark at the speed warning limit. The number is the layout's own `txt_speed` laid over it, so the
   warning colour, dimming and the tap to the Drive page work unchanged; `MainActivity` calls `setSpeed`.
@@ -102,7 +108,8 @@ Developer options on the unit: long-press **Settings** in this launcher.
 - `DotText` — a TextView drawn as a 5x7 dot matrix (Dot's clock and speed); still `txt_time` / `txt_speed`.
 - `BackdropView` — a theme's background pattern drawn in code in its colours (tag: `blobs`, `rays`, `stars`,
   `waves`, `ripples`, `topo`, `shapes`, `horizon`, `sunset`, `embers`, `grid`, `hex`, `dots`, `hud`, `sunburst`,
-  `beams`, `arcs`); `layouts.py` (`BD`) puts it under the 2.11 and 2.12 layouts. Drawn once into a bitmap.
+  `beams`, `arcs`, and since 2.14 `aurora`, `kumiko`, `bubbles`, `newsprint`, `starlight`, `grille`); `layouts.py` (`BD`)
+  puts it under the layouts of 2.11 and later. Drawn once into a bitmap.
 - `CarParts` — **generated** per-theme geometry (leaning wheel ellipses, mirror patch, hinge and fold
   angle, fog lamp tap points). The float layout is documented in the file; `taptest.py` reads it too.
 - `CompassView` — the owner's reference design, identical in every theme **and in both light and dark**
@@ -128,30 +135,20 @@ Developer options on the unit: long-press **Settings** in this launcher.
 - `Trip` — trip computer from GPS fixes (distance, drive time, average, top; new trip after 4 h standing) and
   the parked spot (kept at every stop of 5 s, because the unit switches off with the ignition). Prefs `trip_*`,
   `park_*`; never logged.
-- **Phone trials (2.13)** — the owner moved from Android to an iPhone. Over the unit's CarPlay, iOS sends every
-  sound to the car (WhatsApp, notifications, voice notes); they want only music and Maps there, and search in YouTube
-  Music. Facts that shape this: the iPhone decides audio routing and draws the CarPlay screens (the unit only shows
-  video and sends touches), the CarPlay receiver needs Apple's licence + auth chip (only the vendor app has them),
-  so a new CarPlay receiver is impossible; and a sound the car drops is *not* replayed on the iPhone. Over
-  AirPlay, iOS keeps alert sounds on the phone. So three trials, each its own LAUNCHER activity (own icon and
-  task) on `TrialActivity` (left: intro, steps, buttons, status; right: sound check + Send report):
-  `MyCarPlayActivity` (opens `com.imotor.phoneconnect/.Carplay` with quiet mode), `MyAirPlayActivity` (opens
-  `.Airplay`, turns quiet mode off for a fair test), `HotspotDriveActivity` (Google Maps / YouTube Music on the unit
-  over the phone's hotspot, `Hotspot`). `PhoneSound`: the sound check (`AudioPlaybackCallback`; usages are visible,
-  apps are not; diary tag `sound`) and quiet mode (`STREAM_NOTIFICATION` + `STREAM_SYSTEM` to 0, old volumes in
-  prefs `quiet_vol_<stream>`, flag `quiet_on`; undoes itself if that moved the music volume, i.e. the unit aliases
-  them). `PhoneLinkService`: silent foreground service that re-applies quiet mode every 2 s and keeps the sound check
-  listening while CarPlay is in front (`probe_on`); `MainActivity.onResume` re-arms it. The Apps page now lists
-  Car LCD's own LAUNCHER activities except `MainActivity`. Untested on the unit: the open question is whether the
-  vendor CarPlay app plays the iPhone's alerts with a notification usage (quiet mode works) or mixed into media
-  (it can't). The speed chime plays on `STREAM_NOTIFICATION`, so quiet mode silences it too.
 - `Hotspot` — the owner's phone hotspot as a `WifiNetworkSuggestion` (Android asks once to allow it; an app
   cannot switch networks itself). Prefs `hs_ssid`/`hs_pass`, never logged. Untested on the unit with wireless
   Android Auto, which keeps the unit's Wi-Fi busy.
+- **iPhone sounds over CarPlay — settled, don't retry.** 2.13 shipped three trial apps (My CarPlay, My AirPlay,
+  Hotspot Drive); the owner tested them on 2026-12-11 (report #4) and 2.14 removed them all. Findings: the unit ties
+  the notification/system volume to the music volume (so no "quiet mode" is possible), and the vendor CarPlay app
+  plays every iPhone sound, WhatsApp included, as `music/media`, so the unit cannot tell alerts from music. Over
+  AirPlay a WhatsApp still rang in the car (the phone was also on the car's Bluetooth). The answer is on the iPhone:
+  Driving Focus with "Activate With CarPlay", WhatsApp "Show in CarPlay" and "Announce Notifications" off. A voice
+  note the owner plays still comes out of the car; only no CarPlay at all (phone hotspot for internet) avoids that.
 
 Resources: theme colours are attributes (`values/attrs.xml`: cFg, cAccent, cCard, ..., cAccent2) defined per
 theme in `values/theme_colors.xml` and `values-night/theme_colors.xml` (the first 14, hand-written) and in the
-generated `theme_colors_more.xml` / `themes_more.xml` (the 17 of 2.11 and 2.12, from `tools/gen/palettes.py`). Car images,
+generated `theme_colors_more.xml` / `themes_more.xml` (the 23 of 2.11, 2.12 and 2.14, from `tools/gen/palettes.py`). Car images,
 overlays and theme previews live in `drawable-nodpi/` (dark previews in `drawable-night-nodpi/`). Since 2.12 they are
 **WebP** (lossy, alpha kept exact): the APK went from about 20 MB to about 10 MB, which matters at the unit's ~9 KB/s.
 
@@ -202,7 +199,8 @@ overlays and theme previews live in `drawable-nodpi/` (dark previews in `drawabl
 - `palettes.py <res>` → colours and styles of the 10 themes of 2.11 (Glass, Halo, Nocturne, Wave, Lagoon,
   Trail, Tonal, Panorama, Dusk, Campfire; each inspired by a well-known interface, named neutrally) and the 7 premium
   themes of 2.12 (Velocity, Chrono, Apex, Outrun, Dot, Cockpit, Pilot: after paid car launchers' gauge dashboards, a
-  luxury watch, Italian supercar cockpits, synthwave, Nothing OS, German virtual cockpits and a jet HUD). It fails
+  luxury watch, Italian supercar cockpits, synthwave, Nothing OS, German virtual cockpits and a jet HUD) and the 6 of
+  2.14 (Aurora, Kumiko, Aero, Gazette, Starlight, Bauhaus). It fails
   the run if fg < 7:1, fg2 < 4.5:1 or an accent < 3:1 on its card.
 - Nine car pictures, `cut_<picture>.png` (cut out of the owner's mockups, plates blanked, lamps on). Each
   has its geometry in `geo_<picture>.json`, in that picture's pixels (lamps, indicator sections, fog
@@ -221,13 +219,13 @@ overlays and theme previews live in `drawable-nodpi/` (dark previews in `drawabl
   tap points.
 - `parts.py <res> <javaDir>` → `wheel_f/r`, `mirror`, `mirrorlit`, `mirrorbg`, `blink` overlays + `CarParts.java`.
   Indicators are the lamp's own pixels turned amber, not painted blobs; the fog lamps do not flash.
-- `layouts.py <res>` → `activity_main_<theme>.xml` for 30 themes and the stage block of the classic `activity_main.xml`.
+- `layouts.py <res>` → `activity_main_<theme>.xml` for 36 themes and the stage block of the classic `activity_main.xml`.
   Icon-only buttons (`mini`) are 60 dp to touch; Now Playing uses 72 dp previous/next and an 84 dp play.
 Theme previews are screenshots of the real screens from the emulator (`sweep.sh light|dark <themes>`, then
 `tools/test/previews.py <res> <themes>`: the 24 px status bar and 48 px navigation bar cropped off, scaled to 480x243,
 WebP; light ones go in `drawable-nodpi/`, dark ones in `drawable-night-nodpi/`). Redo them whenever a layout or car changes.
 Adding a theme: a palette in `palettes.py`, three entries in `ThemeStore`, a layout block in `layouts.py` (and a
-pattern in `BD` if it has one); with the car also a slot in `BOX` and the key in `NEW2` in `carlib.py`; rerun
+pattern in `BD` if it has one); with the car also a slot in `BOX` and the key in `NEW3` (or a new tuple) in `carlib.py`; rerun
 cars/parts/palettes/layouts, then previews.
 
 ## Testing
@@ -239,7 +237,7 @@ cars/parts/palettes/layouts, then previews.
   (car parts in every theme; an odd single-theme failure is usually timing, rerun that theme),
   `dpadwalk.py` (remote reachability), `unit.sh` (flaky-link adb).
   They use `$ADB` (default `adb`) and write screenshots to `$CARLCD_WORK` (default `/tmp/carlcd`).
-- Check every change in **all 31 themes x light and dark** for clipping, and with a remote (D-pad):
+- Check every change in **all 37 themes x light and dark** for clipping, and with a remote (D-pad):
   every control must be reachable and show a focus ring.
 - Things only the real unit can prove: radio/Android Auto/Bluetooth playback and station
   switching, the parking-light signal, GPS speed/heading, the physical Home button, remote hold.
@@ -265,21 +263,6 @@ machine-specific paths.
 - No `Co-Authored-By: Claude` (or any Claude attribution) in commit messages or PRs.
 
 ## Open requests (as of 2026-12-11)
-- Phone trials (2.13): the owner tries My CarPlay, My AirPlay and Hotspot Drive in the car and sends a report from
-  each; read the `sound` lines in the reports, then keep the winner and remove the other trials.
-  Tested on the emulator only (the unit was not reachable over wireless adb when 2.13 was built): all three pages
-  open in light and dark, they are listed on the Apps page, quiet mode takes notification + system to 0 and leaves
-  music alone, the service puts a raised notification volume back to 0 within 2 s, "Quiet mode off" restores the
-  old volumes, the sound check records sounds while another app is in front, and Start without the vendor app shows
-  "not installed" instead of crashing. **Still to check on the unit:**
-  - the three icons in the unit's own app list (not only Car LCD's Apps page);
-  - Start really opens `com.imotor.phoneconnect/.Carplay` and `.Airplay` (component names not yet seen working);
-  - quiet mode on the unit: does `STREAM_NOTIFICATION`/`STREAM_SYSTEM` reach 0 without the music volume moving
-    (if the unit ties them, the page says so and undoes it), and does Android ask for Do Not Disturb access;
-  - the `sound` lines while CarPlay plays music and a WhatsApp arrives (the deciding test for My CarPlay);
-  - the silent "Car LCD" notification of `PhoneLinkService`: once a trial page has been opened, `probe_on` stays true
-    and the service keeps running until "Stop sound check" is tapped. When the winner is chosen, remove the other
-    trials and decide whether the sound check stays.
 - Internet while wireless Android Auto is connected: 2.11 adds the hotspot suggestion (Settings > Internet from
   the phone). Check on the unit whether it can stay on the phone's hotspot while wireless Android Auto runs;
   if not, try the phone's Bluetooth internet sharing (the settings page links to Bluetooth settings).

@@ -540,7 +540,6 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 Settings.System.getUriFor(ThemeStore.LIGHTS_SETTING), false, lightsObserver);
         ui.post(clockTick);
         Updater.maybeOffer(this);   // looks for a newer release every few hours
-        PhoneLinkService.sync(this);   // re-arms My CarPlay's quiet mode after a restart (does nothing if it's off)
         if (sensorManager != null && rotation != null) {
             sensorManager.registerListener(this, rotation, SensorManager.SENSOR_DELAY_UI);
         }

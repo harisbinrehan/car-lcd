@@ -122,8 +122,7 @@ public class AppsActivity extends AppCompatActivity {
         Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         for (ResolveInfo ri : pm.queryIntentActivities(main, 0)) {
             String pkg = ri.activityInfo.packageName;
-            // Car LCD itself is the home screen, but its phone trials (My CarPlay ...) are apps to open from here
-            if (pkg.equals(getPackageName()) && ri.activityInfo.name.endsWith(".MainActivity")) continue;
+            if (pkg.equals(getPackageName())) continue;
             AppEntry e = new AppEntry();
             e.key = pkg + "/" + ri.activityInfo.name;
             e.label = String.valueOf(ri.loadLabel(pm));

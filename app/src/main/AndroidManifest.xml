@@ -10,9 +10,6 @@
     <!-- suggesting the owner's phone hotspot to Android (Settings > Internet from the phone) -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <!-- phone trials: quiet mode and the sound check keep running while CarPlay / AirPlay is on screen -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission"
         xmlns:tools="http://schemas.android.com/tools" />
@@ -79,55 +76,6 @@
             android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|navigation" />
-
-        <!-- Phone trials (2.13): three ways to use the iPhone in the car, each with its own icon, to be tried
-             side by side; the ones not kept get removed. See TrialActivity. -->
-        <activity
-            android:name=".MyCarPlayActivity"
-            android:label="My CarPlay"
-            android:icon="@drawable/ic_trial_carplay"
-            android:taskAffinity="com.harislcd.launcher.mycarplay"
-            android:launchMode="singleTask"
-            android:exported="true"
-            android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|keyboardHidden|navigation">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".MyAirPlayActivity"
-            android:label="My AirPlay"
-            android:icon="@drawable/ic_trial_airplay"
-            android:taskAffinity="com.harislcd.launcher.myairplay"
-            android:launchMode="singleTask"
-            android:exported="true"
-            android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|keyboardHidden|navigation">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".HotspotDriveActivity"
-            android:label="Hotspot Drive"
-            android:icon="@drawable/ic_trial_hotspot"
-            android:taskAffinity="com.harislcd.launcher.hotspotdrive"
-            android:launchMode="singleTask"
-            android:exported="true"
-            android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|keyboardHidden|navigation">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-
-        <service android:name=".PhoneLinkService" android:exported="false" />
 
         <service
             android:name=".MediaListener"
