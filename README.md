@@ -36,7 +36,11 @@ button is remapped, so nothing in the unit's own software is changed.
   poplars, painted trucks), **Monsoon** (rain, wet road with reflections, lightning), **Sakura** (cherry blossom avenues,
   a snow-capped volcano, falling petals) and **Neon** (synthwave grid, striped sun, glowing palms).
 - Driving forward, the road markings, trees, lamps and oncoming traffic stream past the car at a pace that follows the
-  GPS speed, the wheels turn and the car rocks gently on its springs. Reversing, everything runs the other way, the
+  GPS speed, the wheels turn (blurring at speed) and the car rocks gently on its springs. Since 2.16 the road itself
+  moves too (joints, patches, studs, crossings, sand, snow, puddles, petals, with motion blur), the verges rush past,
+  trees cast shadows across the road that pass over the car, the car bobs over the joints, and dust, snow or spray
+  flies up behind the wheels. The screen is laid out on glass: the clock on the scene, one capsule of controls, one
+  instrument panel and one dock for the player and the apps. Reversing, everything runs the other way, the
   reversing lights shine on the road behind and a reversing camera's guide lines and sensor waves appear, with an
   **R**. Parked, the road stands still and the world stays alive (clouds, birds, rain, snow, petals, fireflies).
 - Day and night versions (they follow the light / dark mode): at night the headlamps stay on and light the road,

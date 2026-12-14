@@ -78,8 +78,9 @@ Developer options on the unit: long-press **Settings** in this launcher.
   mirror fold (the head swings up about its hinge against the window), wheels spin, indicators flash
   with a relay rhythm (700 ms period, quick rise, slower fade; tap a fog lamp). D-pad OK toggles lights.
 - **Wheels and speed:** `CarView.setSpeed(kmh)` (called from `MainActivity.onLocationChanged`) turns the
-  wheels in direct proportion to the GPS speed, 7 degrees a second per km/h, and stops them at 0. That is
-  geared down on purpose: at real wheel speed the spokes blur or appear to run backwards.
+  wheels in direct proportion to the GPS speed, 10 degrees a second per km/h (7 up to 2.15), and stops them at 0. That
+  is geared down on purpose: at real wheel speed the spokes appear to run backwards. From about 20 km/h a spin-blurred
+  copy of the rim (`spinBlur`: the rim averaged over one spoke gap) fades in over it, as a camera sees a fast wheel.
   The car faces left, so forward is anticlockwise on screen (`postRotate(-wheelAngle)`; 2.11 and earlier turned
   them clockwise, i.e. backwards).
 - **No rotation for now.** 2.8 turned the car through six photos on a sideways drag; the owner had it
@@ -126,6 +127,22 @@ Developer options on the unit: long-press **Settings** in this launcher.
   `activity_main_drive.xml` (from `layouts.py`), car 640 x 360 dp borrowing Nordic's pictures (`ThemeStore.carKey`).
   Their Themes-page previews are drawn by `SceneView.preview`, not emulator screenshots. Tap the scene: demo drive,
   demo reverse, off. Palettes in `palettes.py` (frosted, see-through cards).
+  **2.16, after the owner said "it doesn't feel like car is moving" and the layout "doesn't look premium" (2026-12-14):**
+  the large near surfaces now move too. On the road: joints, patches, studs (glowing at night), zebra crossings (Metro),
+  blown sand (Dunes, Karakoram), snow (Alpine), puddles (Monsoon), petals (Sakura); on the verges, tufts, stones and
+  flowers (`drawVerge`, batched into two `drawLines` calls). Road marks get motion blur (`decal`: stretched by the
+  distance they move in `SHUTTER`, alpha scaled down to match). Trees and buildings on the far side cast long shadows
+  across the road in the day (`drawShadows`; trees too close to draw are kept, hidden, for their shadows), and the car
+  darkens as it drives through one; at night a street lamp overhead warms it (`CarView.setLight`, a colour matrix).
+  The car heaves and pitches when a road joint passes under the front and then the back axle (`bumps`, a damped
+  spring). Dunes, Karakoram, Alpine and Monsoon throw dust, snow or spray up behind the wheels (`stepSpray`).
+  The world runs at 0.85 of the GPS speed (0.62 in 2.15). In a Drive theme the car redraws only with the scene's frames
+  (`CarView.setPaced`): its wheels used to ask for 60 frames a second on top of the scene's 30, which on the emulator
+  took the frame from about 44 ms back to 23 ms. Layout: the clock straight on the scene over a soft fade in that corner
+  (`drawScrims`), one glass capsule (weather, Music, Themes, Settings), one glass instrument panel (speed, compass,
+  heading) and one glass dock holding the player and the six apps (`glass_bg`, `glass_pill_bg`). The demo note sits at
+  the top middle. Before 2.16 the Dunes sky turned dark on a redraw: the shared paint kept the dust's alpha, and a
+  gradient is drawn with the paint's alpha; `buildBackground` now sets an opaque colour first.
 - `Reverse` — is the car reversing: the unit's own reverse setting if it has one (every setting with a reverse-like name
   is listed in the diary at start; one is followed only after it has been seen to change), else GPS (the direction the car
   faces is learnt while driving forward; moving off the opposite way after a stop, at 2–15 km/h, is reversing). Only the

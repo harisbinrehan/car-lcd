@@ -47,9 +47,15 @@ public class CarView extends View {
     private boolean reverse = false;                   // in reverse the wheels turn the other way
     private boolean lightsHeld = false;                // the Drive themes keep the headlamps on at night
     private float driveKmh = 0f;                       // the car's real speed; the wheels turn in proportion to it
+    private boolean paced = false;                     // a Drive scene redraws the car with its own frames
     // Degrees a second for each km/h. Directly proportional, but geared down from the real thing: a real
     // wheel at 60 km/h turns nine times a second, which a screen can only show as a blur or as going backwards.
-    private static final float DEG_PER_KMH = 7f;
+    private static final float DEG_PER_KMH = 10f;
+    // Faster than about 20 km/h the spokes fade into a spinning blur (the rim drawn turning through one spoke gap).
+    private Bitmap blurF, blurR;
+    // Light on the body from the scene of the Drive themes: tree shadows darken it, street lamps warm it.
+    private android.graphics.ColorMatrixColorFilter lightFilter;
+    private int lightKey = 100 * 1000;
     private long lastFrame = 0;
     private float fold = 0f;                           // 0 = mirror out, 1 = folded in
 
@@ -120,6 +126,7 @@ public class CarView extends View {
         float sx = getWidth() / p[0], sy = getHeight() / p[1];
         dst.set(0, 0, getWidth(), getHeight());
         paint.setAlpha(255);
+        paint.setColorFilter(lightFilter);
         canvas.drawBitmap(car, null, dst, paint);
         drawPlate(canvas, sx, sy);
 
@@ -127,6 +134,7 @@ public class CarView extends View {
             drawWheel(canvas, wheelF, p[2], p[3], p[4], p[5], p[6], sx, sy);
             drawWheel(canvas, wheelR, p[7], p[8], p[9], p[10], p[11], sx, sy);
         }
+        paint.setColorFilter(null);
         if (lightAlpha > 0f && glow != null) {
             dst.set(0, 0, getWidth(), getHeight());
             paint.setAlpha(Math.round(255 * lightAlpha));
@@ -260,6 +268,48 @@ public class CarView extends View {
         matrix.postScale(sx, sy);
         paint.setAlpha(255);
         canvas.drawBitmap(disc, matrix, paint);
+        float blur = Math.min(0.85f, Math.max(0f, (Math.abs(wheelSpeed) - 180f) / 420f));
+        if (blur > 0f) {
+            Bitmap b = disc == wheelF ? (blurF != null ? blurF : (blurF = spinBlur(disc))) : (blurR != null ? blurR : (blurR = spinBlur(disc)));
+            paint.setAlpha(Math.round(255 * blur));
+            canvas.drawBitmap(b, matrix, paint);
+            paint.setAlpha(255);
+        }
+    }
+
+    /** The rim as a camera sees it turning fast: the average of it turned through one spoke gap. */
+    private static Bitmap spinBlur(Bitmap disc) {
+        Bitmap b = Bitmap.createBitmap(disc.getWidth(), disc.getHeight(), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        Paint q = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        float cx = disc.getWidth() / 2f, cy = disc.getHeight() / 2f;
+        int n = 18;
+        for (int i = 0; i < n; i++) {                   // a running average: copy i counts as much as each before it
+            q.setAlpha(Math.round(255f / (i + 1)));
+            c.save();
+            c.rotate(i * 72f / n, cx, cy);
+            c.drawBitmap(disc, 0, 0, q);
+            c.restore();
+        }
+        return b;
+    }
+
+    /**
+     * Light falling on the car in the Drive themes: shade 1 is as photographed, less is in a shadow; warm 0..1 is a
+     * street lamp's glow overhead.
+     */
+    public void setLight(float shade, float warm) {
+        int key = Math.round(shade * 100) * 1000 + Math.round(warm * 100);
+        if (key == lightKey) return;
+        lightKey = key;
+        shade = Math.round(shade * 100) / 100f;
+        warm = Math.round(warm * 100) / 100f;
+        if (shade == 1f && warm == 0f) { lightFilter = null; invalidate(); return; }
+        float r = shade * (1f + 0.30f * warm), g = shade * (1f + 0.20f * warm), bl = shade * (1f + 0.05f * warm);
+        android.graphics.ColorMatrix m = new android.graphics.ColorMatrix();
+        m.setScale(r, g, bl, 1f);
+        lightFilter = new android.graphics.ColorMatrixColorFilter(m);
+        invalidate();
     }
 
     private void stepWheels() {
@@ -271,7 +321,7 @@ public class CarView extends View {
         if (target == 0f && Math.abs(wheelSpeed) < 4f) { wheelSpeed = 0f; lastFrame = 0; return; }
         wheelAngle = ((wheelAngle + wheelSpeed * dt) % 360f + 360f) % 360f;
         if (wheelAngle == 0f) wheelAngle = 0.01f;
-        postInvalidateOnAnimation();
+        if (!paced) postInvalidateOnAnimation();
     }
 
     // ---------- taps ----------
@@ -369,6 +419,12 @@ public class CarView extends View {
         driveKmh = kmh;
         invalidate();
     }
+
+    /**
+     * In a Drive theme the scene behind redraws the car with each of its own frames (30 a second at most), so the
+     * wheels do not ask for frames of their own: twice as many frames would cost the unit's graphics chip twice the work.
+     */
+    void setPaced(boolean p) { paced = p; }
 
     /** Reverse gear: the wheels roll backwards (clockwise on screen). */
     public void setReverse(boolean r) {
