@@ -69,12 +69,16 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private TextView txtTemp, txtCond, txtHigh, txtLow;
     private CompassView compass;
     private HomeExtras extras;
+    private SceneView scene;                  // the moving world of the Drive themes, null in the others
+    private final Reverse reverse = new Reverse();
+    private boolean reverseShown = false;
 
     private final Runnable clockTick = new Runnable() {
         @Override public void run() {
             updateClock();
             refreshNowPlaying();
             if (extras != null) extras.tick();
+            updateGear();
             ui.postDelayed(this, 1000);
         }
     };
@@ -126,6 +130,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
         setupNowPlaying();
         extras = new HomeExtras(this);
+        scene = findViewById(R.id.scene_view);
+        if (scene != null) reverse.probe(this);
         // a tap on the speed opens the trip computer
         if (txtSpeed != null) {
             txtSpeed.setOnClickListener(v -> startActivity(new Intent(this, DriveActivity.class)));
@@ -442,20 +448,42 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             float raw = location.hasSpeed() ? location.getSpeed() * 3.6f : 0f;
             float kmh = steadySpeed(raw);
             Trip.onFix(this, location, kmh, raw);
+            reverse.onFix(raw, location.hasBearing(), location.getBearing());
             ThemeStore.saveSunPlace(this, lat, lon);      // for the sunrise / sunset mode (rounded, never logged)
             if (extras != null) extras.setSpeed((int) kmh);
             if (shownSpeed != (int) kmh) {
                 shownSpeed = (int) kmh;
                 set(txtSpeed, String.valueOf(shownSpeed));
                 CarView car = findViewById(R.id.car_view);
-                if (car != null) car.setSpeed(shownSpeed);   // the wheels turn as fast as the car goes
+                if (scene == null && car != null) car.setSpeed(shownSpeed);   // the wheels turn as fast as the car goes
                 GaugeView gauge = findViewById(R.id.gauge_view);
                 if (gauge != null) gauge.setSpeed(shownSpeed);   // the dial of the gauge themes
             }
+            lastRawKmh = raw;
+            updateGear();
             // Head units often have no magnetometer: use the GPS direction of travel instead.
             if (rotation == null && location.hasBearing() && kmh > 3f) showHeading(location.getBearing());
         }
         if (!weatherLoaded) fetchWeather();
+    }
+
+    private float lastRawKmh = 0f;
+
+    /**
+     * The Drive themes' world moves with the car: forward at its speed, backwards while it reverses (the unit's own
+     * reverse signal if it has one, otherwise worked out from GPS; see Reverse). Reversing is slow, often below the
+     * 3 km/h the shown speed counts as standing, so the scene gets at least a crawl then.
+     */
+    private void updateGear() {
+        if (scene == null) return;
+        Boolean v = reverse.vendor(this);
+        boolean r = v != null ? v : reverse.gpsReversing();
+        if (r != reverseShown) {
+            reverseShown = r;
+            Diag.log("reverse", r ? "showing the car reversing" : "showing the car going forward");
+        }
+        int k = r ? Math.max(shownSpeed, Math.round(lastRawKmh)) : shownSpeed;
+        scene.setDrive(k, r);
     }
 
     /**
@@ -540,6 +568,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 Settings.System.getUriFor(ThemeStore.LIGHTS_SETTING), false, lightsObserver);
         ui.post(clockTick);
         Updater.maybeOffer(this);   // looks for a newer release every few hours
+        ui.postDelayed(() -> { if (!isFinishing() && hasWindowFocus()) TrialApps.offerOnce(this); }, 5000);
         if (sensorManager != null && rotation != null) {
             sensorManager.registerListener(this, rotation, SensorManager.SENSOR_DELAY_UI);
         }

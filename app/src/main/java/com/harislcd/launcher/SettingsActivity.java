@@ -187,6 +187,15 @@ public class SettingsActivity extends AppCompatActivity {
         });
         ab.addView(rep, Ui.pillParams(this, 10));
         app.addView(ab);
+        // the CarPlay trial apps of 2.13, if they are still on the unit (see TrialApps)
+        java.util.List<String> trial = TrialApps.find(this);
+        if (!trial.isEmpty()) {
+            TextView rm = Ui.pill(this, "Remove the CarPlay trial apps (" + trial.size() + ")", false);
+            rm.setOnClickListener(v -> TrialApps.uninstall(this, trial));
+            LinearLayout.LayoutParams rp2 = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56));
+            rp2.setMargins(0, dp(10), 0, 0);
+            app.addView(rm, rp2);
+        }
     }
 
     private LinearLayout column() {

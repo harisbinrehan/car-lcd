@@ -105,6 +105,53 @@ T = {
     "bauhaus": dict(label="Bauhaus",
         light=("#E8E6E1", "#DCD9D1", "#F5F4F0", "#CFCBC2", "#1B1B1A", "#55534E", "#2B2B2A", "#9A6400"),
         dark=("#171716", "#0E0E0D", "#232321", "#3A3936", "#F2F1EC", "#A9A69E", "#E8E6DF", "#FFC21A")),
+    # 2.15, the animated Drive themes (SceneView draws the world; these are the frosted cards over it). bg/bg2 only
+    # show for a moment before the scene's first frame. The cards are see-through, so "solid" is what they look like.
+    # a country highway lined with trees
+    "highway": dict(label="Highway",
+        light=("#DCEBF7", "#EEF4F8", "#E6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#1E6FD9", "#2E7D32"),
+        dark=("#070B16", "#111827", "#D90B0F17", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#64B5FF", "#7CD67F"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # a city avenue at the foot of towers
+    "metro": dict(label="Metro",
+        light=("#DCEBF7", "#EEF4F8", "#E6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#1565C0", "#B23C8A"),
+        dark=("#070B16", "#111827", "#D90B0F17", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#7FB8FF", "#FF8AD0"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # a coast road above the sea
+    "coast": dict(label="Coast",
+        light=("#DCEBF7", "#EEF4F8", "#E6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#00739E", "#C2185B"),
+        dark=("#070B16", "#111827", "#D90B0F17", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#4FD0FF", "#FF9EC4"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # a desert highway through the dunes
+    "dunes": dict(label="Dunes",
+        light=("#DCEBF7", "#EEF4F8", "#E6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#B4500C", "#1E6FA8"),
+        dark=("#070B16", "#111827", "#D90B0F17", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#FFB066", "#7CC4FF"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # a winter mountain pass
+    "alpine": dict(label="Alpine",
+        light=("#DCEBF7", "#EEF4F8", "#E6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#1F5FA8", "#2E7D5B"),
+        dark=("#070B16", "#111827", "#D90B0F17", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#8EC2FF", "#7FD8B0"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # the Karakoram Highway along the Indus, with painted trucks
+    "karakoram": dict(label="Karakoram",
+        light=("#DCEBF7", "#EEF4F8", "#E6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#0F7A6E", "#B8460E"),
+        dark=("#070B16", "#111827", "#D90B0F17", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#5FE0CF", "#FFA060"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # monsoon rain on a wet road
+    "monsoon": dict(label="Monsoon",
+        light=("#DCEBF7", "#EEF4F8", "#E6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#2563A8", "#4F7A2A"),
+        dark=("#070B16", "#111827", "#D90B0F17", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#8FC0F5", "#A6D27A"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # cherry blossom avenues below a snow-capped volcano
+    "sakura": dict(label="Sakura",
+        light=("#DCEBF7", "#EEF4F8", "#E6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#C2185B", "#2E6E9E"),
+        dark=("#070B16", "#111827", "#D90B0F17", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#FF8FBE", "#8EC8FF"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # synthwave: a neon grid, a striped sun, glowing palms
+    "neon": dict(label="Neon",
+        light=("#DCEBF7", "#EEF4F8", "#E6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#B0126E", "#00727F"),
+        dark=("#070B16", "#111827", "#D90B0F17", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#FF5FBF", "#3EE8FF"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
 }
 
 def rgb(h): h = h.lstrip("#")[-6:]; return [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]

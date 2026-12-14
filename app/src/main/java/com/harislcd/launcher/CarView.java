@@ -14,7 +14,8 @@ import android.view.View;
 import android.view.animation.LinearInterpolator;
 
 /**
- * The car on the home screen. The picture itself never moves; parts of it react to taps: the wheels spin,
+ * The car on the home screen. The picture itself never moves (in the Drive themes the world moves past it instead, see
+ * SceneView); parts of it react to taps: the wheels spin,
  * the door mirror folds back and out again, a fog lamp starts the indicators, and anywhere else on the
  * car switches the lights. Left alone, the lights fade on and off by themselves.
  */
@@ -43,6 +44,8 @@ public class CarView extends View {
     private boolean lightsManual = false;
     private float wheelAngle = 0f, wheelSpeed = 0f;    // degrees, degrees per second
     private boolean spinning = false;
+    private boolean reverse = false;                   // in reverse the wheels turn the other way
+    private boolean lightsHeld = false;                // the Drive themes keep the headlamps on at night
     private float driveKmh = 0f;                       // the car's real speed; the wheels turn in proportion to it
     // Degrees a second for each km/h. Directly proportional, but geared down from the real thing: a real
     // wheel at 60 km/h turns nine times a second, which a screen can only show as a blur or as going backwards.
@@ -53,7 +56,10 @@ public class CarView extends View {
     private final ValueAnimator lightCycle = ValueAnimator.ofFloat(0f, 1f);
     private ValueAnimator lightFade, foldAnim;
 
-    private final Runnable resumeLights = () -> fadeLights(0f, () -> { lightsManual = false; lightCycle.start(); });
+    private final Runnable resumeLights = () -> {
+        if (lightsHeld) { fadeLights(1f, null); return; }          // back to the held headlamps
+        fadeLights(0f, () -> { lightsManual = false; lightCycle.start(); });
+    };
     private final Runnable stopWheels = () -> spinning = false;
 
     // Indicators flash like a real flasher relay: about 85 times a minute, the bulb snapping on and
@@ -70,6 +76,7 @@ public class CarView extends View {
         if (android.os.Build.VERSION.SDK_INT >= 26) setDefaultFocusHighlightEnabled(false);   // we draw our own ring
         ring.setStyle(Paint.Style.STROKE);
         ring.setColor(ThemeStore.color(c, R.attr.cAccent));
+        theme = ThemeStore.carKey(theme);     // the Drive themes borrow the pictures of a theme with the same car size
         p = CarParts.of(theme);
         car = load("car_" + theme);
         glow = load("lights_" + theme);
@@ -179,7 +186,7 @@ public class CarView extends View {
             canvas.restore();
         }
 
-        if (spinning || driveKmh > 0f || wheelSpeed > 0f) stepWheels();
+        if (spinning || driveKmh > 0f || wheelSpeed != 0f) stepWheels();
     }
 
     /** Picks up the plate text again whenever the screen comes back (it is typed on the Themes page). */
@@ -259,10 +266,10 @@ public class CarView extends View {
         long now = System.nanoTime();
         float dt = lastFrame == 0 ? 0.016f : Math.min(0.05f, (now - lastFrame) / 1e9f);
         lastFrame = now;
-        float target = driveKmh > 0f ? driveKmh * DEG_PER_KMH : spinning ? 420f : 0f;   // driving wins over a tap
+        float target = driveKmh > 0f ? driveKmh * DEG_PER_KMH * (reverse ? -1f : 1f) : spinning ? 420f : 0f;   // driving wins over a tap
         wheelSpeed += (target - wheelSpeed) * Math.min(1f, dt * 2.2f);          // ease up and down
-        if (target == 0f && wheelSpeed < 4f) { wheelSpeed = 0f; lastFrame = 0; return; }
-        wheelAngle = (wheelAngle + wheelSpeed * dt) % 360f;
+        if (target == 0f && Math.abs(wheelSpeed) < 4f) { wheelSpeed = 0f; lastFrame = 0; return; }
+        wheelAngle = ((wheelAngle + wheelSpeed * dt) % 360f + 360f) % 360f;
         if (wheelAngle == 0f) wheelAngle = 0.01f;
         postInvalidateOnAnimation();
     }
@@ -363,6 +370,26 @@ public class CarView extends View {
         invalidate();
     }
 
+    /** Reverse gear: the wheels roll backwards (clockwise on screen). */
+    public void setReverse(boolean r) {
+        if (r == reverse) return;
+        reverse = r;
+        invalidate();
+    }
+
+    /**
+     * Holds the headlamps on (the Drive themes do this at night, when the car really drives with its lights on).
+     * A tap still switches them; let go, the automatic cycle comes back.
+     */
+    public void holdLights(boolean hold) {
+        if (hold == lightsHeld) return;
+        lightsHeld = hold;
+        lightCycle.cancel();
+        removeCallbacks(resumeLights);
+        if (hold) { lightsManual = true; fadeLights(1f, null); }
+        else { lightsManual = false; fadeLights(0f, () -> { if (!lightsManual && isAttachedToWindow()) lightCycle.start(); }); }
+    }
+
     public void toggleWheels() {
         removeCallbacks(stopWheels);
         spinning = !spinning;
@@ -386,14 +413,15 @@ public class CarView extends View {
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
         if (visibility == VISIBLE) {
-            if (!lightsManual && !lightCycle.isStarted()) lightCycle.start();
+            if (lightsHeld) { lightAlpha = 1f; invalidate(); }
+            else if (!lightsManual && !lightCycle.isStarted()) lightCycle.start();
         } else {
             lightCycle.cancel();
             removeCallbacks(resumeLights);
             removeCallbacks(stopWheels);
             stopIndicators();
             spinning = false; wheelSpeed = 0f; lastFrame = 0;
-            if (lightsManual) { lightsManual = false; lightAlpha = 0f; }
+            if (lightsManual && !lightsHeld) { lightsManual = false; lightAlpha = 0f; }
         }
     }
 

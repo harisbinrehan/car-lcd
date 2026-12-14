@@ -67,7 +67,7 @@ Developer options on the unit: long-press **Settings** in this launcher.
   blip doesn't flip the theme). GPS speed is smoothed (`steadySpeed`) to stop 0/1 flicker.
   Weather from Open-Meteo (`WeatherClient`, no API key). Now Playing via
   `MediaSessionManager.getActiveSessions` + `MediaListener` (a NotificationListenerService).
-- `ThemeStore` — 37 themes x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
+- `ThemeStore` — 46 themes x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature
   switches `f_dim` `f_focus` `f_fade` `f_glow` `f_chime`, `speed_limit`); maps theme to style and layout.
@@ -112,6 +112,29 @@ Developer options on the unit: long-press **Settings** in this launcher.
   puts it under the layouts of 2.11 and later. Drawn once into a bitmap.
 - `CarParts` — **generated** per-theme geometry (leaning wheel ellipses, mirror patch, hinge and fold
   angle, fog lamp tap points). The float layout is documented in the file; `taptest.py` reads it too.
+- **Drive themes (2.15), animated** — on 2026-12-13 the owner asked for themes where the car moves: driving on a road
+  with trees going past, reversing shown as the car going backwards, "the best ideas in the world". Nine: Highway, Metro,
+  Coast, Dunes, Alpine, Karakoram, Monsoon, Sakura, Neon. `SceneView` draws the world in code (no new pictures): its camera
+  was fitted to the car picture's four tyre contact corners (`tools/gen/scene_fit.py`), so the road lies exactly under
+  the wheels. The car is still the one forest picture, not moved across the screen: the world streams past it (forward:
+  towards the vanishing point at the right; reverse: back towards the car), the wheels turn (backwards in reverse,
+  `CarView.setReverse`), it rocks a little on its springs, and at night `CarView.holdLights` keeps the headlamps on.
+  Reversing adds the reversing lights on the road, guide lines and sensor waves, and an "R". Sky, far landscape and road
+  are drawn once into a bitmap; per frame only markings, roadside objects (deterministic rows: `Layer`, nothing to
+  spawn, so reverse just works), traffic, lights and particles; 30 fps moving, 15 parked, fewer if a frame is slow.
+  A second, see-through `SceneView` (tag `front`) above the car draws the near rain/snow/petals. One layout for all nine:
+  `activity_main_drive.xml` (from `layouts.py`), car 640 x 360 dp borrowing Nordic's pictures (`ThemeStore.carKey`).
+  Their Themes-page previews are drawn by `SceneView.preview`, not emulator screenshots. Tap the scene: demo drive,
+  demo reverse, off. Palettes in `palettes.py` (frosted, see-through cards).
+- `Reverse` — is the car reversing: the unit's own reverse setting if it has one (every setting with a reverse-like name
+  is listed in the diary at start; one is followed only after it has been seen to change), else GPS (the direction the car
+  faces is learnt while driving forward; moving off the opposite way after a stop, at 2–15 km/h, is reversing). Only the
+  real unit can prove this; ask the owner for a report after reversing.
+- `TrialApps` — the 2.13 CarPlay trial apps (My CarPlay, My AirPlay, Hotspot Drive) were removed from the code in 2.14 but
+  stay installed on the unit; on 2026-12-13 the owner asked to remove them. Found by label or `com.harislcd.*` package;
+  the home screen offers it once (pref `trial_asked`), Car LCD settings has a button while any remain. Uses
+  `ACTION_DELETE` (REQUEST_DELETE_PACKAGES); Android confirms each. The vendor's own CarPlay/AirPlay (`com.imotor.*`) are
+  never touched. "airplay" is no longer a default favourite on the Apps page.
 - `CompassView` — the owner's reference design, identical in every theme **and in both light and dark**
   (white rim, silver band, white face, red N, long orange/red needle = heading, N up). Sizes under
   100 dp drop the degree numbers. `setPosition(lat, lon)` places the **Kaaba (Qibla) marker** on the rim.
@@ -221,7 +244,7 @@ overlays and theme previews live in `drawable-nodpi/` (dark previews in `drawabl
   Indicators are the lamp's own pixels turned amber, not painted blobs; the fog lamps do not flash.
 - `layouts.py <res>` → `activity_main_<theme>.xml` for 36 themes and the stage block of the classic `activity_main.xml`.
   Icon-only buttons (`mini`) are 60 dp to touch; Now Playing uses 72 dp previous/next and an 84 dp play.
-Theme previews are screenshots of the real screens from the emulator (`sweep.sh light|dark <themes>`, then
+Theme previews (except the Drive themes', drawn in code) are screenshots of the real screens from the emulator (`sweep.sh light|dark <themes>`, then
 `tools/test/previews.py <res> <themes>`: the 24 px status bar and 48 px navigation bar cropped off, scaled to 480x243,
 WebP; light ones go in `drawable-nodpi/`, dark ones in `drawable-night-nodpi/`). Redo them whenever a layout or car changes.
 Adding a theme: a palette in `palettes.py`, three entries in `ThemeStore`, a layout block in `layouts.py` (and a
@@ -251,7 +274,8 @@ machine-specific paths.
 ## Product rules from the owner
 - Keep the apps they use: Radio, Bluetooth, Android Auto, Equalizer, YouTube, Music, Apps, Themes, Settings.
 - Every feature must work in **every** theme and in both light and dark.
-- Car is static; only parts move (lights, mirrors, wheels, indicators). The car is not required in every theme
+- Car is static; only parts move (lights, mirrors, wheels, indicators) — except the Drive themes (2.15, owner 2026-12-13),
+  where the world moves past the car and the car rocks on its springs. The car is not required in every theme
   (owner, 2026-12-04: "having my car in all themes is not compulsory"); where it is shown, one car everywhere: on 2026-11-26
   the owner chose the "forest" picture for all themes ("one car model"). Before that each theme had its own
   of the nine mockup pictures. The single "premium" studio picture was tried in 2.3 to 2.5

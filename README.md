@@ -29,8 +29,24 @@ button is remapped, so nothing in the unit's own software is changed.
 - Everything is reachable with a remote (arrow keys + OK).
 - Hold **Settings** to open Developer options.
 
+**Drive themes (2.15): animated**
+- Nine themes where the car drives along a road through a moving world: **Highway** (country road, rows of trees,
+  telegraph poles), **Metro** (city avenue, towers, street lamps), **Coast** (sea, beach, palms), **Dunes** (desert,
+  cacti, mesas), **Alpine** (snowy pines and peaks, falling snow), **Karakoram** (brown mountains, snow peaks, the river,
+  poplars, painted trucks), **Monsoon** (rain, wet road with reflections, lightning), **Sakura** (cherry blossom avenues,
+  a snow-capped volcano, falling petals) and **Neon** (synthwave grid, striped sun, glowing palms).
+- Driving forward, the road markings, trees, lamps and oncoming traffic stream past the car at a pace that follows the
+  GPS speed, the wheels turn and the car rocks gently on its springs. Reversing, everything runs the other way, the
+  reversing lights shine on the road behind and a reversing camera's guide lines and sensor waves appear, with an
+  **R**. Parked, the road stands still and the world stays alive (clouds, birds, rain, snow, petals, fireflies).
+- Day and night versions (they follow the light / dark mode): at night the headlamps stay on and light the road,
+  street lamps glow, windows light up.
+- Reversing is the unit's own reverse signal if it has one (found by itself, see the report), otherwise worked out
+  from GPS: moving off backwards after a stop, at walking pace.
+- Tap the scene (not the car) for a demo: drive, tap again: reverse, tap again: stop.
+
 **Themes page** (Themes button on Home and on the Apps page)
-- 37 themes, each with its own layout: Classic, Crimson, Ivory, Gold, Forest, Violet, Silver, Sky,
+- 46 themes, each with its own layout (the nine Drive themes share one, over their different worlds): Classic, Crimson, Ivory, Gold, Forest, Violet, Silver, Sky,
   Noir, Amber, Nordic, Midnight, Mocha, Carbon, and since 2.11 ten after the world's best-loved
   interfaces: Glass, Halo, Nocturne, Wave, Lagoon, Trail, Tonal, Panorama, Dusk, Campfire (each with its
   own background pattern since 2.12).
@@ -51,6 +67,8 @@ button is remapped, so nothing in the unit's own software is changed.
 
 **Car LCD settings** (Settings on the Themes page; the home Settings tile still opens the unit's own)
 - Restore deleted themes.
+- Remove the CarPlay trial apps of 2.13 (My CarPlay, My AirPlay, Hotspot Drive) if they are still on the unit; the
+  home screen also offers this once. Android asks to confirm each one.
 - Speed warning: the speed turns red above a limit you choose (60–140 km/h), with an optional chime.
 - Night dimming: with the lights on and the car moving, everything but the speed and clock dims.
 - Driving focus: above 10 km/h, Apps, Themes and Settings step aside and the track title grows.
@@ -111,7 +129,7 @@ gradle :app:assembleDebug        # Gradle 8.2, AGP 8.1.4
 Plain Java + Android Views (no Kotlin/Compose), about 10 MB (pictures are WebP), about 46 MB of memory in use.
 
 ## Regenerating themes
-The theme colours of 2.11, 2.12 and 2.14, the 36 non-classic home layouts, the car images, the wheel / mirror / indicator overlays and
+The theme colours of 2.11, 2.12, 2.14 and 2.15, the 37 non-classic home layouts, the car images, the wheel / mirror / indicator overlays and
 `CarParts.java` are generated. Do not edit them by hand; change the generator and rerun:
 ```sh
 cd tools/gen
@@ -119,6 +137,7 @@ python3 palettes.py ../../app/src/main/res      # colours of the 2.11, 2.12 and 
 python3 cars.py ../../app/src/main/res          # car + lights images from the cut_*.png pictures
 python3 parts.py ../../app/src/main/res ../../app/src/main/java/com/harislcd/launcher
 python3 layouts.py ../../app/src/main/res       # all theme layouts
+python3 scene_fit.py                            # the Drive themes' camera (only if the car picture changes)
 ```
 `tools/test/` holds the emulator test scripts (theme sweep, car tap test, remote walk). Set `ADB`
 to your adb binary (default `adb`); screenshots go to `CARLCD_WORK` (default `/tmp/carlcd`).

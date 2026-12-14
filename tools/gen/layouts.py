@@ -497,6 +497,26 @@ bhright=L([L([date(20,MED),SP(),wmini('android:layout_marginEnd="6dp"'),mini("th
 save("bauhaus",root("L",[bhleft,bhright],"horizontal"))
 
 p=f"{R}/layout/activity_main.xml"; c=open(p).read()
+
+# DRIVE (2.15): one arrangement for the nine animated Drive themes. SceneView fills the screen with a road through a
+# world that moves with the car; the car stands on the road (640 x 360 dp, Nordic's pictures, see ThemeStore.carKey) and
+# a second, see-through SceneView over it carries the rain, snow or petals that fall in front of the car. Frosted cards
+# keep everything readable over the moving scene.
+SH='android:shadowColor="?attr/cScreenTop" android:shadowRadius="12" android:shadowDx="0" android:shadowDy="0"'
+dtop=L([clock(58,22,f'{LIGHT} {SH}'),date(17,f'{SH} {mt(2)}')],"vertical",w="wrap_content",
+       extra=f'{CARD} android:layout_gravity="top|start" android:paddingStart="18dp" android:paddingEnd="20dp" android:paddingTop="8dp" android:paddingBottom="10dp"')   # frosted: the sky and trees behind move
+dchip=chip([wmini('android:layout_marginEnd="8dp"'),mini("music"),mini("theme"),mini("set")],'android:layout_gravity="top|end"')
+dright=L([L(speed(64),w="wrap_content",extra='android:gravity="bottom"'),compass(96,mt(8)),hrow(24,15,mt(6))],"vertical",w="210dp",
+         extra=f'{CARD} android:layout_gravity="top|end" android:layout_marginTop="80dp" android:gravity="center_horizontal" android:paddingTop="14dp" android:paddingBottom="16dp"')
+ddock=L([cellx(k,14,"@drawable/tile_bg",'android:layout_marginStart="6dp"' if n else "") for n,k in enumerate(["radio","bt","aa","eq","yt","apps"])],
+        w="0dp",h="match_parent",extra='android:layout_weight="1.75" android:layout_marginStart="8dp"')
+dbottom=L([npcard(art=True,weight="1.25"),ddock],h="92dp",extra='android:layout_gravity="bottom"')
+scene='<com.harislcd.launcher.SceneView android:id="@+id/scene_view" android:layout_width="match_parent" android:layout_height="match_parent" />\n'
+front='<com.harislcd.launcher.SceneView android:layout_width="match_parent" android:layout_height="match_parent" android:tag="front" android:clickable="false" android:focusable="false" android:importantForAccessibility="no" />\n'
+dcar=car("nordic",'android:layout_gravity="top|start" android:layout_marginStart="150dp" android:layout_marginTop="190dp"')
+open(f"{R}/layout/activity_main_drive.xml","w").write('<?xml version="1.0" encoding="utf-8"?>\n'+F([scene,dcar,front,
+     F([dtop,dchip,dright,dbottom],h="match_parent",extra='android:padding="14dp"')],h="match_parent",extra=f'{NS} android:background="@drawable/screen_bg"'))
+
 w,h=SZ["classic"]
 a=c.index("            <!-- STAGE"); b=c.index("            <!-- RIGHT COLUMN -->")
 strip=np(w="match_parent",h="96dp",wt=False,bg="@drawable/card_focus_bg",extra='android:layout_gravity="bottom" android:paddingStart="14dp" android:paddingEnd="8dp"')

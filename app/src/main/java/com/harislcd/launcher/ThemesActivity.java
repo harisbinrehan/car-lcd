@@ -119,6 +119,7 @@ public class ThemesActivity extends AppCompatActivity {
             preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
             int res = getResources().getIdentifier("preview_" + t[0], "drawable", getPackageName());
             if (res != 0) preview.setImageResource(res);
+            else if (ThemeStore.isDrive(t[0])) showDrivePreview(preview, t[0]);
             tile.addView(preview, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(112)));
 
             LinearLayout bar = new LinearLayout(this);
@@ -185,5 +186,29 @@ public class ThemesActivity extends AppCompatActivity {
                 })
                 .setNegativeButton("Keep", null)
                 .show();
+    }
+
+    // ---------- the Drive themes' previews: drawn by their own scene, not screenshots ----------
+
+    private static final java.util.Map<String, android.graphics.Bitmap> DRIVE_PREVIEWS = new java.util.HashMap<>();
+    private static java.util.concurrent.ExecutorService previewer;
+
+    private void showDrivePreview(ImageView view, String key) {
+        boolean dark = SceneView.isNight(this);
+        String id = key + (dark ? "/dark" : "/light");
+        android.graphics.Bitmap b = DRIVE_PREVIEWS.get(id);
+        if (b != null) { view.setImageBitmap(b); return; }
+        view.setTag(id);
+        if (previewer == null) previewer = java.util.concurrent.Executors.newSingleThreadExecutor();
+        android.content.Context app = getApplicationContext();
+        previewer.execute(() -> {
+            android.graphics.Bitmap made;
+            try { made = SceneView.preview(app, key, dark, 480, 243); }
+            catch (Throwable e) { Diag.err("themes", "preview " + key, e); return; }
+            runOnUiThread(() -> {
+                DRIVE_PREVIEWS.put(id, made);
+                if (id.equals(view.getTag())) view.setImageBitmap(made);
+            });
+        });
     }
 }

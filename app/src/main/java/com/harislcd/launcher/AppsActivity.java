@@ -33,7 +33,7 @@ public class AppsActivity extends AppCompatActivity {
 
     /** Starred the first time the page opens. Matched against the package name or the app's label. */
     private static final String[] DEFAULT_FAVOURITES = {
-            "youtube", "airplay", "com.android.vending", "com.imotor.fmam", "tamasha", "tapmad", "chrome"
+            "youtube", "com.android.vending", "com.imotor.fmam", "tamasha", "tapmad", "chrome"
     };
 
     private static class AppEntry {
