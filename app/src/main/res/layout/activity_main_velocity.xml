@@ -11,7 +11,7 @@
 <TextView android:id="@+id/txt_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Wednesday, November 25" android:textSize="16sp" android:textColor="?attr/cMuted" android:includeFontPadding="false" android:layout_marginStart="16dp" android:layout_gravity="center_vertical"/>
 </LinearLayout>
 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false" android:layout_gravity="center" android:gravity="center_vertical">
-<com.harislcd.launcher.CompassView android:id="@+id/compass_view" android:layout_width="56dp" android:layout_height="56dp" />
+<ImageView android:id="@+id/btn_compass" android:layout_width="60dp" android:layout_height="60dp" android:src="@drawable/ic_compass" android:padding="13dp" android:background="@drawable/focus_bg" android:clickable="true" android:focusable="true" android:contentDescription="Compass" />
 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false" android:gravity="center_vertical" android:layout_marginStart="12dp">
 <TextView android:id="@+id/txt_heading_card" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--" android:textSize="24sp" android:textColor="?attr/cFg" android:includeFontPadding="false" android:fontFamily="sans-serif-light"/>
 <TextView android:id="@+id/txt_heading_deg" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textSize="15sp" android:textColor="?attr/cMuted" android:includeFontPadding="false" android:layout_marginStart="10dp"/>

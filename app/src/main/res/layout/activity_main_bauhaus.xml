@@ -30,7 +30,7 @@
 </LinearLayout>
 </LinearLayout>
 <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
-<com.harislcd.launcher.CompassView android:id="@+id/compass_view" android:layout_width="176dp" android:layout_height="176dp" />
+<ImageView android:id="@+id/btn_compass" android:layout_width="76dp" android:layout_height="76dp" android:src="@drawable/ic_compass" android:padding="16dp" android:background="@drawable/focus_bg" android:clickable="true" android:focusable="true" android:contentDescription="Compass" />
 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:baselineAligned="false" android:gravity="center" android:layout_marginStart="14dp">
 <TextView android:id="@+id/txt_heading_card" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--" android:textSize="36sp" android:textColor="?attr/cFg" android:includeFontPadding="false" android:fontFamily="sans-serif-light"/>
 <TextView android:id="@+id/txt_heading_deg" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textSize="15sp" android:textColor="?attr/cMuted" android:includeFontPadding="false" />

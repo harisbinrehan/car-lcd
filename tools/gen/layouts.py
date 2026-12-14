@@ -41,7 +41,11 @@ def mini(k,sz=30,box=60):     # icon-only button: the picture is small, the plac
 def car(k,extra):
     w,h=SZ[k]
     return f'<com.harislcd.launcher.CarView android:id="@+id/car_view" android:layout_width="{w}dp" android:layout_height="{h}dp" android:contentDescription="Toyota Vitz" android:focusable="true" {extra}/>\n'
-def compass(s,extra=""): return f'<com.harislcd.launcher.CompassView android:id="@+id/compass_view" android:layout_width="{s}dp" android:layout_height="{s}dp" {extra}/>\n'
+# the compass is an icon like the apps' (2.17, the owner: "a logo like other apps is enough"); a tap opens the big one.
+# s is the size the dial had in the layout: where it was large the icon is a little larger, never the dial itself.
+def compass(s,extra=""):
+    box=60 if s<100 else 76
+    return I("ic_compass",box,id="btn_compass",extra=f'android:padding="{box*2//9}dp" android:background="{BL}" {CLICK} android:contentDescription="Compass" {extra}')
 def clock(ts,ps,font=LIGHT,extra=""):
     return L([T("9:41",ts,id="txt_time",extra=font),T("PM",ps,"cMuted",id="txt_ampm",extra=f'{ms(7)} {MED}')],w="wrap_content",extra=extra)
 def date(sz,extra=""): return T("Wednesday, November 25",sz,"cMuted",id="txt_date",extra=extra)
@@ -519,7 +523,8 @@ dbottom=L([dnp,V("1dp","56dp","?attr/cHair",'android:layout_gravity="center_vert
           extra=f'{GLASS} android:layout_gravity="bottom" android:padding="6dp" android:gravity="center_vertical"')
 scene='<com.harislcd.launcher.SceneView android:id="@+id/scene_view" android:layout_width="match_parent" android:layout_height="match_parent" />\n'
 front='<com.harislcd.launcher.SceneView android:layout_width="match_parent" android:layout_height="match_parent" android:tag="front" android:clickable="false" android:focusable="false" android:importantForAccessibility="no" />\n'
-dcar=car("nordic",'android:layout_gravity="top|start" android:layout_marginStart="150dp" android:layout_marginTop="190dp"')
+# the car stands a little way back on the road (2.17): 528 x 297 dp, as SceneView.CAR_L/T/W/H expects
+dcar=f'<com.harislcd.launcher.CarView android:id="@+id/car_view" android:layout_width="528dp" android:layout_height="297dp" android:contentDescription="Toyota Vitz" android:focusable="true" android:layout_gravity="top|start" android:layout_marginStart="200dp" android:layout_marginTop="226dp"/>\n'
 open(f"{R}/layout/activity_main_drive.xml","w").write('<?xml version="1.0" encoding="utf-8"?>\n'+F([scene,dcar,front,
      F([dtop,dchip,dinst,dbottom],h="match_parent",extra='android:padding="18dp"')],h="match_parent",extra=f'{NS} android:background="@drawable/screen_bg"'))
 

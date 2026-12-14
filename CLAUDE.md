@@ -84,7 +84,8 @@ Developer options on the unit: long-press **Settings** in this launcher.
   The car faces left, so forward is anticlockwise on screen (`postRotate(-wheelAngle)`; 2.11 and earlier turned
   them clockwise, i.e. backwards).
 - **No rotation for now.** 2.8 turned the car through six photos on a sideways drag; the owner had it
-  removed in 2.9 and wants it back only as a proper 3D turntable once that is ready and approved. The
+  removed in 2.9 and wants it back only as a proper 3D turntable once that is ready and approved. (The fixed side and
+  rear views of the Drive themes in 2.17 are not rotation: each theme shows one view; the owner asked for them.) The
   work for it is outside this repo: a photogrammetry scan of the real car in `~/Desktop/Projects/vitz-scan`
   (Apple Object Capture, `capture.swift`) and a hand-built Blender model in `~/Desktop/Projects/vitz-3d-model`.
 - **Number plate:** `cut_forest.png` carries the car's real plate, as in the owner's original picture. The
@@ -143,6 +144,27 @@ Developer options on the unit: long-press **Settings** in this launcher.
   heading) and one glass dock holding the player and the six apps (`glass_bg`, `glass_pill_bg`). The demo note sits at
   the top middle. Before 2.16 the Dunes sky turned dark on a redraw: the shared paint kept the dust's alpha, and a
   gradient is drawn with the paint's alpha; `buildBackground` now sets an opaque colour first.
+  **2.17, the owner on 2026-12-14:** "Move the car a bit back", "create the other angles of the car", the themes "don't
+  match with Pakistan india. Some realistic feel", and the compass as "a logo like other apps", never a large dial.
+  - The car stands further back: 528 x 297 dp at (200, 226) (`SceneView.CAR_L/T/W/H`, the drive block of `layouts.py`).
+  - Three views (`ThemeStore.carPose`): **front** (the studio picture; Motorway, Naran, Hunza Blossom), **side**
+    (Lahore, Makran, Cholistan) and **rear** chase view (Karakoram, Monsoon, Neon). Side and rear are Blender renders of
+    the photogrammetry scan (`~/Desktop/Projects/vitz-scan/turntable/render_poses.py`, plain white plates), kept here as
+    `tools/gen/render_<pose>.webp/.json`; `poses.py` cuts them to `pose_<pose>.webp`, unrolls the near rims to discs
+    (`_wf/_wr`, blurred `_bf/_br`) and writes `CarPoses.java`: the render's exact camera for SceneView (so the road lies
+    under the wheels without fitting) and a matrix per rim. `CarView` in a pose draws the render, turns the rims
+    (`drawPoseWheel`) and lights the lamps it can see at night (`drawPose`); a tap on a wheel spins them, elsewhere the
+    lights. SceneView's camera is per pose (`setPose`): the road ranges go through `zmin/zmax` (the front camera looks
+    back along the road, the rear one forward, the side one across), oncoming traffic starts at the far end of the view,
+    near-side things that would stand in front of the car are dropped by where they land on screen, and the rear view
+    shows a joint as a rise and fall, not a tilt.
+  - Pakistan: the themes are renamed (keys unchanged, so prefs keep working): Highway → **Motorway** (the M-2: eucalyptus
+    rows, kikar, the Salt Range, green "LAHORE 180 km" signs), Metro → **Lahore** (low buildings with shop signboards, a
+    mosque with minarets on the skyline, rickshaws and buses), Coast → **Makran** (the Arabian Sea, sandstone pillars and a
+    sandstone headland, kikar, camels, kilometre stones, "GWADAR"), Dunes → **Cholistan** (kikar, camels, round mud huts,
+    Derawar Fort), Alpine → **Naran** (deodars, green tin roofs), Sakura → **Hunza Blossom** (apricot blossom, poplars,
+    flat-roofed stone houses, snow peaks). Monsoon gets rickshaws and buses; trucks carry the painted crown over the cab.
+    Far things are hazed (`drawHaze`: one band of the sky's colour between the far and the near objects).
 - `Reverse` — is the car reversing: the unit's own reverse setting if it has one (every setting with a reverse-like name
   is listed in the diary at start; one is followed only after it has been seen to change), else GPS (the direction the car
   faces is learnt while driving forward; moving off the opposite way after a stop, at 2–15 km/h, is reversing). Only the
@@ -152,10 +174,14 @@ Developer options on the unit: long-press **Settings** in this launcher.
   the home screen offers it once (pref `trial_asked`), Car LCD settings has a button while any remain. Uses
   `ACTION_DELETE` (REQUEST_DELETE_PACKAGES); Android confirms each. The vendor's own CarPlay/AirPlay (`com.imotor.*`) are
   never touched. "airplay" is no longer a default favourite on the Apps page.
+- **Compass icon (2.17):** no theme shows a compass dial on the home screen any more (the owner: "a logo like other apps
+  is enough"). Every layout has `btn_compass` (`ic_compass`, an app-style icon) where the dial was; a tap on it or on the
+  heading text opens `CompassActivity`. `layouts.py`'s `compass(s)` writes the icon (60 dp, or 76 dp where the dial was
+  100 dp or more); `compass_view` is still declared in `ids.xml` so the code that drives a dial stays harmless.
 - `CompassView` — the owner's reference design, identical in every theme **and in both light and dark**
   (white rim, silver band, white face, red N, long orange/red needle = heading, N up). Sizes under
   100 dp drop the degree numbers. `setPosition(lat, lon)` places the **Kaaba (Qibla) marker** on the rim.
-  Focusable (draws its own round focus ring); a tap on it or on the heading text opens `CompassActivity`.
+  Used by `CompassActivity` (and no home layout since 2.17).
 - `CompassActivity` — the big compass: the same dial at 520 dp, the heading in large letters, the Qibla
   bearing and "Turn left/right N°". Starts from the heading and position the home screen passes in, then
   listens to GPS (and the rotation sensor where there is one) itself. A tap on the dial or Back closes it.
@@ -259,6 +285,7 @@ overlays and theme previews live in `drawable-nodpi/` (dark previews in `drawabl
   tap points.
 - `parts.py <res> <javaDir>` → `wheel_f/r`, `mirror`, `mirrorlit`, `mirrorbg`, `blink` overlays + `CarParts.java`.
   Indicators are the lamp's own pixels turned amber, not painted blobs; the fog lamps do not flash.
+- `poses.py <res> <javaDir>` → the Drive themes' side and rear views of the car (see 2.17 above) and `CarPoses.java`.
 - `layouts.py <res>` → `activity_main_<theme>.xml` for 36 themes and the stage block of the classic `activity_main.xml`.
   Icon-only buttons (`mini`) are 60 dp to touch; Now Playing uses 72 dp previous/next and an 84 dp play.
 Theme previews (except the Drive themes', drawn in code) are screenshots of the real screens from the emulator (`sweep.sh light|dark <themes>`, then
@@ -293,7 +320,8 @@ machine-specific paths.
 - Every feature must work in **every** theme and in both light and dark.
 - Car is static; only parts move (lights, mirrors, wheels, indicators) — except the Drive themes (2.15, owner 2026-12-13),
   where the world moves past the car and the car rocks on its springs. The car is not required in every theme
-  (owner, 2026-12-04: "having my car in all themes is not compulsory"); where it is shown, one car everywhere: on 2026-11-26
+  (owner, 2026-12-04: "having my car in all themes is not compulsory"); since 2.17 the side and rear Drive themes show
+  renders of the scanned car (the owner asked for other angles on 2026-12-14); otherwise one car everywhere: on 2026-11-26
   the owner chose the "forest" picture for all themes ("one car model"). Before that each theme had its own
   of the nine mockup pictures. The single "premium" studio picture was tried in 2.3 to 2.5
   and the owner asked for the previous pictures back (they liked the 2.3 lights, mirror and indicators,

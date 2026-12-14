@@ -50,13 +50,25 @@ public class SceneView extends View {
         }
     }
 
-    // ---------- the camera (metres; picture pixels of the 587 x 330 car picture) ----------
-    // The car stands at the origin facing +Z, on the plane y = 0. The camera stands ahead of it, to its right.
-    private static final float CX = 5.093f, CY = 1.226f, CZ = 12.342f;
-    private static final float FOCAL = 2056.8f, PX0 = -370.0f, PY0 = 195.8f, PIC_W = 587f;
-    private static final float FX, FY, FZ, RX, RZ, UX, UY, UZ;
-    static {
-        float fx = -3f - CX, fy = 0.5f - CY, fz = 3f - CZ;          // looking at (-3, 0.5, 3)
+    // ---------- the camera (metres; pixels of the car picture) ----------
+    // The car stands at the origin facing +Z, on the plane y = 0; +X is its left side, where the kerb is. Each pose has its
+    // own camera: "front" (the studio picture, fitted by scene_fit.py) stands ahead of the car on its left and looks back
+    // along the road; "side" and "rear" are the cameras of the renders (CarPoses, from poses.py).
+    static final int POSE_FRONT = 0, POSE_SIDE = 1, POSE_REAR = 2;
+    private int pose = POSE_FRONT;
+    private float CX = 5.093f, CY = 1.226f, CZ = 12.342f;
+    private float FOCAL = 2056.8f, PX0 = -370.0f, PY0 = 195.8f, PIC_W = 587f;
+    private float FX, FY, FZ, RX, RZ, UX, UY, UZ;
+
+    private void setPose(String name) {
+        float[] q = "front".equals(name) ? null : CarPoses.of(name);
+        float tx = -3f, ty = 0.5f, tz = 3f;
+        if (q != null) {
+            pose = "side".equals(name) ? POSE_SIDE : POSE_REAR;
+            CX = q[0]; CY = q[1]; CZ = q[2]; tx = q[3]; ty = q[4]; tz = q[5];
+            FOCAL = q[6]; PX0 = q[7]; PY0 = q[8]; PIC_W = q[9];
+        }
+        float fx = tx - CX, fy = ty - CY, fz = tz - CZ;
         float n = (float) Math.sqrt(fx * fx + fy * fy + fz * fz);
         fx /= n; fy /= n; fz /= n;
         float rx = -fz, rz = fx;                                    // f x up
@@ -65,6 +77,18 @@ public class SceneView extends View {
         FX = fx; FY = fy; FZ = fz; RX = rx; RZ = rz;
         UX = -rz * fy; UY = rz * fx - rx * fz; UZ = rx * fy;       // r x f
     }
+
+    /**
+     * How far along the road (Z) to look for things to draw, given how far they reach away from the camera's end of the
+     * car (far) and towards it (near). The front camera looks back along the road (-Z), the rear camera forward (+Z), the
+     * side camera across it, where only a stretch on either side is in the picture.
+     */
+    private float zmin(float far, float near) { return pose == POSE_FRONT ? -far : pose == POSE_REAR ? -near : -Math.min(far, 130f); }
+    private float zmax(float far, float near) { return pose == POSE_FRONT ? near : pose == POSE_REAR ? far : Math.min(far, 130f); }
+
+    /** Where the drive layout puts the car (dp): left, top, width, height. Moved back (smaller, higher) in 2.17. */
+    static final float CAR_L = 200f, CAR_T = 226f, CAR_W = 528f, CAR_H = 297f;
+
     private static final float NEAR = 0.8f;
 
     /** Road layout across (X): far edge, lane line, near edge. The car drives in the near lane. */
@@ -75,6 +99,7 @@ public class SceneView extends View {
     private final boolean dark, front;
     private SceneView back;                 // for the front copy: the scene whose particles it shares
     private float F, X0, Y0, horizon;       // screen projection, set from where the car is
+    private float carDepth = 12f;            // how far the car is from the camera
     private int w, h;
     private Bitmap bg;
     private final RectF carBox = new RectF();
@@ -128,7 +153,9 @@ public class SceneView extends View {
     // object kinds
     private static final int T_ROUND = 0, T_PINE = 1, T_POPLAR = 2, T_PALM = 3, T_CACTUS = 4, T_CHERRY = 5, T_BUSH = 6,
             T_LAMP = 7, T_BUILDING = 8, T_ROCK = 9, T_POLE = 10, T_NEONPALM = 11, T_POST = 12, T_GLINT = 13, T_VEHICLE = 14,
-            T_HOUSE = 15, T_SIGN = 16;
+            T_HOUSE = 15, T_SIGN = 16,
+            // Pakistan (2.17): eucalyptus, kikar (acacia), camels, Thar mud huts, Makran sandstone, kilometre stones
+            T_EUCALYPTUS = 17, T_KIKAR = 18, T_CAMEL = 19, T_HUT = 20, T_MESA = 21, T_KMSTONE = 22;
 
     /** A row of things beside the road: what, where across (X from..to), how far apart, how often present, how tall. */
     private static final class Layer {
@@ -138,6 +165,7 @@ public class SceneView extends View {
         }
     }
     private Layer[] layers = new Layer[0];
+    private String signA = "SLOW", signB = null;           // the roadside sign's text
 
     // particles (screen space): x, y, size/depth 0..1, phase
     private static final int MAXP = 170;
@@ -192,6 +220,7 @@ public class SceneView extends View {
         super(c, a);
         this.world = Math.max(0, worldOf(theme));
         this.dark = dark;
+        setPose(ThemeStore.carPose(theme));
         this.front = a != null && "front".equals(String.valueOf(getTag()));
         textP.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         textP.setTextAlign(Paint.Align.CENTER);
@@ -277,64 +306,73 @@ public class SceneView extends View {
         leafHi = d ? c("#2B5240") : c("#69B04F");
         leafLo = d ? c("#13281D") : c("#2D6A2C");
         switch (world) {
-            case HIGHWAY:   // green countryside, rows of trees, telegraph poles, white marker posts
-                skyTop = d ? c("#060B1F") : c("#5AA0E6"); skyBot = d ? c("#1C2A4A") : c("#CFE6F7");
-                groundFar = d ? c("#13241B") : c("#8DBF63"); groundNear = d ? c("#0C1A12") : c("#5E9A41");
+            case HIGHWAY:   // the M-2 motorway: Punjab fields, eucalyptus rows, the Salt Range ahead, green signs
+                skyTop = d ? c("#060B1F") : c("#6AA6E0"); skyBot = d ? c("#1C2A4A") : c("#DCE9F2");
+                groundFar = d ? c("#17241A") : c("#A9B865"); groundNear = d ? c("#0E1A12") : c("#7E9F47");
                 farLayer = FL_HILLS; traffic = 1; particles = d ? P_FIREFLY : P_NONE;
+                signA = "LAHORE"; signB = "180 km";
                 layers = new Layer[]{
-                        new Layer(T_ROUND, -12f, -16f, 12f, 0.8f, 4.5f, 7f),
+                        new Layer(T_EUCALYPTUS, -12f, -16f, 11f, 0.85f, 11f, 16f),
                         new Layer(T_POLE, -9.5f, -9.5f, 40f, 1f, 6.5f, 6.5f),
-                        new Layer(T_PINE, -20f, -34f, 10f, 0.6f, 6f, 9f),
-                        new Layer(T_ROUND, -24f, -40f, 9f, 0.7f, 5f, 8f),
+                        new Layer(T_KIKAR, -20f, -34f, 13f, 0.6f, 4f, 6f),
+                        new Layer(T_EUCALYPTUS, -24f, -40f, 10f, 0.7f, 12f, 17f),
                         new Layer(T_BUSH, -6.8f, -9f, 7f, 0.5f, 0.6f, 1.1f),
                         new Layer(T_POST, 2.7f, 2.7f, 25f, 1f, 1f, 1f),
-                        new Layer(T_ROUND, 7f, 12f, 16f, 0.7f, 4.5f, 7f),
+                        new Layer(T_EUCALYPTUS, 7f, 12f, 14f, 0.7f, 11f, 16f),
                         new Layer(T_HOUSE, -20f, -34f, 120f, 0.6f, 4f, 6f),
                         new Layer(T_LAMP, -6.2f, -6.2f, 60f, 1f, 8f, 8f),
-                        new Layer(T_ROUND, -7.8f, -9.4f, 17f, 0.6f, 5f, 7.5f)};
+                        new Layer(T_SIGN, -7.6f, -7.6f, 300f, 1f, 3.2f, 3.2f),
+                        new Layer(T_EUCALYPTUS, -7.8f, -9.4f, 17f, 0.6f, 10f, 14f)};
                 lampsDay = false;
                 break;
-            case METRO:     // a city avenue: towers, street lamps, a skyline
-                skyTop = d ? c("#05060F") : c("#7FB2E5"); skyBot = d ? c("#2A1B3D") : c("#E6EEF6");
-                groundFar = d ? c("#16161E") : c("#A9ADB5"); groundNear = d ? c("#101016") : c("#8F949C");
-                farLayer = FL_CITY; traffic = 1; clN = 3;
-                road = d ? c("#1C1D24") : c("#3E4048");
+            case METRO:     // Lahore: low buildings with shop signboards, neem trees, domes and minarets on the skyline
+                skyTop = d ? c("#05060F") : c("#86B4DE"); skyBot = d ? c("#2A1B3D") : c("#EDE6DA");
+                groundFar = d ? c("#17161C") : c("#B4AA98"); groundNear = d ? c("#100F14") : c("#9A907E");
+                farLayer = FL_CITY; traffic = 3; clN = 3;
+                road = d ? c("#1C1D24") : c("#45464C");
                 layers = new Layer[]{
-                        new Layer(T_BUILDING, -15f, -15f, 21f, 0.85f, 12f, 42f),
+                        new Layer(T_BUILDING, -15f, -15f, 17f, 0.9f, 8f, 17f),
                         new Layer(T_LAMP, -6.4f, -6.4f, 26f, 1f, 8.5f, 8.5f),
-                        new Layer(T_ROUND, -8.6f, -8.6f, 13f, 0.8f, 3.6f, 4.6f),
+                        new Layer(T_ROUND, -8.6f, -8.6f, 13f, 0.8f, 4f, 6f),
                         new Layer(T_LAMP, 3.2f, 3.2f, 26f, 1f, 8.5f, 8.5f),
-                        new Layer(T_BUILDING, 9f, 9f, 24f, 0.8f, 10f, 30f)};
+                        new Layer(T_BUILDING, 9f, 9f, 19f, 0.8f, 8f, 15f)};
                 break;
-            case COAST:     // a coast road: the sea, a beach, palms
-                skyTop = d ? c("#070C24") : c("#3FA4E8"); skyBot = d ? c("#28305A") : c("#D8F0FA");
-                groundFar = d ? c("#2A2A28") : c("#E8D7A6"); groundNear = d ? c("#20201E") : c("#D9C48C");
-                farLayer = FL_SEA; clN = 3;
-                sideA = -12f; sideB = -9000f; sideColor = d ? c("#0B1C33") : c("#2E86C8"); side2Color = d ? c("#16314F") : c("#7FC8EA");
+            case COAST:     // the Makran coastal highway: the Arabian Sea on one side, sandstone cliffs on the other
+                skyTop = d ? c("#070C24") : c("#4A9FDC"); skyBot = d ? c("#28305A") : c("#E4EEF0");
+                groundFar = d ? c("#2A2826") : c("#D9C7A2"); groundNear = d ? c("#201E1C") : c("#C9B286");
+                farLayer = FL_SEA; clN = 3; traffic = 1;
+                sideA = -12f; sideB = -9000f; sideColor = d ? c("#0B1C33") : c("#2E7FB8"); side2Color = d ? c("#16314F") : c("#79BFD8");
+                rock = d ? c("#3A3028") : c("#C9A77A");
+                signA = "GWADAR"; signB = "95 km";
                 layers = new Layer[]{
-                        new Layer(T_PALM, -8.5f, -11f, 12f, 0.8f, 5.5f, 8f),
                         new Layer(T_GLINT, -14f, -60f, 2.2f, 0.9f, 0f, 0f),
-                        new Layer(T_POST, 2.7f, 2.7f, 25f, 1f, 1f, 1f),
-                        new Layer(T_PALM, 7f, 11f, 18f, 0.6f, 5.5f, 8f),
-                        new Layer(T_BUSH, 4f, 7f, 9f, 0.5f, 0.6f, 1.1f),
-                        new Layer(T_LAMP, -6.2f, -6.2f, 45f, 1f, 8f, 8f)};
+                        new Layer(T_KMSTONE, 2.9f, 2.9f, 60f, 1f, 0.8f, 0.8f),
+                        new Layer(T_MESA, 14f, 34f, 34f, 0.85f, 14f, 34f),
+                        new Layer(T_MESA, 40f, 70f, 45f, 0.9f, 25f, 50f),
+                        new Layer(T_BUSH, 4f, 9f, 8f, 0.55f, 0.5f, 1f),
+                        new Layer(T_KIKAR, 6f, 12f, 23f, 0.5f, 3f, 4.5f),
+                        new Layer(T_CAMEL, 5.5f, 10f, 110f, 0.7f, 2.1f, 2.3f),
+                        new Layer(T_SIGN, -7.4f, -7.4f, 320f, 1f, 3f, 3f)};
                 lampsDay = false;
                 break;
-            case DUNES:     // a desert highway: dunes, cacti, rocks, mesas
-                skyTop = d ? c("#050717") : c("#3E8FD6"); skyBot = d ? c("#3A2A44") : c("#F6E2C2");
-                groundFar = d ? c("#2E2420") : c("#E9C38A"); groundNear = d ? c("#231B17") : c("#DDAE6D");
-                farLayer = FL_DUNES; clN = 2; particles = d ? P_NONE : P_DUST;
+            case DUNES:     // Cholistan: sand, kikar trees, camels, round mud huts, Derawar Fort on the skyline
+                skyTop = d ? c("#050717") : c("#4C94D2"); skyBot = d ? c("#3A2A44") : c("#F4E3C6");
+                groundFar = d ? c("#2E2420") : c("#E6C48E"); groundNear = d ? c("#231B17") : c("#D9AD6E");
+                farLayer = FL_DUNES; clN = 2; particles = d ? P_NONE : P_DUST; traffic = 1;
                 road = d ? c("#262326") : c("#55504E");
                 leaf = d ? c("#1F3326") : c("#4E8A45"); leafHi = d ? c("#2C4532") : c("#6EAA5C"); leafLo = d ? c("#16261C") : c("#3A6E33");
                 rock = d ? c("#3B2B26") : c("#B5724A");
+                signA = "DERAWAR"; signB = "FORT 30 km";
                 layers = new Layer[]{
-                        new Layer(T_CACTUS, -10f, -26f, 9f, 0.6f, 2.5f, 5f),
-                        new Layer(T_ROCK, -9f, -30f, 13f, 0.6f, 1f, 3.2f),
-                        new Layer(T_POST, 2.7f, 2.7f, 25f, 1f, 1f, 1f),
-                        new Layer(T_CACTUS, 5f, 12f, 15f, 0.6f, 3f, 5.5f),
-                        new Layer(T_SIGN, -8f, -8f, 230f, 1f, 2.2f, 2.2f)};
+                        new Layer(T_KIKAR, -10f, -26f, 10f, 0.65f, 3f, 5.5f),
+                        new Layer(T_BUSH, -8f, -30f, 9f, 0.6f, 0.5f, 1.1f),
+                        new Layer(T_KMSTONE, 2.9f, 2.9f, 60f, 1f, 0.8f, 0.8f),
+                        new Layer(T_KIKAR, 5f, 12f, 15f, 0.6f, 3f, 5.5f),
+                        new Layer(T_HUT, -16f, -32f, 55f, 0.75f, 3.2f, 3.8f),
+                        new Layer(T_CAMEL, -9f, -24f, 45f, 0.8f, 2.1f, 2.3f),
+                        new Layer(T_SIGN, -8f, -8f, 230f, 1f, 2.6f, 2.6f)};
                 break;
-            case ALPINE:    // a mountain pass in winter: snowy pines, peaks, falling snow
+            case ALPINE:    // Naran in winter: snowy deodars, tin-roofed houses, the peaks of the Kaghan valley, falling snow
                 skyTop = d ? c("#050A1C") : c("#8DB6E0"); skyBot = d ? c("#24304C") : c("#EEF3F8");
                 groundFar = d ? c("#A9B4C8") : c("#F4F7FB"); groundNear = d ? c("#8F9AAF") : c("#E3EAF2");
                 farLayer = FL_ALPS; particles = P_SNOW; clN = 3;
@@ -346,7 +384,8 @@ public class SceneView extends View {
                         new Layer(T_POST, 2.7f, 2.7f, 20f, 1f, 1f, 1f),
                         new Layer(T_PINE, 7f, 12f, 10f, 0.7f, 5.5f, 9f),
                         new Layer(T_LAMP, -6.2f, -6.2f, 55f, 1f, 8f, 8f),
-                        new Layer(T_PINE, -7.8f, -9.4f, 13f, 0.6f, 6f, 9f)};
+                        new Layer(T_PINE, -7.8f, -9.4f, 13f, 0.6f, 6f, 9f),
+                        new Layer(T_HOUSE, -15f, -24f, 70f, 0.6f, 3.5f, 4.5f)};
                 lampsDay = false;
                 break;
             case KARAKORAM: // the Karakoram Highway: brown mountains, snow peaks, the Indus, poplars, painted trucks
@@ -365,10 +404,10 @@ public class SceneView extends View {
                         new Layer(T_POPLAR, 7f, 10f, 9f, 0.6f, 7f, 10f),
                         new Layer(T_ROCK, 4f, 10f, 12f, 0.5f, 1f, 2.5f)};
                 break;
-            case MONSOON:   // monsoon rain: dark clouds, a wet road with reflections, lightning
+            case MONSOON:   // the monsoon on the GT Road: dark clouds, a wet road, rickshaws and buses, lightning
                 skyTop = d ? c("#05070C") : c("#5E6A78"); skyBot = d ? c("#1A2029") : c("#AAB4BF");
                 groundFar = d ? c("#0F1813") : c("#5F7F55"); groundNear = d ? c("#0A120D") : c("#4C6B43");
-                farLayer = FL_HILLS; particles = P_RAIN; sun = false; stars = false; wet = true; clN = 6; traffic = 1;
+                farLayer = FL_HILLS; particles = P_RAIN; sun = false; stars = false; wet = true; clN = 6; traffic = 3;
                 road = d ? c("#16181D") : c("#2F3238");
                 clouds = d ? c("#151A22") : c("#7C8794");
                 leaf = d ? c("#152A1E") : c("#2E5E33"); leafHi = d ? c("#1D3628") : c("#3D7442"); leafLo = d ? c("#0E1D15") : c("#204726");
@@ -380,16 +419,19 @@ public class SceneView extends View {
                         new Layer(T_ROUND, 7f, 12f, 16f, 0.7f, 4.5f, 7f)};
                 lampsLit = true;     // gloomy enough for the lamps by day too
                 break;
-            case SAKURA:    // spring in Japan: cherry blossom avenues, a snow-capped volcano, falling petals
-                skyTop = d ? c("#0A0A22") : c("#8EC5EE"); skyBot = d ? c("#33284A") : c("#FBE9F0");
-                groundFar = d ? c("#1A2620") : c("#A8CF8A"); groundNear = d ? c("#121C17") : c("#8BBE6C");
-                farLayer = FL_FUJI; particles = P_PETALS; clN = 3;
+            case SAKURA:    // Hunza in spring: apricot blossom, poplars, stone houses, the snow peaks of the Karakoram
+                skyTop = d ? c("#0A0A22") : c("#6FAEE6"); skyBot = d ? c("#33284A") : c("#EEF2F6");
+                groundFar = d ? c("#1A2620") : c("#A8C98A"); groundNear = d ? c("#121C17") : c("#8FB86E");
+                farLayer = FL_ALPS; particles = P_PETALS; clN = 3;
+                rock = d ? c("#3A3634") : c("#9C9186");
                 layers = new Layer[]{
                         new Layer(T_CHERRY, -12f, -15f, 9f, 0.85f, 4.2f, 6f),
-                        new Layer(T_CHERRY, -21f, -34f, 9f, 0.6f, 4.5f, 6.5f),
-                        new Layer(T_LAMP, -6.2f, -6.2f, 40f, 1f, 6.5f, 6.5f),
+                        new Layer(T_POPLAR, -18f, -22f, 6f, 0.85f, 9f, 13f),
+                        new Layer(T_CHERRY, -24f, -34f, 9f, 0.6f, 4.5f, 6.5f),
+                        new Layer(T_HOUSE, -26f, -40f, 60f, 0.6f, 3f, 3.8f),
                         new Layer(T_POST, 2.7f, 2.7f, 25f, 1f, 1f, 1f),
                         new Layer(T_CHERRY, 7f, 11f, 12f, 0.7f, 4.2f, 6f),
+                        new Layer(T_POPLAR, 12f, 15f, 7f, 0.8f, 9f, 13f),
                         new Layer(T_CHERRY, -7.8f, -9.2f, 13f, 0.65f, 4.5f, 6.2f)};
                 lampsDay = false;
                 break;
@@ -519,7 +561,7 @@ public class SceneView extends View {
         if (!(v instanceof CarView) || v.getWidth() == 0) {
             // no car yet: assume the drive layout's place for it
             float s = getResources().getDisplayMetrics().density;
-            carBox.set(150 * s, 190 * s, 790 * s, 550 * s);
+            carBox.set(CAR_L * s, CAR_T * s, (CAR_L + CAR_W) * s, (CAR_T + CAR_H) * s);
             return;
         }
         carView = (CarView) v;
@@ -539,8 +581,9 @@ public class SceneView extends View {
         F = FOCAL * s;
         X0 = carBox.left + PX0 * s;
         Y0 = carBox.top + PY0 * s;
-        pt(0, 0, -100000f);
-        horizon = psy;
+        horizon = Y0 + F * FY / (float) Math.sqrt(1f - FY * FY);      // where the level ground meets the sky
+        toCam(0f, 0.7f, 0f);
+        carDepth = cam[2];
         buildBackground();
         buildLights();
     }
@@ -659,6 +702,12 @@ public class SceneView extends View {
         float H = horizon;
         switch (farLayer) {
             case FL_HILLS: {
+                if (world == HIGHWAY) {                                 // the Salt Range: bare brown ridges beyond the fields
+                    ridge(c, H, H * 0.2f, 0.005f, blend(skyBot, dark ? c("#2A2420") : c("#A68A6C"), dark ? 0.5f : 0.55f), 3);
+                    ridge(c, H, H * 0.12f, 0.009f, blend(skyBot, dark ? c("#221C18") : c("#8C7258"), 0.7f), 13);
+                    ridge(c, H, H * 0.05f, 0.012f, blend(skyBot, groundFar, 0.8f), 7);
+                    break;
+                }
                 ridge(c, H, H * 0.16f, 0.004f, blend(skyBot, groundFar, dark ? 0.5f : 0.45f), 3);
                 ridge(c, H, H * 0.09f, 0.007f, blend(skyBot, groundFar, 0.8f), 7);
                 break;
@@ -669,7 +718,8 @@ public class SceneView extends View {
                     float x = -20;
                     int col = row == 0 ? blend(skyBot, dark ? c("#1A1830") : c("#8C9AAE"), 0.7f) : (dark ? c("#100F1C") : c("#6F7D91"));
                     while (x < w) {
-                        float bw = 26 + r.nextFloat() * 46, bh = H * (row == 0 ? 0.2f + r.nextFloat() * 0.45f : 0.12f + r.nextFloat() * 0.3f);
+                        // Lahore is low: a few taller blocks among two- to five-storey buildings
+                        float bw = 26 + r.nextFloat() * 46, bh = H * (row == 0 ? 0.1f + r.nextFloat() * (r.nextFloat() < 0.15f ? 0.4f : 0.18f) : 0.06f + r.nextFloat() * 0.14f);
                         q.setColor(col);
                         c.drawRect(x, H - bh, x + bw, H + 1, q);
                         if (r.nextFloat() < 0.25f) c.drawRect(x + bw * 0.45f, H - bh - 18, x + bw * 0.55f, H - bh, q);   // a mast
@@ -681,28 +731,52 @@ public class SceneView extends View {
                         }
                         x += bw + r.nextFloat() * 6;
                     }
+                    if (row == 0) {                                     // a great mosque on the skyline: domes between minarets
+                        int mc = blend(skyBot, dark ? c("#1E1A30") : c("#B8A58E"), 0.75f);
+                        q.setColor(mc);
+                        float mx = w * 0.3f, mw = H * 0.5f, mb = H * 0.14f;
+                        c.drawRect(mx - mw, H - mb, mx + mw, H + 1, q);
+                        for (int dmi = -1; dmi <= 1; dmi++) {
+                            float dr = dmi == 0 ? mw * 0.26f : mw * 0.17f, dx = mx + dmi * mw * 0.48f;
+                            rf.set(dx - dr, H - mb - dr * 1.35f, dx + dr, H - mb + dr * 0.6f);
+                            c.drawOval(rf, q);
+                            c.drawRect(dx - dr * 0.08f, H - mb - dr * 1.65f, dx + dr * 0.08f, H - mb - dr * 1.2f, q);
+                        }
+                        for (int mi = -1; mi <= 1; mi += 2) {               // the minarets, with their little domed tops
+                            float tx = mx + mi * mw * 1.08f, th = H * 0.52f, tw = mw * 0.06f;
+                            c.drawRect(tx - tw, H - th, tx + tw, H + 1, q);
+                            c.drawRect(tx - tw * 1.8f, H - th * 0.72f, tx + tw * 1.8f, H - th * 0.69f, q);
+                            c.drawRect(tx - tw * 1.8f, H - th * 0.42f, tx + tw * 1.8f, H - th * 0.39f, q);
+                            rf.set(tx - tw * 1.6f, H - th - tw * 2.4f, tx + tw * 1.6f, H - th + tw * 0.8f);
+                            c.drawOval(rf, q);
+                        }
+                    }
                 }
                 break;
             }
             case FL_SEA: {
-                // the sea meets the sky; a far headland
-                q.setColor(blend(skyBot, dark ? c("#141C30") : c("#5D8FA8"), 0.6f));
+                // the sea meets the sky; a far headland of Makran sandstone, flat-topped, in steps
+                q.setColor(blend(skyBot, dark ? c("#2A2430") : c("#B8977A"), 0.55f));
                 path.rewind();
-                path.moveTo(w * 0.05f, H);
-                path.cubicTo(w * 0.12f, H - H * 0.10f, w * 0.22f, H - H * 0.07f, w * 0.34f, H);
+                path.moveTo(w * 0.03f, H + 1);
+                path.lineTo(w * 0.06f, H - H * 0.08f); path.lineTo(w * 0.075f, H - H * 0.085f); path.lineTo(w * 0.09f, H - H * 0.12f);
+                path.lineTo(w * 0.17f, H - H * 0.125f); path.lineTo(w * 0.19f, H - H * 0.09f); path.lineTo(w * 0.24f, H - H * 0.085f);
+                path.lineTo(w * 0.27f, H - H * 0.04f); path.lineTo(w * 0.33f, H + 1);
                 path.close();
                 c.drawPath(path, q);
                 break;
             }
             case FL_DUNES: {
-                // flat-topped mesas, then soft dunes
-                q.setColor(blend(skyBot, rock, 0.55f));
-                for (int i = 0; i < 4; i++) {
-                    float x = r.nextFloat() * w, mw = 60 + r.nextFloat() * 140, mh = H * (0.07f + r.nextFloat() * 0.12f);
-                    path.rewind();
-                    path.moveTo(x - mw * 0.7f, H + 1); path.lineTo(x - mw * 0.45f, H - mh); path.lineTo(x + mw * 0.45f, H - mh);
-                    path.lineTo(x + mw * 0.7f, H + 1); path.close();
-                    c.drawPath(path, q);
+                // Derawar Fort far off in the sand: a long wall of round bastions, then soft dunes
+                q.setColor(blend(skyBot, dark ? c("#2E2224") : c("#B9876A"), dark ? 0.5f : 0.6f));
+                float fx0 = w * 0.58f, fw = H * 0.9f, fh = H * 0.12f;
+                c.drawRect(fx0, H - fh, fx0 + fw, H + 1, q);
+                for (int i = 0; i <= 6; i++) {
+                    float bx0 = fx0 + fw * i / 6f, br = fh * 0.34f;
+                    c.drawRect(bx0 - br, H - fh * 1.25f, bx0 + br, H + 1, q);
+                    rf.set(bx0 - br, H - fh * 1.25f - br * 0.5f, bx0 + br, H - fh * 1.25f + br * 0.5f);
+                    c.drawOval(rf, q);
+                    for (int m = -1; m <= 1; m++) c.drawRect(bx0 + m * br * 0.6f - br * 0.12f, H - fh * 1.25f - br * 0.75f, bx0 + m * br * 0.6f + br * 0.12f, H - fh * 1.25f, q);
                 }
                 ridge(c, H, H * 0.07f, 0.006f, blend(groundFar, skyBot, 0.25f), 11);
                 break;
@@ -945,9 +1019,9 @@ public class SceneView extends View {
             heaveV += (-85f * heave - 10f * heaveV) * sdt; heave += heaveV * sdt;
         }
         if (carView != null) {
-            float lift = bob + heave * den;
+            float lift = bob + (heave + (pose == POSE_REAR ? pitch * 0.4f : 0f)) * den;
             if (Math.abs(lift - shownLift) > 0.05f) { shownLift = lift; carView.setTranslationY(lift); }
-            if (Math.abs(pitch - shownPitch) > 0.008f) {
+            if (pose != POSE_REAR && Math.abs(pitch - shownPitch) > 0.008f) {
                 shownPitch = pitch;
                 carView.setPivotX(carView.getWidth() * 0.5f);
                 carView.setPivotY(carView.getHeight() * 0.8f);
@@ -1081,7 +1155,7 @@ public class SceneView extends View {
         if (world == NEON) return;
         // joints across the road
         int seam = dark ? 0x66000000 : 0x47000000;
-        long k0 = (long) Math.floor((dist - 120) / SEAM_GAP), k1 = (long) Math.ceil((dist + 30) / SEAM_GAP);
+        long k0 = (long) Math.floor((dist + zmin(120f, 30f)) / SEAM_GAP), k1 = (long) Math.ceil((dist + zmax(120f, 30f)) / SEAM_GAP);
         for (long kk = k0; kk <= k1; kk++) {
             if (!seamAt((int) kk)) continue;
             float z = (float) (seamPos(kk) - dist);
@@ -1089,7 +1163,7 @@ public class SceneView extends View {
         }
         // patches of older and newer tarmac
         float gap = 21f;
-        k0 = (long) Math.floor((dist - 110) / gap); k1 = (long) Math.ceil((dist + 30) / gap);
+        k0 = (long) Math.floor((dist + zmin(110f, 30f)) / gap); k1 = (long) Math.ceil((dist + zmax(110f, 30f)) / gap);
         for (long kk = k0; kk <= k1; kk++) {
             int k = (int) kk;
             if (rnd(k, 81) > 0.45f) continue;
@@ -1103,7 +1177,7 @@ public class SceneView extends View {
         switch (world) {
             case METRO: {                                                   // zebra crossings
                 gap = 120f;
-                k0 = (long) Math.floor((dist - 120) / gap); k1 = (long) Math.ceil((dist + 30) / gap);
+                k0 = (long) Math.floor((dist + zmin(120f, 30f)) / gap); k1 = (long) Math.ceil((dist + zmax(120f, 30f)) / gap);
                 int zc = dark ? 0xB0C8CCD4 : 0xE6FFFFFF;
                 for (long kk = k0; kk <= k1; kk++) {
                     float z = (float) (kk * gap + 40 - dist);
@@ -1115,7 +1189,7 @@ public class SceneView extends View {
             case DUNES: case KARAKORAM: {                                   // sand or grit blown across the road
                 gap = 7f;
                 int sc = world == DUNES ? (dark ? 0x50786250 : 0x8CEBCB96) : (dark ? 0x40685C4E : 0x66CDB894);
-                k0 = (long) Math.floor((dist - 90) / gap); k1 = (long) Math.ceil((dist + 30) / gap);
+                k0 = (long) Math.floor((dist + zmin(90f, 30f)) / gap); k1 = (long) Math.ceil((dist + zmax(90f, 30f)) / gap);
                 for (long kk = k0; kk <= k1; kk++) {
                     int k = (int) kk;
                     if (rnd(k, 91) > 0.5f) continue;
@@ -1129,7 +1203,7 @@ public class SceneView extends View {
             case ALPINE: {                                                  // packed snow along the edges
                 gap = 6f;
                 int sc = dark ? 0x80B8C4DA : 0xB4FFFFFF;
-                k0 = (long) Math.floor((dist - 90) / gap); k1 = (long) Math.ceil((dist + 30) / gap);
+                k0 = (long) Math.floor((dist + zmin(90f, 30f)) / gap); k1 = (long) Math.ceil((dist + zmax(90f, 30f)) / gap);
                 for (long kk = k0; kk <= k1; kk++) {
                     int k = (int) kk;
                     if (rnd(k, 96) > 0.6f) continue;
@@ -1143,7 +1217,7 @@ public class SceneView extends View {
             case MONSOON: {                                                 // puddles that hold the sky
                 gap = 9f;
                 int pc = dark ? 0x40566070 : 0x5CC8D2DE;
-                k0 = (long) Math.floor((dist - 90) / gap); k1 = (long) Math.ceil((dist + 30) / gap);
+                k0 = (long) Math.floor((dist + zmin(90f, 30f)) / gap); k1 = (long) Math.ceil((dist + zmax(90f, 30f)) / gap);
                 for (long kk = k0; kk <= k1; kk++) {
                     int k = (int) kk;
                     if (rnd(k, 101) > 0.55f) continue;
@@ -1156,7 +1230,7 @@ public class SceneView extends View {
             case SAKURA: {                                                  // fallen petals along the edges
                 gap = 1.3f;
                 int pc = dark ? 0x90A06A8A : 0xD0FFC6DA;
-                k0 = (long) Math.floor((dist - 50) / gap); k1 = (long) Math.ceil((dist + 20) / gap);
+                k0 = (long) Math.floor((dist + zmin(50f, 20f)) / gap); k1 = (long) Math.ceil((dist + zmax(50f, 20f)) / gap);
                 for (long kk = k0; kk <= k1; kk++) {
                     int k = (int) kk;
                     float z = (float) (kk * gap + rnd(k, 106) * gap - dist);
@@ -1169,7 +1243,7 @@ public class SceneView extends View {
         }
         // road studs between the dashes and along both edges: they catch the headlights at night
         gap = 9f;
-        k0 = (long) Math.floor((dist - 70) / gap); k1 = (long) Math.ceil((dist + 30) / gap);
+        k0 = (long) Math.floor((dist + zmin(70f, 30f)) / gap); k1 = (long) Math.ceil((dist + zmax(70f, 30f)) / gap);
         float den = getResources().getDisplayMetrics().density;
         for (long kk = k0; kk <= k1; kk++) {
             float z = (float) (kk * gap + 6.2f - dist);
@@ -1212,7 +1286,7 @@ public class SceneView extends View {
         if (world == METRO) {                                              // paving joints on both pavements
             int n = 0;
             float gap = 1.6f;
-            long k0 = (long) Math.floor((dist - 60) / gap), k1 = (long) Math.ceil((dist + 16) / gap);
+            long k0 = (long) Math.floor((dist + zmin(60f, 16f)) / gap), k1 = (long) Math.ceil((dist + zmax(60f, 16f)) / gap);
             for (long kk = k0; kk <= k1 && n + 8 <= lineBuf.length; kk++) {
                 float z = (float) (kk * gap - dist);
                 for (int sd = 0; sd < 2; sd++) {
@@ -1232,7 +1306,7 @@ public class SceneView extends View {
         }
         int nNear = 0, nFar = lineBuf.length;                              // near blades fill from the front, far ones from the back
         float gap = 0.75f;
-        long k0 = (long) Math.floor((dist - 70) / gap), k1 = (long) Math.ceil((dist + 16) / gap);
+        long k0 = (long) Math.floor((dist + zmin(70f, 16f)) / gap), k1 = (long) Math.ceil((dist + zmax(70f, 16f)) / gap);
         p.setStyle(Paint.Style.FILL);
         for (int sd = 0; sd < 2; sd++) {
             float xa = sd == 0 ? ROAD_FAR - 1.1f : ROAD_NEAR + 0.95f, xb = sd == 0 ? ROAD_FAR - 8.5f : ROAD_NEAR + 3.4f;
@@ -1287,7 +1361,8 @@ public class SceneView extends View {
     }
 
     private static boolean castsShadow(int t) {
-        return t == T_ROUND || t == T_PINE || t == T_POPLAR || t == T_PALM || t == T_CHERRY || t == T_BUILDING || t == T_CACTUS;
+        return t == T_ROUND || t == T_PINE || t == T_POPLAR || t == T_PALM || t == T_CHERRY || t == T_BUILDING || t == T_CACTUS
+                || t == T_EUCALYPTUS || t == T_KIKAR;
     }
 
     /**
@@ -1308,7 +1383,7 @@ public class SceneView extends View {
                 warm = Math.max(warm, (float) Math.exp(-dz * dz / 22f));
                 continue;
             }
-            if (!sunny || !castsShadow(t) || oWX[i] > ROAD_FAR || oWZ[i] < -90f) continue;
+            if (!sunny || !castsShadow(t) || oWX[i] > ROAD_FAR || Math.abs(oWZ[i]) > 90f) continue;
             float ht = oH[i], x = oWX[i], z = oWZ[i];
             float cov = 0f;
             if (t == T_BUILDING) {
@@ -1425,8 +1500,8 @@ public class SceneView extends View {
     /** The lane line dashes, smeared by their speed like everything else on the road. */
     private void drawMarkings(Canvas c) {
         float gap = 9f, len = 3.5f;
-        double start = Math.floor((dist - 700) / gap) * gap;
-        for (double a = start; a < dist + 45; a += gap) {
+        double start = Math.floor((dist + zmin(700f, 45f)) / gap) * gap;
+        for (double a = start; a < dist + zmax(700f, 45f); a += gap) {
             float z0 = (float) (a - dist);
             decal(c, LANE - 0.09f, LANE + 0.09f, z0, z0 + len, dash);
         }
@@ -1434,7 +1509,7 @@ public class SceneView extends View {
             for (int i = 0; i < 18; i++) {
                 float ph = (time * 1.7f + rnd(i, 9)) % 1f;
                 int k = i + 18 * (int) (time * 1.7f + rnd(i, 9));
-                float x = ROAD_FAR + 0.5f + rnd(k, 1) * (ROAD_NEAR - ROAD_FAR - 1f), z = -rnd(k, 2) * 60f + 8f;
+                float x = ROAD_FAR + 0.5f + rnd(k, 1) * (ROAD_NEAR - ROAD_FAR - 1f), z = zmin(52f, 8f) + rnd(k, 2) * (zmax(52f, 8f) - zmin(52f, 8f));
                 if (!pt(x, 0, z)) continue;
                 float r = (0.1f + ph * 0.35f) * pk;
                 p.setStyle(Paint.Style.STROKE);
@@ -1450,11 +1525,11 @@ public class SceneView extends View {
     /** The neon grid's cross lines rush past the car. */
     private void drawGridLines(Canvas c) {
         float gap = 6f;
-        double start = Math.floor((dist - 400) / gap) * gap;
+        double start = Math.floor((dist + zmin(400f, 40f)) / gap) * gap;
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(1.6f);
         p.setColor(accent2);
-        for (double a = start; a < dist + 40; a += gap) {
+        for (double a = start; a < dist + zmax(400f, 40f); a += gap) {
             float z = (float) (a - dist);
             for (int s = 0; s < 2; s++) {
                 float xa = s == 0 ? -60f : ROAD_NEAR + 1f, xb = s == 0 ? ROAD_FAR - 1f : 30f;
@@ -1481,7 +1556,7 @@ public class SceneView extends View {
             Layer L = layers[li];
             // only as far as the thing is still a few pixels tall (the camera has a long lens: far things stay visible)
             float reach = L.type == T_GLINT ? 160f : Math.min(700f, F * Math.max(1f, L.h1) / 11f);
-            long k0 = (long) Math.ceil((dist - reach) / L.gap), k1 = (long) Math.floor((dist + 60) / L.gap);
+            long k0 = (long) Math.ceil((dist + zmin(reach, 60f)) / L.gap), k1 = (long) Math.floor((dist + zmax(reach, 60f)) / L.gap);
             for (long kk = k0; kk <= k1 && oN < MAXO; kk++) {
                 int k = (int) kk, salt = li * 101 + world * 7;
                 if (L.chance < 1f && rnd(k, salt) > L.chance) continue;
@@ -1489,7 +1564,7 @@ public class SceneView extends View {
                 float z = (float) (a - dist);
                 float x = L.x0 + (L.x1 - L.x0) * rnd(k, salt + 2);
                 // things on the near side of the road only once they are behind the car (they would stand in front of it)
-                if (x > ROAD_NEAR && z > -6f) continue;
+                if (pose == POSE_FRONT && x > ROAD_NEAR && z > -6f) continue;
                 if (L.type == T_GLINT) {
                     if (world == KARAKORAM) { z = (float) ((a + time * 2.2f) % (L.gap * 4000) - dist); }
                 }
@@ -1499,6 +1574,8 @@ public class SceneView extends View {
                 if (L.type != T_GLINT && pk * Math.max(ht, 1f) < 2.5f) continue;
                 // so close it would only be a wall at the edge: not drawn, but its shadow still lies on the road
                 boolean wall = pk * ht > h * (L.type == T_BUILDING ? 1.1f : 0.8f);
+                if (pose != POSE_FRONT && x > ROAD_NEAR - 0.3f && pdepth < carDepth && psx + pk * ht * 0.5f > carBox.left
+                        && psx - pk * ht * 0.5f < carBox.right && psy > carBox.top && psy - pk * ht < carBox.bottom) wall = true;
                 if (wall && !castsShadow(L.type)) continue;
                 int i = oN++;
                 oHide[i] = wall;
@@ -1530,14 +1607,16 @@ public class SceneView extends View {
     private final int[] oL = new int[MAXO], oKey = new int[MAXO];
 
     private void drawObjects(Canvas c) {
+        boolean hazed = false;
         for (int n = 0; n < oN; n++) {
             int i = oOrder[n];
+            if (!hazed && oDepth[i] < 45f) { drawHaze(c); hazed = true; }
             if (oHide[i]) continue;
             float x = oX[i], y = oY[i], k = oK[i], ht = oH[i];
             int s = oSeed[i];
             switch (oType[i]) {
                 case T_ROUND: tree(c, x, y, k, ht, s, leaf, leafHi, leafLo); break;
-                case T_CHERRY: tree(c, x, y, k, ht, s, dark ? 0xFF6B4260 : 0xFFF5B7CE, dark ? 0xFF8A5579 : 0xFFFFD6E4, dark ? 0xFF51304A : 0xFFE793B4); break;
+                case T_CHERRY: tree(c, x, y, k, ht, s, dark ? 0xFF6B4A5C : 0xFFF6D9E1, dark ? 0xFF8A6478 : 0xFFFFF4F6, dark ? 0xFF51384A : 0xFFE6B5C4); break;   // apricot blossom
                 case T_PINE: pine(c, x, y, k, ht, s); break;
                 case T_POPLAR: poplar(c, x, y, k, ht, s); break;
                 case T_PALM: palm(c, x, y, k, ht, s, false); break;
@@ -1552,10 +1631,31 @@ public class SceneView extends View {
                 case T_HOUSE: house(c, i, ht, s); break;
                 case T_GLINT: glint(c, x, y, k, s); break;
                 case T_SIGN: sign(c, x, y, k, ht); break;
+                case T_EUCALYPTUS: eucalyptus(c, x, y, k, ht, s); break;
+                case T_KIKAR: kikar(c, x, y, k, ht, s); break;
+                case T_CAMEL: camel(c, x, y, k, ht, s); break;
+                case T_HUT: hut(c, x, y, k, ht, s); break;
+                case T_MESA: mesa(c, x, y, k, ht, s); break;
+                case T_KMSTONE: kmstone(c, x, y, k); break;
                 case T_VEHICLE: { int t = oKey[i]; vehicle(c, tLane[t], (float) (tA[t] - dist), tKind[t], tSeed[t]); break; }
             }
         }
+        if (!hazed) drawHaze(c);
     }
+
+    /** The air between here and the distance: a band of the sky's own colour over the far things, thickest at the horizon. */
+    private void drawHaze(Canvas c) {
+        if (hazePaint == null || hazeFor != horizon) {
+            hazeFor = horizon;
+            int hz = (skyBot & 0x00FFFFFF) | ((dark ? 0x38 : 0x60) << 24);
+            hazePaint = new Paint();
+            hazePaint.setShader(new LinearGradient(0, horizon * 0.45f, 0, horizon + horizon * 0.22f,
+                    new int[]{hz & 0x00FFFFFF, hz, hz & 0x00FFFFFF}, new float[]{0f, 0.72f, 1f}, Shader.TileMode.CLAMP));
+        }
+        c.drawRect(0, horizon * 0.45f, w, horizon + horizon * 0.22f, hazePaint);
+    }
+    private Paint hazePaint;
+    private float hazeFor = -1;
 
     private final android.util.SparseArray<android.graphics.PorterDuffColorFilter> tints = new android.util.SparseArray<>();
 
@@ -1690,7 +1790,15 @@ public class SceneView extends View {
         path.moveTo(x - W * 0.1f, y - H); path.lineTo(x + W * 0.6f, y - H * 0.75f); path.lineTo(x + W, y); path.lineTo(x + W * 0.1f, y); path.close();
         fill(blend(rock, 0xFF000000, 0.25f));
         c.drawPath(path, p);
-        if (world == ALPINE || (world == KARAKORAM && H > 30)) { fill(snow); c.drawCircle(x - W * 0.15f, y - H * 0.92f, H * 0.12f, p); }
+        if (world == ALPINE || (world == KARAKORAM && H > 30)) {        // snow lying on the top, with a ragged lower edge
+            path.rewind();
+            path.moveTo(x - W * 0.1f, y - H);
+            path.lineTo(x + W * 0.215f, y - H * 0.888f); path.lineTo(x + W * 0.06f, y - H * 0.84f);
+            path.lineTo(x - W * 0.08f, y - H * 0.875f); path.lineTo(x - W * 0.2f, y - H * 0.83f); path.lineTo(x - W * 0.37f, y - H * 0.865f);
+            path.close();
+            fill(snow);
+            c.drawPath(path, p);
+        }
     }
 
     /** White marker posts with a reflector, along the near edge: the strongest clue to speed. */
@@ -1842,21 +1950,40 @@ public class SceneView extends View {
                 c.drawRect(Math.min(ax, bx2), Math.min(ay, by2), Math.max(ax, bx2), Math.max(ay, by2), p);
             }
         }
+        if (world == METRO) {                       // Lahore: a row of shop signboards over the ground floor, lit at night
+            int[] boards = {0xFFD32F2F, 0xFF2E7D32, 0xFF1565C0, 0xFFF9A825, 0xFF6A1B9A, 0xFFEF6C00};
+            int nb = 2 + ((s >>> 14) & 1);
+            for (int b = 0; b < nb; b++) {
+                float u0 = 0.04f + b / (float) nb, u1 = u0 + 0.9f / nb;
+                int col = boards[(((s >>> 3) + b * 5) & 0x7fffffff) % boards.length];
+                if (dark) col = blend(col, 0xFFFFFFFF, 0.15f);
+                onSide(u0, 0.1f); float ax = fx, ay = fy; onSide(u1, 0.1f); float bx2 = fx, by2 = fy;
+                onSide(u1, 0.2f); float cx2 = fx, cy2 = fy; onSide(u0, 0.2f);
+                path.rewind(); path.moveTo(ax, ay); path.lineTo(bx2, by2); path.lineTo(cx2, cy2); path.lineTo(fx, fy); path.close();
+                fill(col); c.drawPath(path, p);
+                onSide(u0 + 0.12f / nb, 0.135f); ax = fx; ay = fy; onSide(u1 - 0.12f / nb, 0.135f);   // the writing, as a light stripe
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(1f, Math.abs(cy2 - by2) * 0.22f)); p.setColor(0xDDFFFFFF);
+                c.drawLine(ax, ay, fx, fy, p);
+                p.setStyle(Paint.Style.FILL);
+            }
+        }
     }
 
     private void house(Canvas c, int i, float ht, int s) {
         float x1 = oWX[i], x0 = x1 - 7f, z1 = oWZ[i], z0 = z1 - 9f;
         if (!box(x0, x1, 0, ht, z0, z1)) return;
-        int wall = world == KARAKORAM ? (dark ? 0xFF3A3026 : 0xFFC9A87E) : (dark ? 0xFF2E2A30 : 0xFFF2EDE4);
+        boolean flat = world == KARAKORAM || world == SAKURA;                // the stone houses of the north have flat roofs
+        int wall = flat ? (dark ? 0xFF3A3026 : 0xFFC9A87E) : world == HIGHWAY ? (dark ? 0xFF3A2E28 : 0xFFD9B99A) : (dark ? 0xFF2E2A30 : 0xFFF2EDE4);
         boxFaces(c, x1, z0, z1, wall, blend(wall, 0xFF000000, 0.2f), blend(wall, 0xFFFFFFFF, 0.1f));
-        if (world != KARAKORAM) {                                         // a pitched roof
+        if (!flat) {                                                      // a pitched roof
             float rx = x1 + 0.4f, mid = (x0 + x1) / 2;
             if (pt(rx, ht, z0 - 0.4f)) { float ax = psx, ay = psy;
                 if (pt(rx, ht, z1 + 0.4f)) { float bx2 = psx, by2 = psy;
                     if (pt(mid, ht + 3f, z1 + 0.4f)) { float cx2 = psx, cy2 = psy;
                         if (pt(mid, ht + 3f, z0 - 0.4f)) {
                             path.rewind(); path.moveTo(ax, ay); path.lineTo(bx2, by2); path.lineTo(cx2, cy2); path.lineTo(psx, psy); path.close();
-                            fill(dark ? 0xFF3A1E1E : 0xFFB5463A);
+                            // tin roofs in the hills: green in Naran; the plains' farmhouses red
+                            fill(world == ALPINE ? (dark ? 0xFF1E3A2E : 0xFF2F7A55) : (dark ? 0xFF3A1E1E : 0xFFB5463A));
                             c.drawPath(path, p);
                         } } } }
         }
@@ -1876,8 +2003,147 @@ public class SceneView extends View {
         p.setAlpha(255);
     }
 
+    // ---------- Pakistan (2.17) ----------
+
+    /** Eucalyptus, the tree of Punjab's roadsides: a tall pale trunk, forked high up, with sparse drooping grey-green clumps. */
+    private void eucalyptus(Canvas c, float x, float y, float k, float ht, int s) {
+        float H = ht * k;
+        int bark = dark ? 0xFF4A463E : 0xFFD9D1BF, lo = dark ? 0xFF15241B : 0xFF587650, mid = dark ? 0xFF1E3226 : 0xFF789662,
+                hi = dark ? 0xFF2A4030 : 0xFF9FB585;
+        float lean = (((s >>> 5) & 15) / 15f - 0.5f) * H * 0.08f;
+        if (H < 22f) {
+            fill(bark); c.drawRect(x - 0.6f, y - H * 0.5f, x + 0.6f, y, p);
+            fill(mid); rf.set(x + lean - H * 0.15f, y - H, x + lean + H * 0.15f, y - H * 0.42f); c.drawOval(rf, p);
+            return;
+        }
+        float tw = Math.max(1.2f, H * 0.022f);
+        path.rewind();
+        path.moveTo(x - tw, y); path.lineTo(x + lean - tw * 0.6f, y - H * 0.62f); path.lineTo(x + lean + tw * 0.6f, y - H * 0.62f); path.lineTo(x + tw, y);
+        path.close();
+        fill(bark); c.drawPath(path, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(tw * 0.9f); p.setColor(bark);
+        c.drawLine(x + lean, y - H * 0.6f, x + lean - H * 0.09f, y - H * 0.82f, p);
+        c.drawLine(x + lean, y - H * 0.6f, x + lean + H * 0.07f, y - H * 0.86f, p);
+        p.setStyle(Paint.Style.FILL);
+        for (int j = 0; j < 5; j++) {                         // five leaf clumps: enough to read as a eucalyptus, cheap to draw
+            float u = rnd(s + j, 41) - 0.5f, v = rnd(s + j, 42);
+            float cx = x + lean + u * H * 0.34f, cy = y - H * (0.6f + v * 0.36f), rw = H * (0.07f + rnd(s + j, 43) * 0.05f), rh = rw * 1.55f;
+            fill(j % 3 == 0 ? lo : j % 3 == 1 ? mid : hi);
+            rf.set(cx - rw, cy - rh, cx + rw, cy + rh);
+            c.drawOval(rf, p);
+        }
+    }
+
+    /** Kikar (acacia): a short dark trunk that forks low, under a flat umbrella of small leaves. */
+    private void kikar(Canvas c, float x, float y, float k, float ht, int s) {
+        float H = ht * k, W = H * (1.1f + ((s >>> 4) & 7) * 0.06f);
+        boolean dry = world == DUNES || world == COAST;
+        int bark = dark ? 0xFF2A2018 : 0xFF4E3A2C;
+        int lo = dry ? (dark ? 0xFF262A1A : 0xFF666C34) : (dark ? 0xFF1B2A1A : 0xFF4F6A2E);
+        int mid = dry ? (dark ? 0xFF2E3420 : 0xFF7F8742) : (dark ? 0xFF223420 : 0xFF66823A);
+        int hi = dry ? (dark ? 0xFF384028 : 0xFF9EA458) : (dark ? 0xFF2C4228 : 0xFF86A04C);
+        float tw = Math.max(1f, H * 0.035f);
+        fill(bark);
+        c.drawRect(x - tw, y - H * 0.5f, x + tw, y, p);
+        if (H > 10f) {
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(1f, tw * 1.1f)); p.setColor(bark);
+            c.drawLine(x, y - H * 0.48f, x - W * 0.3f, y - H * 0.8f, p);
+            c.drawLine(x, y - H * 0.48f, x + W * 0.28f, y - H * 0.82f, p);
+            c.drawLine(x, y - H * 0.55f, x + W * 0.02f, y - H * 0.86f, p);
+            p.setStyle(Paint.Style.FILL);
+        }
+        fill(lo); rf.set(x - W * 0.55f, y - H * 0.9f, x + W * 0.55f, y - H * 0.72f); c.drawOval(rf, p);
+        fill(mid); rf.set(x - W * 0.5f, y - H * 0.99f, x + W * 0.45f, y - H * 0.8f); c.drawOval(rf, p);
+        fill(hi); rf.set(x - W * 0.32f, y - H, x + W * 0.18f, y - H * 0.9f); c.drawOval(rf, p);
+    }
+
+    /** A camel standing by the road, side on. */
+    private void camel(Canvas c, float x, float y, float k, float ht, int s) {
+        float H = ht * k;
+        if (H < 4f) return;
+        float d = ((s >>> 3) & 1) == 0 ? 1f : -1f, L = H * 1.05f;
+        int col = dark ? 0xFF4A3A2C : 0xFFB98B57, sh = blend(col, 0xFF000000, 0.28f);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(Math.max(1f, H * 0.05f)); p.setColor(sh);
+        float graze = ((s >>> 7) & 3) == 0 ? 1f : 0f;                     // now and then one has its head down
+        for (float u : new float[]{-0.32f, -0.22f, 0.2f, 0.3f}) c.drawLine(x + d * u * L, y - H * 0.55f, x + d * u * L * 1.04f, y, p);
+        p.setStrokeCap(Paint.Cap.BUTT); p.setStyle(Paint.Style.FILL);
+        path.rewind();
+        path.moveTo(x - d * 0.4f * L, y - H * 0.55f);
+        path.cubicTo(x - d * 0.42f * L, y - H * 0.75f, x - d * 0.15f * L, y - H * 0.98f, x + d * 0.02f * L, y - H * 0.82f);
+        path.cubicTo(x + d * 0.2f * L, y - H * 0.78f, x + d * 0.36f * L, y - H * 0.72f, x + d * 0.38f * L, y - H * 0.6f);
+        path.lineTo(x + d * 0.36f * L, y - H * 0.5f); path.lineTo(x - d * 0.36f * L, y - H * 0.5f);
+        path.close();
+        fill(col); c.drawPath(path, p);
+        float hy = graze > 0 ? 0.45f : 0f;                                 // the head: up, or down to the ground
+        path.rewind();
+        path.moveTo(x + d * 0.33f * L, y - H * 0.68f);
+        path.cubicTo(x + d * 0.5f * L, y - H * (0.62f - hy * 0.2f), x + d * 0.52f * L, y - H * (0.85f - hy), x + d * 0.56f * L, y - H * (0.95f - hy));
+        path.lineTo(x + d * 0.72f * L, y - H * (0.93f - hy)); path.lineTo(x + d * 0.72f * L, y - H * (0.87f - hy));
+        path.lineTo(x + d * 0.6f * L, y - H * (0.86f - hy));
+        path.cubicTo(x + d * 0.56f * L, y - H * (0.72f - hy * 0.6f), x + d * 0.5f * L, y - H * 0.56f, x + d * 0.36f * L, y - H * 0.56f);
+        path.close();
+        c.drawPath(path, p);
+    }
+
+    /** A round mud hut of the Thar and Cholistan (chaunra): a whitewashed-band wall under a conical thatch. */
+    private void hut(Canvas c, float x, float y, float k, float ht, int s) {
+        float H = ht * k, R = H * 0.42f;
+        int wall = dark ? 0xFF4A3A30 : 0xFFD8B286, wallSh = blend(wall, 0xFF000000, 0.22f);
+        int thatch = dark ? 0xFF3E3424 : 0xFFB89B5C, thatchSh = blend(thatch, 0xFF000000, 0.25f);
+        float wt = y - H * 0.55f;
+        fill(wall); c.drawRect(x - R, wt, x + R, y, p);
+        fill(wallSh); c.drawRect(x + R * 0.3f, wt, x + R, y, p);
+        if (H > 14f) {
+            fill(dark ? 0xFF6A5A4C : 0xFFF2E6D2); c.drawRect(x - R, y - H * 0.2f, x + R * 0.3f, y - H * 0.16f, p);   // the painted band
+            fill(dark ? 0xFF1A1410 : 0xFF5A3E2A); c.drawRect(x - R * 0.25f, y - H * 0.38f, x + R * 0.05f, y, p);      // the door
+        }
+        path.rewind(); path.moveTo(x - R * 1.22f, wt + H * 0.06f); path.lineTo(x, y - H); path.lineTo(x + R * 1.22f, wt + H * 0.06f); path.close();
+        fill(thatch); c.drawPath(path, p);
+        path.rewind(); path.moveTo(x, y - H); path.lineTo(x + R * 1.22f, wt + H * 0.06f); path.lineTo(x + R * 0.35f, wt + H * 0.06f); path.close();
+        fill(thatchSh); c.drawPath(path, p);
+    }
+
+    /** Makran sandstone: a weathered pillar with ledges and the lines of its layers. */
+    private void mesa(Canvas c, float x, float y, float k, float ht, int s) {
+        float H = ht * k, W = H * (0.5f + ((s >>> 5) & 7) * 0.08f);
+        int base = rock, shade = blend(base, 0xFF000000, 0.28f), band = blend(base, 0xFFFFFFFF, 0.2f);
+        float tw = (((s >>> 9) & 7) / 7f) * 0.2f;
+        path.rewind();
+        path.moveTo(x - W, y);
+        path.lineTo(x - W * 0.82f, y - H * 0.35f); path.lineTo(x - W * 0.7f, y - H * 0.4f); path.lineTo(x - W * 0.6f, y - H * (0.78f - tw));
+        path.lineTo(x - W * 0.42f, y - H * 0.95f); path.lineTo(x - W * 0.1f, y - H); path.lineTo(x + W * 0.35f, y - H * 0.96f);
+        path.lineTo(x + W * 0.55f, y - H * (0.7f + tw)); path.lineTo(x + W * 0.68f, y - H * 0.62f); path.lineTo(x + W * 0.8f, y - H * 0.3f); path.lineTo(x + W, y);
+        path.close();
+        fill(base); c.drawPath(path, p);
+        path.rewind();
+        path.moveTo(x + W * 0.1f, y - H * 0.985f); path.lineTo(x + W * 0.35f, y - H * 0.96f); path.lineTo(x + W * 0.55f, y - H * (0.7f + tw));
+        path.lineTo(x + W * 0.68f, y - H * 0.62f); path.lineTo(x + W * 0.8f, y - H * 0.3f); path.lineTo(x + W, y); path.lineTo(x + W * 0.22f, y);
+        path.close();
+        fill(shade); c.drawPath(path, p);
+        if (H > 20f) {
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(1f, H * 0.012f)); p.setColor(band);
+            for (int b = 1; b < 6; b++) {
+                float yy = y - H * b * 0.15f, half = W * (1f - b * 0.1f);
+                c.drawLine(x - half * 0.8f, yy, x + half * 0.7f, yy + H * 0.012f, p);
+            }
+            p.setStyle(Paint.Style.FILL);
+        }
+    }
+
+    /** A kilometre stone: white, its rounded top painted yellow. */
+    private void kmstone(Canvas c, float x, float y, float k) {
+        float H = 0.8f * k, W = 0.5f * k;
+        if (H < 3f) return;
+        fill(dark ? 0xFF8A8A84 : 0xFFF4F1EA);
+        c.drawRect(x - W / 2, y - H * 0.62f, x + W / 2, y, p);
+        fill(dark ? 0xFF7A5E10 : 0xFFF2B705);
+        rf.set(x - W / 2, y - H, x + W / 2, y - H + W);
+        c.drawOval(rf, p);
+        c.drawRect(x - W / 2, y - H + W / 2, x + W / 2, y - H * 0.6f, p);
+    }
+
     private void sign(Canvas c, float x, float y, float k, float ht) {
-        float H = ht * k, W = H * 0.9f;
+        float H = ht * k, W = H * (signB == null ? 0.9f : 1.5f);
         fill(dark ? 0xFF505862 : 0xFF8A949E);
         c.drawRect(x - k * 0.06f, y - H, x + k * 0.06f, y, p);
         fill(dark ? 0xFF0F4A2A : 0xFF13703F);
@@ -1885,8 +2151,15 @@ public class SceneView extends View {
         c.drawRoundRect(rf, k * 0.1f, k * 0.1f, p);
         if (rf.height() > 9) {
             textP.setColor(0xFFFFFFFF);
-            textP.setTextSize(rf.height() * 0.42f);
-            c.drawText("SLOW", rf.centerX(), rf.centerY() + rf.height() * 0.15f, textP);
+            if (signB == null) {
+                textP.setTextSize(rf.height() * 0.42f);
+                c.drawText(signA, rf.centerX(), rf.centerY() + rf.height() * 0.15f, textP);
+            } else {                                               // a motorway sign: the place, then the distance
+                textP.setTextSize(rf.height() * 0.3f);
+                c.drawText(signA, rf.centerX(), rf.centerY() - rf.height() * 0.04f, textP);
+                textP.setTextSize(rf.height() * 0.24f);
+                c.drawText(signB, rf.centerX(), rf.centerY() + rf.height() * 0.3f, textP);
+            }
         }
     }
 
@@ -1899,15 +2172,18 @@ public class SceneView extends View {
             int i = tN++;
             tLane[i] = LANE - 1.85f;
             tV[i] = -(9f + (float) Math.random() * 5f);
-            tA[i] = (float) dist + 60f;
-            tKind[i] = traffic == 2 && Math.random() < 0.6 ? 1 : 0;
+            tA[i] = (float) dist + (pose == POSE_FRONT ? 60f : pose == POSE_REAR ? 420f : 110f);
+            double roll = Math.random();
+            tKind[i] = traffic == 2 ? (roll < 0.6 ? 1 : 0)                                    // the Karakoram: mostly painted trucks
+                    : traffic == 3 ? (roll < 0.4 ? 2 : roll < 0.55 ? 3 : 0)                       // the city: rickshaws, buses, cars
+                    : (roll < 0.25 ? 1 : roll < 0.33 ? 3 : 0);                                     // the highways: cars, trucks, coaches
             tSeed[i] = (int) (Math.random() * 100000);
             nextCar = (Math.abs(vel) > 1 ? 4f : 9f) + (float) Math.random() * 8f;
         }
         for (int i = 0; i < tN; i++) {
             tA[i] += tV[i] * dt;
             float z = (float) (tA[i] - dist);
-            if (z < -500f || z > 90f) {
+            if (z < (pose == POSE_FRONT ? -500f : pose == POSE_REAR ? -30f : -120f) || z > (pose == POSE_REAR ? 450f : 140f)) {
                 tN--;
                 tA[i] = tA[tN]; tLane[i] = tLane[tN]; tV[i] = tV[tN]; tKind[i] = tKind[tN]; tSeed[i] = tSeed[tN];
                 i--;
@@ -1918,7 +2194,9 @@ public class SceneView extends View {
     private static final int[] CAR_COLOURS = {0xFFC62828, 0xFF1565C0, 0xFFF5F5F5, 0xFF263238, 0xFF9E9E9E, 0xFF2E7D32, 0xFFF9A825};
 
     private void vehicle(Canvas c, float lane, float z, int kind, int seed) {
-        boolean truck = kind == 1;
+        if (kind == 2) { rickshaw(c, lane, z, seed); return; }
+        boolean truck = kind == 1, bus = kind == 3;
+        if (bus) { coach(c, lane, z, seed); return; }
         float hw = truck ? 1.25f : 0.9f, len = truck ? 8f : 4.2f, ht = truck ? 3.6f : 1.45f;
         float x0 = lane - hw, x1 = lane + hw, z0 = z - len / 2, z1 = z + len / 2;
         int body = truck ? 0xFFE53935 : CAR_COLOURS[(seed & 0x7fffffff) % CAR_COLOURS.length];
@@ -1941,18 +2219,25 @@ public class SceneView extends View {
                 }
             }
             if (box(x0, x1, 0.5f, ht * 0.75f, z0, z0 + 2.1f)) { int cab = dark ? 0xFF0F2D4F : 0xFF1E88E5; boxFaces(c, x1, z0, z0 + 2.1f, cab, blend(cab, 0xFF000000, 0.25f), blend(cab, 0xFFFFFFFF, 0.2f)); }
+            // the painted wooden crown over the cab of a Pakistani truck
+            if (box(x0 - 0.05f, x1 + 0.05f, ht * 0.75f, ht * 1.08f, z0 + 0.2f, z0 + 0.8f)) {
+                int crown = dark ? 0xFF7A5A10 : 0xFFF2B705;
+                boxFaces(c, x1 + 0.05f, z0 + 0.2f, z0 + 0.8f, crown, blend(crown, 0xFF000000, 0.25f), blend(crown, 0xFFC62828, 0.4f));
+            }
         } else {
             if (!box(x0, x1, 0.25f, 0.95f, z0, z1)) return;
             boxFaces(c, x1, z0, z1, body, blend(body, 0xFF000000, 0.3f), blend(body, 0xFFFFFFFF, 0.15f));
             if (box(x0 + 0.1f, x1 - 0.1f, 0.95f, ht, z0 + 1.1f, z1 - 0.9f))
                 boxFaces(c, x1 - 0.1f, z0 + 1.1f, z1 - 0.9f, dark ? 0xFF1A2230 : 0xFF6E8AA6, dark ? 0xFF121822 : 0xFF54708C, body);
         }
-        // tail lights (its back faces the camera)
-        if (pt(x0 + 0.2f, 0.75f, z1)) { float lx = psx, ly = psy, r = Math.max(2f, pk * (dark ? 0.6f : 0.18f));
-            if (pt(x1 - 0.2f, 0.75f, z1)) {
-                if (dark) {
-                    glowP.setColorFilter(tint(0xFFFF3020));
-                    glowP.setAlpha(230);
+        // its lamps on the end that faces the camera: red tail lamps behind it (+Z), headlamps in front (-Z)
+        boolean tail = CZ > z1;
+        float ez = tail ? z1 : z0;
+        if ((tail || CZ < z0) && pt(x0 + 0.2f, 0.75f, ez)) { float lx = psx, ly = psy, r = Math.max(2f, pk * (dark ? 0.6f : 0.18f));
+            if (pt(x1 - 0.2f, 0.75f, ez)) {
+                if (dark || !tail) {
+                    glowP.setColorFilter(tint(tail ? 0xFFFF3020 : 0xFFFFF2CC));
+                    glowP.setAlpha(dark ? 230 : 150);
                     rf.set(lx - r, ly - r, lx + r, ly + r); c.drawBitmap(glow, null, rf, glowP);
                     rf.set(psx - r, psy - r, psx + r, psy + r); c.drawBitmap(glow, null, rf, glowP);
                 } else {
@@ -1965,6 +2250,66 @@ public class SceneView extends View {
         for (int wz = 0; wz < 2; wz++) {
             float zz = wz == 0 ? z0 + len * 0.18f : z1 - len * 0.18f;
             if (pt(x1, 0.35f, zz)) { float r = 0.35f * pk; rf.set(psx - r * 0.55f, psy - r, psx + r * 0.55f, psy + r); c.drawOval(rf, p); }
+        }
+    }
+
+    /** An auto-rickshaw: a small three-wheeler, green below, a black canvas top. */
+    private void rickshaw(Canvas c, float lane, float z, int seed) {
+        float x0 = lane - 0.65f, x1 = lane + 0.65f, z0 = z - 1.3f, z1 = z + 1.3f;
+        int body = ((seed >>> 4) & 1) == 0 ? 0xFF2E8B3E : 0xFF1F6FB2;
+        if (dark) body = blend(body, 0xFF000000, 0.55f);
+        if (!box(x0, x1, 0.25f, 0.95f, z0, z1)) return;
+        boxFaces(c, x1, z0, z1, body, blend(body, 0xFF000000, 0.3f), blend(body, 0xFFFFFFFF, 0.2f));
+        int top = dark ? 0xFF0C0C0E : 0xFF1C1C20;
+        if (box(x0 + 0.05f, x1 - 0.05f, 0.95f, 1.75f, z0 + 0.3f, z1 - 0.1f)) boxFaces(c, x1 - 0.05f, z0 + 0.3f, z1 - 0.1f, top, blend(top, 0xFF000000, 0.3f), blend(top, 0xFFFFFFFF, 0.12f));
+        lamps(c, x0 + 0.15f, x1 - 0.15f, z0, z1, 0.6f);
+        fill(0xFF101010);
+        if (pt(x1, 0.25f, z1 - 0.5f)) { float r = 0.25f * pk; rf.set(psx - r * 0.55f, psy - r, psx + r * 0.55f, psy + r); c.drawOval(rf, p); }
+    }
+
+    /** A coach, painted like the trucks: bands of colour along its side. */
+    private void coach(Canvas c, float lane, float z, int seed) {
+        float x0 = lane - 1.25f, x1 = lane + 1.25f, z0 = z - 5.5f, z1 = z + 5.5f, ht = 3.3f;
+        int body = dark ? 0xFF3A3A44 : 0xFFF2F0EA;
+        if (!box(x0, x1, 0.4f, ht, z0, z1)) return;
+        boxFaces(c, x1, z0, z1, body, blend(body, 0xFF000000, 0.25f), blend(body, 0xFFFFFFFF, 0.1f));
+        if (CX > x1) {
+            int[] bands = dark ? new int[]{0xFF6E1C4A, 0xFF0D4A6E, 0xFF7A5A10} : new int[]{0xFFD81B60, 0xFF1E88E5, 0xFFFFB300};
+            for (int b = 0; b < 3; b++) {
+                onSide(0.02f, 0.12f + b * 0.07f); float ax = fx, ay = fy; onSide(0.98f, 0.12f + b * 0.07f); float bx2 = fx, by2 = fy;
+                onSide(0.98f, 0.17f + b * 0.07f); float cx2 = fx, cy2 = fy; onSide(0.02f, 0.17f + b * 0.07f);
+                path.rewind(); path.moveTo(ax, ay); path.lineTo(bx2, by2); path.lineTo(cx2, cy2); path.lineTo(fx, fy); path.close();
+                fill(bands[(b + seed) % 3 & 3]); c.drawPath(path, p);
+            }
+            onSide(0.04f, 0.58f); float ax = fx, ay = fy; onSide(0.96f, 0.58f); float bx2 = fx, by2 = fy;     // the windows
+            onSide(0.96f, 0.85f); float cx2 = fx, cy2 = fy; onSide(0.04f, 0.85f);
+            path.rewind(); path.moveTo(ax, ay); path.lineTo(bx2, by2); path.lineTo(cx2, cy2); path.lineTo(fx, fy); path.close();
+            fill(dark ? 0xFF1A2230 : 0xFF41566E); c.drawPath(path, p);
+        }
+        lamps(c, x0 + 0.25f, x1 - 0.25f, z0, z1, 0.9f);
+        fill(0xFF101010);
+        for (int wz = 0; wz < 2; wz++) {
+            float zz = wz == 0 ? z0 + 2.2f : z1 - 2.6f;
+            if (pt(x1, 0.5f, zz)) { float r = 0.5f * pk; rf.set(psx - r * 0.55f, psy - r, psx + r * 0.55f, psy + r); c.drawOval(rf, p); }
+        }
+    }
+
+    /** A vehicle's lamps on its end that faces the camera: tail lamps (+Z end) or headlamps (-Z end). */
+    private void lamps(Canvas c, float xa, float xb, float z0, float z1, float y) {
+        boolean tail = CZ > z1;
+        if (!tail && CZ >= z0) return;
+        float ez = tail ? z1 : z0;
+        if (!pt(xa, y, ez)) return;
+        float lx = psx, ly = psy, r = Math.max(2f, pk * (dark ? 0.6f : 0.18f));
+        if (!pt(xb, y, ez)) return;
+        if (dark || !tail) {
+            glowP.setColorFilter(tint(tail ? 0xFFFF3020 : 0xFFFFF2CC));
+            glowP.setAlpha(dark ? 230 : 150);
+            rf.set(lx - r, ly - r, lx + r, ly + r); c.drawBitmap(glow, null, rf, glowP);
+            rf.set(psx - r, psy - r, psx + r, psy + r); c.drawBitmap(glow, null, rf, glowP);
+        } else {
+            fill(0xFFD32F2F);
+            c.drawCircle(lx, ly, r, p); c.drawCircle(psx, psy, r, p);
         }
     }
 
@@ -2143,7 +2488,7 @@ public class SceneView extends View {
         float s = pw / 1280f;
         v.w = pw; v.h = ph;
         v.carBoxGiven = true;
-        v.carBox.set(150 * s, 190 * s, 790 * s, 550 * s);
+        v.carBox.set(CAR_L * s, CAR_T * s, (CAR_L + CAR_W) * s, (CAR_T + CAR_H) * s);
         v.layoutCamera();
         v.dist = 37.0;
         v.time = 4.2f;
@@ -2159,13 +2504,14 @@ public class SceneView extends View {
         v.drawShadows(cv, true);
         v.drawObjects(cv);
         v.drawCarLights(cv);
-        int id = c.getResources().getIdentifier("car_" + ThemeStore.carKey(theme), "drawable", c.getPackageName());
+        String pose = ThemeStore.carPose(theme);
+        int id = c.getResources().getIdentifier("front".equals(pose) ? "car_" + ThemeStore.carKey(theme) : "pose_" + pose, "drawable", c.getPackageName());
         if (id != 0) {
             android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
             o.inScaled = false;
             Bitmap car = android.graphics.BitmapFactory.decodeResource(c.getResources(), id, o);
             if (car != null) cv.drawBitmap(car, null, v.carBox, new Paint(Paint.FILTER_BITMAP_FLAG));
-            if (dark) {
+            if (dark && "front".equals(pose)) {
                 int lid = c.getResources().getIdentifier("lights_" + ThemeStore.carKey(theme), "drawable", c.getPackageName());
                 Bitmap lights = lid == 0 ? null : android.graphics.BitmapFactory.decodeResource(c.getResources(), lid, o);
                 if (lights != null) cv.drawBitmap(lights, null, v.carBox, new Paint(Paint.FILTER_BITMAP_FLAG));

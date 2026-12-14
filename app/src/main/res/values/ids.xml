@@ -3,4 +3,6 @@
     <!-- a view's own alpha, kept while night dimming lowers it -->
     <item name="dim_alpha" type="id" />
     <item name="ambient_glow" type="id" />
+    <!-- the compass dial; no layout shows it since 2.17 (the compass is an icon, btn_compass) -->
+    <item name="compass_view" type="id" />
 </resources>

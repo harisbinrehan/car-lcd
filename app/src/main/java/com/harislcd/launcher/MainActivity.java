@@ -111,22 +111,24 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         txtCond = findViewById(R.id.txt_cond);
         txtHigh = findViewById(R.id.txt_high);
         txtLow = findViewById(R.id.txt_low);
-        compass = findViewById(R.id.compass_view);
+        compass = findViewById(R.id.compass_view);           // no theme shows the dial since 2.17; kept if one does again
+        if (compass != null) compass.setPosition(lat, lon);   // Qibla marker; the city-level default is close enough until GPS has a fix
+        // the compass is an icon like the apps (2.17): a tap on it (or on the heading next to it) opens the big one
+        View.OnClickListener big = v -> startActivity(new Intent(this, CompassActivity.class)
+                .putExtra(CompassActivity.HEADING, shownHeading).putExtra(CompassActivity.KNOWN, headingKnown)
+                .putExtra(CompassActivity.LAT, lat).putExtra(CompassActivity.LON, lon));
+        View compassIcon = findViewById(R.id.btn_compass);
+        if (compassIcon != null) compassIcon.setOnClickListener(big);
         if (compass != null) {
-            compass.setPosition(lat, lon);   // Qibla marker; the city-level default is close enough until GPS has a fix
-            // a tap on the compass (or on the heading next to it) opens the big one
-            View.OnClickListener big = v -> startActivity(new Intent(this, CompassActivity.class)
-                    .putExtra(CompassActivity.HEADING, shownHeading).putExtra(CompassActivity.KNOWN, headingKnown)
-                    .putExtra(CompassActivity.LAT, lat).putExtra(CompassActivity.LON, lon));
             compass.setFocusable(true);
             compass.setContentDescription("Compass");
             compass.setOnClickListener(big);
-            // the heading text is a second place to touch, not a second stop for the remote
-            for (TextView t : new TextView[]{txtHeadingCard, txtHeadingDeg}) {
-                if (t == null) continue;
-                t.setOnClickListener(big);
-                t.setFocusable(false);
-            }
+        }
+        // the heading text is a second place to touch, not a second stop for the remote
+        for (TextView t : new TextView[]{txtHeadingCard, txtHeadingDeg}) {
+            if (t == null) continue;
+            t.setOnClickListener(big);
+            t.setFocusable(false);
         }
         setupNowPlaying();
         extras = new HomeExtras(this);

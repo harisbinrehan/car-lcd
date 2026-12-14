@@ -70,7 +70,7 @@
 <TextView android:id="@+id/txt_speed" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textSize="40sp" android:textColor="?attr/cFg" android:includeFontPadding="false" android:fontFamily="sans-serif-light"/>
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="km/h" android:textSize="17sp" android:textColor="?attr/cMuted" android:includeFontPadding="false" android:layout_marginStart="8dp" android:fontFamily="sans-serif-medium"/>
 <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
-<com.harislcd.launcher.CompassView android:id="@+id/compass_view" android:layout_width="56dp" android:layout_height="56dp" />
+<ImageView android:id="@+id/btn_compass" android:layout_width="60dp" android:layout_height="60dp" android:src="@drawable/ic_compass" android:padding="13dp" android:background="@drawable/focus_bg" android:clickable="true" android:focusable="true" android:contentDescription="Compass" />
 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:baselineAligned="false" android:gravity="center" android:layout_marginStart="14dp">
 <TextView android:id="@+id/txt_heading_card" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--" android:textSize="22sp" android:textColor="?attr/cFg" android:includeFontPadding="false" android:fontFamily="sans-serif-light"/>
 <TextView android:id="@+id/txt_heading_deg" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textSize="15sp" android:textColor="?attr/cMuted" android:includeFontPadding="false" />

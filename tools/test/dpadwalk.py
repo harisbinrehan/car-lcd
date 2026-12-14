@@ -10,7 +10,7 @@ def focused():
         if re.search(r'\{[0-9a-f]+ \S+ .F',line):
             g=re.search(r'app:id/(\w+)',line); return g.group(1) if g else "?"
     return None
-WANT={"item_music","item_apps","item_theme","item_settings","tile_radio","tile_bt","tile_auto","tile_eq","tile_youtube","np_prev","np_play","np_next","car_view","compass_view"}
+WANT={"item_music","item_apps","item_theme","item_settings","tile_radio","tile_bt","tile_auto","tile_eq","tile_youtube","np_prev","np_play","np_next","car_view","btn_compass"}
 # themes without the car (2.12: velocity, chrono, dot, pilot) are the ones CarParts.java has no line for
 # the Drive themes of 2.15 borrow Nordic's car pictures, so CarParts.java has no line for them either
 DRIVE={"highway","metro","coast","dunes","alpine","karakoram","monsoon","sakura","neon"}

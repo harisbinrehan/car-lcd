@@ -31,6 +31,17 @@ public class CarView extends View {
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF dst = new RectF();
     private final float[] p;
+    // the Drive themes' other views of the car (CarPoses): the picture's numbers, the near rims, their blurred copies
+    private float[] pz;
+    private Bitmap pwf, pwr, pbf, pbr, lampGlow;
+    private final Matrix poseAff = new Matrix();
+    private final float[] affVals = new float[9];
+    private final Paint lampPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final android.graphics.PorterDuffXfermode lampAdd = new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN);
+    private final android.graphics.ColorFilter headTint = new android.graphics.PorterDuffColorFilter(0xFFFFF0C8, android.graphics.PorterDuff.Mode.SRC_IN),
+            headCore = new android.graphics.PorterDuffColorFilter(0xFFFFFFFF, android.graphics.PorterDuff.Mode.SRC_IN),
+            tailTint = new android.graphics.PorterDuffColorFilter(0xFFFF1E10, android.graphics.PorterDuff.Mode.SRC_IN),
+            tailCore = new android.graphics.PorterDuffColorFilter(0xFFFF6A5A, android.graphics.PorterDuff.Mode.SRC_IN);
     private Bitmap car, glow, wheelF, wheelR, mirror, mirrorLit, mirrorBg, blink;
     private Bitmap plate;                              // the owner's plate text, drawn flat and then laid on the blank plate
     private String plateText = "";
@@ -82,10 +93,21 @@ public class CarView extends View {
         if (android.os.Build.VERSION.SDK_INT >= 26) setDefaultFocusHighlightEnabled(false);   // we draw our own ring
         ring.setStyle(Paint.Style.STROKE);
         ring.setColor(ThemeStore.color(c, R.attr.cAccent));
+        String pose = ThemeStore.isDrive(theme) ? ThemeStore.carPose(theme) : "front";
+        pz = "front".equals(pose) ? null : CarPoses.of(pose);
         theme = ThemeStore.carKey(theme);     // the Drive themes borrow the pictures of a theme with the same car size
         p = CarParts.of(theme);
-        car = load("car_" + theme);
-        glow = load("lights_" + theme);
+        if (pz != null) {
+            pwf = load("pose_" + pose + "_wf"); pwr = load("pose_" + pose + "_wr");
+            pbf = load("pose_" + pose + "_bf"); pbr = load("pose_" + pose + "_br");
+            lampGlow = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
+            Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+            g.setShader(new android.graphics.RadialGradient(32, 32, 32, new int[]{0xFFFFFFFF, 0x88FFFFFF, 0x00FFFFFF},
+                    new float[]{0f, 0.3f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+            new Canvas(lampGlow).drawCircle(32, 32, 32, g);
+        }
+        car = load(pz != null ? "pose_" + pose : "car_" + theme);
+        glow = pz != null ? null : load("lights_" + theme);
         wheelF = load("wheel_f_" + theme);
         wheelR = load("wheel_r_" + theme);
         mirror = load("mirror_" + theme);
@@ -123,6 +145,7 @@ public class CarView extends View {
             float in = ring.getStrokeWidth();
             canvas.drawRoundRect(in, in, getWidth() - in, getHeight() - in, 28f, 28f, ring);
         }
+        if (pz != null) { drawPose(canvas); return; }
         float sx = getWidth() / p[0], sy = getHeight() / p[1];
         dst.set(0, 0, getWidth(), getHeight());
         paint.setAlpha(255);
@@ -256,6 +279,63 @@ public class CarView extends View {
         return 0f;
     }
 
+    // ---------- the other views of the car (Drive themes) ----------
+
+    private void drawPose(Canvas canvas) {
+        float sx = getWidth() / pz[9], sy = getHeight() / (pz[9] * 380f / 676f);
+        dst.set(0, 0, getWidth(), getHeight());
+        paint.setAlpha(255);
+        paint.setColorFilter(lightFilter);
+        canvas.drawBitmap(car, null, dst, paint);
+        if (wheelAngle != 0f) {
+            drawPoseWheel(canvas, pwf, pbf, 10, sx, sy);
+            drawPoseWheel(canvas, pwr, pbr, 17, sx, sy);
+        }
+        paint.setColorFilter(null);
+        if (lightAlpha > 0f && lampGlow != null) {             // the lamps the camera sees: white heads, red tails
+            int n = (int) pz[24];
+            lampPaint.setXfermode(lampAdd);                   // light adds to what is under it
+            for (int i = 0; i < n; i++) {
+                int o = 25 + i * 4;
+                boolean head = pz[o] == 0f;
+                float x = pz[o + 1] * sx, y = pz[o + 2] * sy, r = pz[o + 3] * sx;
+                lampPaint.setColorFilter(head ? headTint : tailTint);
+                lampPaint.setAlpha(Math.round((head ? 200 : 170) * lightAlpha));      // the halo
+                dst.set(x - r * 2.6f, y - r * 2.0f, x + r * 2.6f, y + r * 2.0f);
+                canvas.drawBitmap(lampGlow, null, dst, lampPaint);
+                lampPaint.setColorFilter(head ? headCore : tailCore);
+                lampPaint.setAlpha(Math.round(255 * lightAlpha));                       // the hot core
+                dst.set(x - r * 1.1f, y - r * 0.55f, x + r * 1.1f, y + r * 0.55f);
+                canvas.drawBitmap(lampGlow, null, dst, lampPaint);
+            }
+            lampPaint.setXfermode(null);
+        }
+        if (spinning || driveKmh > 0f || wheelSpeed != 0f) stepWheels();
+    }
+
+    /** A near rim of a render: turned in its own flat disc, then laid back on the wheel with the pose's matrix. */
+    private void drawPoseWheel(Canvas canvas, Bitmap disc, Bitmap blurDisc, int o, float sx, float sy) {
+        if (disc == null) return;
+        float rd = pz[o] + 0.5f;
+        matrix.reset();
+        matrix.postTranslate(-rd, -rd);
+        matrix.postRotate(wheelAngle);            // rolling forward: the top of the rim moves towards the front
+        affVals[0] = pz[o + 1]; affVals[1] = pz[o + 2]; affVals[2] = pz[o + 3] + 0.5f;
+        affVals[3] = pz[o + 4]; affVals[4] = pz[o + 5]; affVals[5] = pz[o + 6] + 0.5f;
+        affVals[6] = 0f; affVals[7] = 0f; affVals[8] = 1f;
+        poseAff.setValues(affVals);
+        matrix.postConcat(poseAff);
+        matrix.postScale(sx, sy);
+        paint.setAlpha(255);
+        canvas.drawBitmap(disc, matrix, paint);
+        float blur = Math.min(0.85f, Math.max(0f, (Math.abs(wheelSpeed) - 180f) / 420f));
+        if (blur > 0f && blurDisc != null) {
+            paint.setAlpha(Math.round(255 * blur));
+            canvas.drawBitmap(blurDisc, matrix, paint);
+            paint.setAlpha(255);
+        }
+    }
+
     /** The rim is stored as a flat circle; squash it back to the wheel's leaning ellipse after rotating it. */
     private void drawWheel(Canvas canvas, Bitmap disc, float cx, float cy, float rx, float ry, float lean, float sx, float sy) {
         if (disc == null) return;
@@ -335,6 +415,14 @@ public class CarView extends View {
     public boolean onTouchEvent(MotionEvent e) {
         if (e.getAction() == MotionEvent.ACTION_DOWN) return true;
         if (e.getAction() != MotionEvent.ACTION_UP) return super.onTouchEvent(e);
+        if (pz != null) {                                 // another view of the car: a wheel spins them, elsewhere the lights
+            float x = e.getX() * pz[9] / getWidth(), y = e.getY() * pz[9] / getWidth();
+            boolean wheel = false;
+            for (int o = 10; o <= 17; o += 7) wheel |= Math.hypot(x - pz[o + 3], y - pz[o + 6]) < pz[o] * 1.9f;
+            if (wheel) toggleWheels(); else toggleLights();
+            performClick();
+            return true;
+        }
         float x = e.getX() * p[0] / getWidth(), y = e.getY() * p[1] / getHeight();
         // the fog lamps in the bumper corners are the indicator switch
         boolean fog = false;

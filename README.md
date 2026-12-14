@@ -13,10 +13,9 @@ button is remapped, so nothing in the unit's own software is changed.
 - Apps: Radio, Bluetooth, Android Auto, Equalizer, YouTube, Music, Apps, Themes, Settings.
   YouTube opens at any time.
 - 12-hour clock with AM/PM and date, weather (Open-Meteo, no key), GPS speed (smoothed so it does
-  not flicker between 0 and 1) and a compass showing the heading, with a Kaaba on its rim marking
-  the direction of Mecca (Qibla) from where the car is.
-  Tap the compass for a full-screen one with the heading in large letters and how far to turn to
-  face the Qibla.
+  not flicker between 0 and 1) and the heading. The compass is an icon like the apps' (since 2.17):
+  tap it (or the heading) for the full-screen compass with the heading in large letters, a Kaaba on its rim
+  marking the direction of Mecca (Qibla) and how far to turn to face it.
 - **Now Playing**: shows the track or station and the app it comes from (radio, Android Auto,
   music, YouTube, ...) with previous / play-pause / next. With nothing playing, play opens Music.
 - **The car** is a still image with moving parts:
@@ -30,11 +29,18 @@ button is remapped, so nothing in the unit's own software is changed.
 - Hold **Settings** to open Developer options.
 
 **Drive themes (2.15): animated**
-- Nine themes where the car drives along a road through a moving world: **Highway** (country road, rows of trees,
-  telegraph poles), **Metro** (city avenue, towers, street lamps), **Coast** (sea, beach, palms), **Dunes** (desert,
-  cacti, mesas), **Alpine** (snowy pines and peaks, falling snow), **Karakoram** (brown mountains, snow peaks, the river,
-  poplars, painted trucks), **Monsoon** (rain, wet road with reflections, lightning), **Sakura** (cherry blossom avenues,
-  a snow-capped volcano, falling petals) and **Neon** (synthwave grid, striped sun, glowing palms).
+- Nine themes where the car drives along a road through a moving world, set in Pakistan since 2.17: **Motorway** (the
+  M-2: eucalyptus rows, kikar trees, the Salt Range, green motorway signs), **Lahore** (shop signboards, a mosque and
+  minarets on the skyline, rickshaws and buses), **Makran** (the coastal highway: the Arabian Sea, sandstone pillars,
+  camels, kilometre stones), **Cholistan** (desert, kikar, camels, round mud huts, Derawar Fort), **Naran** (snowy
+  deodars, tin-roofed houses, falling snow), **Karakoram** (brown mountains, snow peaks, the river, poplars, painted
+  trucks), **Monsoon** (rain on the GT Road, wet road with reflections, lightning, rickshaws), **Hunza Blossom**
+  (apricot blossom, poplars, stone houses, snow peaks, falling petals) and **Neon** (synthwave grid, striped sun,
+  glowing palms).
+- The car is seen from three sides (2.17): three-quarter front (Motorway, Naran, Hunza Blossom), from the side (Lahore,
+  Makran, Cholistan) and from behind, like a chase camera (Karakoram, Monsoon, Neon). The side and rear views are
+  renders of a 3D scan of the car, with plain plates; their wheels turn and their lamps light up at night. The car
+  stands a little further back on the road than in 2.16.
 - Driving forward, the road markings, trees, lamps and oncoming traffic stream past the car at a pace that follows the
   GPS speed, the wheels turn (blurring at speed) and the car rocks gently on its springs. Since 2.16 the road itself
   moves too (joints, patches, studs, crossings, sand, snow, puddles, petals, with motion blur), the verges rush past,
@@ -142,6 +148,7 @@ python3 cars.py ../../app/src/main/res          # car + lights images from the c
 python3 parts.py ../../app/src/main/res ../../app/src/main/java/com/harislcd/launcher
 python3 layouts.py ../../app/src/main/res       # all theme layouts
 python3 scene_fit.py                            # the Drive themes' camera (only if the car picture changes)
+python3 poses.py ../../app/src/main/res ../../app/src/main/java/com/harislcd/launcher   # the side and rear views of the car
 ```
 `tools/test/` holds the emulator test scripts (theme sweep, car tap test, remote walk). Set `ADB`
 to your adb binary (default `adb`); screenshots go to `CARLCD_WORK` (default `/tmp/carlcd`).
