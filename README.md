@@ -34,13 +34,14 @@ button is remapped, so nothing in the unit's own software is changed.
   minarets on the skyline, rickshaws and buses), **Makran** (the coastal highway: the Arabian Sea, sandstone pillars,
   camels, kilometre stones), **Cholistan** (desert, kikar, camels, round mud huts, Derawar Fort), **Naran** (snowy
   deodars, tin-roofed houses, falling snow), **Karakoram** (brown mountains, snow peaks, the river, poplars, painted
-  trucks), **Monsoon** (rain on the GT Road, wet road with reflections, lightning, rickshaws), **Hunza Blossom**
+  trucks), **Monsoon** (rain on the GT Road, wet road with reflections, lightning, rickshaws), **Hunza**
   (apricot blossom, poplars, stone houses, snow peaks, falling petals) and **Neon** (synthwave grid, striped sun,
   glowing palms).
-- The car is seen from three sides (2.17): three-quarter front (Motorway, Naran, Hunza Blossom), from the side (Lahore,
-  Makran, Cholistan) and from behind, like a chase camera (Karakoram, Monsoon, Neon). The side and rear views are
-  renders of a 3D scan of the car, with plain plates; their wheels turn and their lamps light up at night. The car
-  stands a little further back on the road than in 2.16.
+- The car is seen from five sides, from the owner's own photos (2.18; 2.17 had renders of a 3D scan): three-quarter
+  front (Motorway, Hunza), three-quarter front from the road side (Naran), from the side (Lahore, Makran, Cholistan),
+  three-quarter rear (Karakoram, Monsoon) and straight behind, like a chase camera (Neon). The road under each is
+  drawn with the camera that took the photo; the wheels turn and the lamps light up at night. The car stands a little
+  further back on the road than in 2.16.
 - Driving forward, the road markings, trees, lamps and oncoming traffic stream past the car at a pace that follows the
   GPS speed, the wheels turn (blurring at speed) and the car rocks gently on its springs. Since 2.16 the road itself
   moves too (joints, patches, studs, crossings, sand, snow, puddles, petals, with motion blur), the verges rush past,
@@ -148,7 +149,7 @@ python3 cars.py ../../app/src/main/res          # car + lights images from the c
 python3 parts.py ../../app/src/main/res ../../app/src/main/java/com/harislcd/launcher
 python3 layouts.py ../../app/src/main/res       # all theme layouts
 python3 scene_fit.py                            # the Drive themes' camera (only if the car picture changes)
-python3 poses.py ../../app/src/main/res ../../app/src/main/java/com/harislcd/launcher   # the side and rear views of the car
+python3 poses.py ../../app/src/main/res ../../app/src/main/java/com/harislcd/launcher   # the other views of the car (photos)
 ```
 `tools/test/` holds the emulator test scripts (theme sweep, car tap test, remote walk). Set `ADB`
 to your adb binary (default `adb`); screenshots go to `CARLCD_WORK` (default `/tmp/carlcd`).

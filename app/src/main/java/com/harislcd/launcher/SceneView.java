@@ -64,7 +64,7 @@ public class SceneView extends View {
         float[] q = "front".equals(name) ? null : CarPoses.of(name);
         float tx = -3f, ty = 0.5f, tz = 3f;
         if (q != null) {
-            pose = "side".equals(name) ? POSE_SIDE : POSE_REAR;
+            pose = "side".equals(name) ? POSE_SIDE : "front2".equals(name) ? POSE_FRONT : POSE_REAR;
             CX = q[0]; CY = q[1]; CZ = q[2]; tx = q[3]; ty = q[4]; tz = q[5];
             FOCAL = q[6]; PX0 = q[7]; PY0 = q[8]; PIC_W = q[9];
         }
@@ -1564,7 +1564,7 @@ public class SceneView extends View {
                 float z = (float) (a - dist);
                 float x = L.x0 + (L.x1 - L.x0) * rnd(k, salt + 2);
                 // things on the near side of the road only once they are behind the car (they would stand in front of it)
-                if (pose == POSE_FRONT && x > ROAD_NEAR && z > -6f) continue;
+                if (pose == POSE_FRONT && CX > 0f && x > ROAD_NEAR && z > -6f) continue;
                 if (L.type == T_GLINT) {
                     if (world == KARAKORAM) { z = (float) ((a + time * 2.2f) % (L.gap * 4000) - dist); }
                 }
@@ -1574,7 +1574,8 @@ public class SceneView extends View {
                 if (L.type != T_GLINT && pk * Math.max(ht, 1f) < 2.5f) continue;
                 // so close it would only be a wall at the edge: not drawn, but its shadow still lies on the road
                 boolean wall = pk * ht > h * (L.type == T_BUILDING ? 1.1f : 0.8f);
-                if (pose != POSE_FRONT && x > ROAD_NEAR - 0.3f && pdepth < carDepth && psx + pk * ht * 0.5f > carBox.left
+                if ((pose != POSE_FRONT || CX < 0f) && (x > ROAD_NEAR - 0.3f || x < ROAD_FAR + 0.3f) && pdepth < carDepth
+                        && psx + pk * ht * 0.5f > carBox.left
                         && psx - pk * ht * 0.5f < carBox.right && psy > carBox.top && psy - pk * ht < carBox.bottom) wall = true;
                 if (wall && !castsShadow(L.type)) continue;
                 int i = oN++;
@@ -1637,7 +1638,14 @@ public class SceneView extends View {
                 case T_HUT: hut(c, x, y, k, ht, s); break;
                 case T_MESA: mesa(c, x, y, k, ht, s); break;
                 case T_KMSTONE: kmstone(c, x, y, k); break;
-                case T_VEHICLE: { int t = oKey[i]; vehicle(c, tLane[t], (float) (tA[t] - dist), tKind[t], tSeed[t]); break; }
+                case T_VEHICLE: {
+                    int t = oKey[i]; float vz = (float) (tA[t] - dist), fa = trafficFade(vz);
+                    if (fa <= 0f) break;
+                    int sv = fa < 1f ? c.saveLayerAlpha(null, Math.round(255 * fa)) : -1;
+                    vehicle(c, tLane[t], vz, tKind[t], tSeed[t]);
+                    if (sv >= 0) c.restoreToCount(sv);
+                    break;
+                }
             }
         }
         if (!hazed) drawHaze(c);
@@ -2164,6 +2172,16 @@ public class SceneView extends View {
     }
 
     // ---------- traffic ----------
+
+    /**
+     * A camera that stands over the oncoming lane or beyond it (the photos taken from the road side) would have the oncoming
+     * traffic drive through it: vehicles fade out as they come within a few metres of it along the road.
+     */
+    private float trafficFade(float z) {
+        if (CX > LANE) return 1f;
+        float d = Math.abs(z - CZ);
+        return Math.max(0f, Math.min(1f, (d - 5f) / 12f));
+    }
 
     private void stepTraffic(float dt) {
         nextCar -= dt;

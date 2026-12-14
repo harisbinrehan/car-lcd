@@ -63,7 +63,7 @@ final class ThemeStore {
             {"alpine", "Naran"},
             {"karakoram", "Karakoram"},
             {"monsoon", "Monsoon"},
-            {"sakura", "Hunza Blossom"},
+            {"sakura", "Hunza"},
             {"neon", "Neon"},
     };
 
@@ -77,13 +77,16 @@ final class ThemeStore {
     static String carKey(String theme) { return isDrive(theme) ? "nordic" : theme; }
 
     /**
-     * Which side of the car a Drive theme shows: "front" is the studio picture (three-quarter front), "side" and "rear"
-     * are renders of the scanned car (CarPoses). The other themes always show the studio picture.
+     * Which side of the car a Drive theme shows: "front" is the studio picture (three-quarter front, from the kerb side);
+     * the others are the owner's photos (CarPoses): "front2" three-quarter front from the road side, "side", "rear"
+     * three-quarter rear from the road side, "back" straight behind. The other themes always show the studio picture.
      */
     static String carPose(String theme) {
         switch (theme) {
             case "metro": case "dunes": case "coast": return "side";
-            case "karakoram": case "monsoon": case "neon": return "rear";
+            case "karakoram": case "monsoon": return "rear";
+            case "neon": return "back";
+            case "alpine": return "front2";
             default: return "front";
         }
     }

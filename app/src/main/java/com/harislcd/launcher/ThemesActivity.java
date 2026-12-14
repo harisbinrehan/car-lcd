@@ -125,11 +125,22 @@ public class ThemesActivity extends AppCompatActivity {
             LinearLayout bar = new LinearLayout(this);
             bar.setGravity(Gravity.CENTER_VERTICAL);
             TextView name = new TextView(this);
-            name.setText(on ? t[1] + "  ✓" : t[1]);
+            String label = on ? t[1] + "  ✓" : t[1];
+            name.setText(label);
             name.setTextColor(on ? accent : fg);
             name.setTextSize(18);
             name.setSingleLine(true);
             name.setPadding(dp(4), 0, 0, 0);
+            // a long name with its tick shrinks to fit its space (down to 14) rather than being cut off
+            name.addOnLayoutChangeListener((v, l, tp, r, b, ol, ot, or, ob) -> {
+                float avail = (r - l) - v.getPaddingLeft() - v.getPaddingRight();
+                if (avail <= 0) return;
+                android.graphics.Paint m = new android.graphics.Paint(name.getPaint());
+                float sz = 18f, px = getResources().getDisplayMetrics().scaledDensity;
+                m.setTextSize(sz * px);
+                while (sz > 14f && m.measureText(label) > avail) { sz -= 0.5f; m.setTextSize(sz * px); }
+                if (Math.abs(name.getTextSize() - sz * px) > 0.5f) { float fs = sz; name.post(() -> name.setTextSize(fs)); }
+            });
             bar.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
             ImageView star = Ui.iconButton(this, fav ? R.drawable.ic_star : R.drawable.ic_star_border,

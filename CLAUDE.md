@@ -90,7 +90,8 @@ Developer options on the unit: long-press **Settings** in this launcher.
   (Apple Object Capture, `capture.swift`) and a hand-built Blender model in `~/Desktop/Projects/vitz-3d-model`.
 - **Number plate:** `cut_forest.png` carries the car's real plate, as in the owner's original picture. The
   owner explicitly allowed publishing it on 2026-11-26 ("you can push it"), overriding the earlier rule to
-  blank plates; this applies to the forest picture only. The typed-plate feature of 2.7 to 2.9 (Themes
+  blank plates; this applies to the forest picture and, since 2026-12-14 ("Yes, release it", asked about the plate),
+  the owner's own photos of the Drive views (`photo_<pose>.webp`, `pose_<pose>.webp`). The typed-plate feature of 2.7 to 2.9 (Themes
   button, prefs key `plate`, `CarView.setPlate`, perspective warp onto `plate` corners in `geo_<picture>.json`)
   is still in the code but switched off: the button is gone and `geo_forest.json` has no `plate` entry.
 - **Themes without the car (2.12):** on 2026-12-04 the owner said the car need not be in every theme. Velocity,
@@ -147,22 +148,30 @@ Developer options on the unit: long-press **Settings** in this launcher.
   **2.17, the owner on 2026-12-14:** "Move the car a bit back", "create the other angles of the car", the themes "don't
   match with Pakistan india. Some realistic feel", and the compass as "a logo like other apps", never a large dial.
   - The car stands further back: 528 x 297 dp at (200, 226) (`SceneView.CAR_L/T/W/H`, the drive block of `layouts.py`).
-  - Three views (`ThemeStore.carPose`): **front** (the studio picture; Motorway, Naran, Hunza Blossom), **side**
-    (Lahore, Makran, Cholistan) and **rear** chase view (Karakoram, Monsoon, Neon). Side and rear are Blender renders of
-    the photogrammetry scan (`~/Desktop/Projects/vitz-scan/turntable/render_poses.py`, plain white plates), kept here as
-    `tools/gen/render_<pose>.webp/.json`; `poses.py` cuts them to `pose_<pose>.webp`, unrolls the near rims to discs
-    (`_wf/_wr`, blurred `_bf/_br`) and writes `CarPoses.java`: the render's exact camera for SceneView (so the road lies
-    under the wheels without fitting) and a matrix per rim. `CarView` in a pose draws the render, turns the rims
+  - Views of the car (`ThemeStore.carPose`). 2.17 used Blender renders of the scan for side and rear; the owner called
+    them "pathetic" and on 2026-12-14 sent their own photos of every side, which 2.18 uses instead: **front** (the
+    studio picture; Motorway, Hunza), **front2** (three-quarter front from the road side; Naran), **side** (Lahore,
+    Makran, Cholistan), **rear** (three-quarter rear from the road side; Karakoram, Monsoon) and **back** (straight
+    behind, a chase camera; Neon). The cut-out photos are `tools/gen/photo_<pose>.webp`; the originals, `cut.py`
+    (checkerboard / black backgrounds) and `glass.py` (the side photo's front window showed the checkerboard) are in
+    `~/Desktop/Projects/vitz-scan/photos`. Each photo's camera (`photo_<pose>.json`) was found by
+    `~/Desktop/Projects/vitz-scan/turntable/photofit.py`: the scan's outline is projected with a trial camera and nudged
+    until it covers the photo's (92 to 97% overlap). `poses.py` adds a soft shadow of the footprint (the photos have
+    none), redraws tyre edges lost in the dark under the car, cuts the picture to `pose_<pose>.webp`, unrolls the near
+    rims to discs (`_wf/_wr`, blurred `_bf/_br`; none for back) and writes `CarPoses.java`: the photo's camera for
+    SceneView (so the road lies under the wheels) and a matrix per rim. `CarView` in a pose draws the render, turns the rims
     (`drawPoseWheel`) and lights the lamps it can see at night (`drawPose`); a tap on a wheel spins them, elsewhere the
-    lights. SceneView's camera is per pose (`setPose`): the road ranges go through `zmin/zmax` (the front camera looks
-    back along the road, the rear one forward, the side one across), oncoming traffic starts at the far end of the view,
-    near-side things that would stand in front of the car are dropped by where they land on screen, and the rear view
-    shows a joint as a rise and fall, not a tilt.
+    lights. SceneView's camera is per pose (`setPose`; front2 counts as front, back as rear): the road ranges go through
+    `zmin/zmax` (the front cameras look back along the road, the rear ones forward, the side one across), oncoming traffic
+    starts at the far end of the view, roadside things that would stand in front of the car are dropped by where they
+    land on screen (either side of the road), and the rear views show a joint as a rise and fall, not a tilt. The
+    front2 and rear cameras stand over the oncoming lane or beyond it, so oncoming vehicles fade out within a few metres
+    of the camera (`trafficFade`) instead of driving through it.
   - Pakistan: the themes are renamed (keys unchanged, so prefs keep working): Highway → **Motorway** (the M-2: eucalyptus
     rows, kikar, the Salt Range, green "LAHORE 180 km" signs), Metro → **Lahore** (low buildings with shop signboards, a
     mosque with minarets on the skyline, rickshaws and buses), Coast → **Makran** (the Arabian Sea, sandstone pillars and a
     sandstone headland, kikar, camels, kilometre stones, "GWADAR"), Dunes → **Cholistan** (kikar, camels, round mud huts,
-    Derawar Fort), Alpine → **Naran** (deodars, green tin roofs), Sakura → **Hunza Blossom** (apricot blossom, poplars,
+    Derawar Fort), Alpine → **Naran** (deodars, green tin roofs), Sakura → **Hunza** (apricot blossom, poplars,
     flat-roofed stone houses, snow peaks). Monsoon gets rickshaws and buses; trucks carry the painted crown over the cab.
     Far things are hazed (`drawHaze`: one band of the sky's colour between the far and the near objects).
 - `Reverse` — is the car reversing: the unit's own reverse setting if it has one (every setting with a reverse-like name
@@ -285,7 +294,7 @@ overlays and theme previews live in `drawable-nodpi/` (dark previews in `drawabl
   tap points.
 - `parts.py <res> <javaDir>` → `wheel_f/r`, `mirror`, `mirrorlit`, `mirrorbg`, `blink` overlays + `CarParts.java`.
   Indicators are the lamp's own pixels turned amber, not painted blobs; the fog lamps do not flash.
-- `poses.py <res> <javaDir>` → the Drive themes' side and rear views of the car (see 2.17 above) and `CarPoses.java`.
+- `poses.py <res> <javaDir>` → the Drive themes' other views of the car from the owner's photos (see 2.17 above) and `CarPoses.java`.
 - `layouts.py <res>` → `activity_main_<theme>.xml` for 36 themes and the stage block of the classic `activity_main.xml`.
   Icon-only buttons (`mini`) are 60 dp to touch; Now Playing uses 72 dp previous/next and an 84 dp play.
 Theme previews (except the Drive themes', drawn in code) are screenshots of the real screens from the emulator (`sweep.sh light|dark <themes>`, then
@@ -312,7 +321,8 @@ cars/parts/palettes/layouts, then previews.
 ## Public repo — keep personal details out
 The GitHub repo is public. Never commit: the owner's name in the UI, a precise home/default
 location (the weather default is city-level on purpose), other number plates (the owner allowed
-their own plate on the forest picture on 2026-11-26; the other pictures stay blanked), IPs/ports/pairing codes, or
+their own plate on the forest picture on 2026-11-26 and on their photos of the Drive views on 2026-12-14; the other
+pictures stay blanked), IPs/ports/pairing codes, or
 machine-specific paths.
 
 ## Product rules from the owner
@@ -320,8 +330,8 @@ machine-specific paths.
 - Every feature must work in **every** theme and in both light and dark.
 - Car is static; only parts move (lights, mirrors, wheels, indicators) — except the Drive themes (2.15, owner 2026-12-13),
   where the world moves past the car and the car rocks on its springs. The car is not required in every theme
-  (owner, 2026-12-04: "having my car in all themes is not compulsory"); since 2.17 the side and rear Drive themes show
-  renders of the scanned car (the owner asked for other angles on 2026-12-14); otherwise one car everywhere: on 2026-11-26
+  (owner, 2026-12-04: "having my car in all themes is not compulsory"); since 2.18 the Drive themes other than Motorway and Hunza
+  show the owner's own photos of the other sides (the owner asked for other angles on 2026-12-14); otherwise one car everywhere: on 2026-11-26
   the owner chose the "forest" picture for all themes ("one car model"). Before that each theme had its own
   of the nine mockup pictures. The single "premium" studio picture was tried in 2.3 to 2.5
   and the owner asked for the previous pictures back (they liked the 2.3 lights, mirror and indicators,
