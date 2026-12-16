@@ -152,6 +152,51 @@ T = {
         light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#B0126E", "#00727F"),
         dark=("#070B16", "#111827", "#C40A0E16", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#FF5FBF", "#3EE8FF"),
         solid=dict(light="#F2F5F8", dark="#12161E")),
+    # a mountain valley at sundown: violet and orange sky, snow peaks lit by the setting sun (2.19, the owner's picture)
+    "sunset": dict(label="Sunset",
+        light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#B5452A", "#6A3FA0"),
+        dark=("#070B16", "#111827", "#C40A0E16", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#FFA27A", "#C6A2FF"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # the Faisal Mosque below the Margalla Hills (2.19 background)
+    "islamabad": dict(label="Islamabad",
+        light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#1F6B3A", "#2E5FA8"),
+        dark=("#070B16", "#111827", "#C40A0E16", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#6FD39A", "#8FC0F5"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # the Badshahi Mosque at evening (2.19 background)
+    "badshahi": dict(label="Badshahi",
+        light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#A8432C", "#2E5FA8"),
+        dark=("#070B16", "#111827", "#C40A0E16", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#FF9B7E", "#8FC0F5"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # the Pakistan Monument and the national flag (2.19 background)
+    "monument": dict(label="Monument",
+        light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#01612C", "#2E5FA8"),
+        dark=("#070B16", "#111827", "#C40A0E16", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#5FD08E", "#8FC0F5"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # Mazar-e-Quaid among palms (2.19 background)
+    "karachi": dict(label="Karachi",
+        light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#0E6E8C", "#2E7D32"),
+        dark=("#070B16", "#111827", "#C40A0E16", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#6FD0EE", "#A6D27A"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # Minar-e-Pakistan, jacaranda in flower (2.19 background)
+    "minar": dict(label="Minar",
+        light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#7A3FB0", "#2E6E9E"),
+        dark=("#070B16", "#111827", "#C40A0E16", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#C9A2FF", "#8EC8FF"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # the Swat valley and its river (2.19 background)
+    "swat": dict(label="Swat",
+        light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#1F6B4A", "#2563A8"),
+        dark=("#070B16", "#111827", "#C40A0E16", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#6FD3A8", "#8FC0F5"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # the Bosphorus Bridge at dusk (2.19 background)
+    "bosphorus": dict(label="Bosphorus",
+        light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#2E4FA0", "#B5452A"),
+        dark=("#070B16", "#111827", "#C40A0E16", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#9FB8FF", "#FFA27A"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # the Blue Mosque at dusk (2.19 background)
+    "bluemosque": dict(label="Bluemosque",
+        light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#3A4FA8", "#B5452A"),
+        dark=("#070B16", "#111827", "#C40A0E16", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#A8B8FF", "#FFA27A"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
 }
 
 def rgb(h): h = h.lstrip("#")[-6:]; return [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]

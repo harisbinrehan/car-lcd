@@ -64,6 +64,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private float smoothSpeed = 0f;
     private int shownSpeed = 0;
     private String appliedMode = "classic";   // the theme this screen was built with
+    private String appliedBg;                 // and its background (null: a static theme's own)
 
     private TextView txtTime, txtAmpm, txtGreeting, txtDate, txtSpeed, txtHeadingCard, txtHeadingDeg;
     private TextView txtTemp, txtCond, txtHigh, txtLow;
@@ -93,11 +94,13 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         appliedMode = ThemeStore.theme(this);
-        setTheme(ThemeStore.style(appliedMode));
+        setTheme(ThemeStore.style(this, appliedMode));
         ThemeStore.applyNight(this);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(ThemeStore.layout(appliedMode));
+        appliedBg = ThemeStore.background(this, appliedMode);
+        if (!ThemeStore.isDrive(appliedMode) && appliedBg != null) addScenery(appliedBg);
         Diag.log("home", "open, theme " + appliedMode + ", mode " + ThemeStore.mode(this) + ", " + (ThemeStore.isDark(this) ? "dark" : "light"));
 
         txtTime = findViewById(R.id.txt_time);
@@ -193,6 +196,38 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     }
 
     // ---------- themes ----------
+
+    /**
+     * A static theme with a scenery chosen for it (2.19): the world as a still picture behind the layout (drawn once and
+     * kept, Previews), under a veil of the theme's own screen colour so its text stays readable; the theme's own
+     * background and pattern make way for it.
+     */
+    private void addScenery(String world) {
+        android.view.ViewGroup content = findViewById(android.R.id.content);
+        if (content == null || content.getChildCount() == 0) return;
+        View layoutRoot = content.getChildAt(0);
+        layoutRoot.setBackground(null);
+        hidePatterns(layoutRoot);
+        android.widget.ImageView pic = new android.widget.ImageView(this);
+        pic.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        int veil = ThemeStore.color(this, R.attr.cScreenTop);
+        pic.setForeground(new android.graphics.drawable.ColorDrawable((veil & 0x00FFFFFF) | 0x73000000));
+        content.addView(pic, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        boolean dark = SceneView.isNight(this);
+        content.post(() -> {
+            int w = content.getWidth() > 0 ? content.getWidth() : getResources().getDisplayMetrics().widthPixels;
+            int h = content.getHeight() > 0 ? content.getHeight() : getResources().getDisplayMetrics().heightPixels;
+            Previews.still(pic, this, world, dark, w, h);
+        });
+    }
+
+    private static void hidePatterns(View v) {
+        if (v instanceof BackdropView) { v.setVisibility(View.INVISIBLE); return; }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) hidePatterns(g.getChildAt(i));
+        }
+    }
 
     /** Not every theme's layout shows every field. */
     private static void set(TextView t, CharSequence s) {
@@ -560,7 +595,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     protected void onResume() {
         super.onResume();
-        if (!ThemeStore.theme(this).equals(appliedMode)) {   // changed on the Themes page
+        if (!ThemeStore.theme(this).equals(appliedMode)                     // changed on the Themes page
+                || !java.util.Objects.equals(ThemeStore.background(this, appliedMode), appliedBg)) {
             HomeExtras.captureFade(this);
             recreate();
             return;

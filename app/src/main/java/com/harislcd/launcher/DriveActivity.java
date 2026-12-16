@@ -35,7 +35,7 @@ public class DriveActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
-        setTheme(ThemeStore.style(ThemeStore.theme(this)));
+        setTheme(ThemeStore.style(this, ThemeStore.theme(this)));
         ThemeStore.applyNight(this);
         super.onCreate(savedInstanceState);
         Trip.load(this);

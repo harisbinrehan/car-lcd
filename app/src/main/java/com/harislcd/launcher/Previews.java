@@ -1,0 +1,78 @@
+package com.harislcd.launcher;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.util.LruCache;
+import android.widget.ImageView;
+
+import java.io.File;
+import java.io.FileOutputStream;
+
+/**
+ * Pictures of scenes drawn in code (the dynamic layouts' and backgrounds' previews, and the scenery behind a static
+ * theme), made once: kept in memory while the app runs and on disk until the next version, so the unit's slow chip
+ * draws each one only once. Drawn off the main thread, one at a time.
+ */
+final class Previews {
+    private Previews() {}
+
+    interface Maker { Bitmap make(); }
+
+    private static final LruCache<String, Bitmap> MEM = new LruCache<String, Bitmap>(14 * 1024 * 1024) {
+        @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
+    };
+    private static java.util.concurrent.ExecutorService worker;
+
+    /** Shows the picture called id in view: at once if it is ready, else as soon as it is read or drawn. */
+    static void show(ImageView view, Context c, String id, Maker maker) {
+        Bitmap b = MEM.get(id);
+        view.setTag(R.id.preview_id, id);
+        if (b != null) { view.setImageBitmap(b); return; }
+        view.setImageDrawable(null);
+        Context app = c.getApplicationContext();
+        if (worker == null) worker = java.util.concurrent.Executors.newSingleThreadExecutor();
+        worker.execute(() -> {
+            Bitmap made = MEM.get(id);
+            if (made == null) made = load(app, id, maker);
+            if (made == null) return;
+            MEM.put(id, made);
+            final Bitmap done = made;
+            view.post(() -> { if (id.equals(view.getTag(R.id.preview_id))) view.setImageBitmap(done); });
+        });
+    }
+
+    private static Bitmap load(Context app, String id, Maker maker) {
+        File dir = new File(app.getCacheDir(), "previews");
+        File f = new File(dir, BuildConfig.VERSION_CODE + "-" + id.replaceAll("[^A-Za-z0-9_.-]", "_") + ".webp");
+        if (f.exists()) {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inPreferredConfig = Bitmap.Config.RGB_565;
+            Bitmap b = BitmapFactory.decodeFile(f.getPath(), o);
+            if (b != null) return b;
+        }
+        Bitmap b;
+        try { b = maker.make(); }
+        catch (Throwable e) { Diag.err("previews", "draw " + id, e); return null; }
+        try {
+            if (!dir.isDirectory()) dir.mkdirs();
+            File[] old = dir.listFiles();      // pictures of an earlier version are not used again
+            if (old != null) for (File o : old) if (!o.getName().startsWith(BuildConfig.VERSION_CODE + "-")) o.delete();
+            try (FileOutputStream out = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.WEBP, 88, out); }
+        } catch (Exception e) { Diag.err("previews", "save " + id, e); }
+        return b;
+    }
+
+    /** A dynamic layout as it looks with a background. */
+    static void layout(ImageView v, Context c, String layout, String world, boolean dark) {
+        String pose = ThemeStore.carPose(layout), arr = ThemeStore.arrangement(layout);
+        show(v, c, "lay-" + arr + "-" + pose + "-" + world + (dark ? "-d" : "-l"),
+                () -> SceneView.preview(c.getApplicationContext(), world, pose, arr, dark, 480, 243, true));
+    }
+
+    /** A background on its own: the scenery a static theme shows behind its layout. */
+    static void still(ImageView v, Context c, String world, boolean dark, int w, int h) {
+        show(v, c, "still-" + world + (dark ? "-d-" : "-l-") + w + "x" + h,
+                () -> SceneView.preview(c.getApplicationContext(), world, "back", null, dark, w, h, false));
+    }
+}

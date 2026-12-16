@@ -514,19 +514,41 @@ dtop=L([clock(66,20,f'{LIGHT} {SH}'),date(14,f'{SH} {MED} {mt(4)} android:letter
        extra='android:layout_gravity="top|start" android:paddingStart="10dp" android:paddingTop="2dp"')
 dchip=L([wmini('android:layout_marginEnd="10dp"'),V("1dp","30dp","?attr/cHair",'android:layout_marginEnd="6dp"'),mini("music"),mini("theme"),mini("set")],w="wrap_content",h="64dp",
         extra='android:background="@drawable/glass_pill_bg" android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="8dp" android:layout_gravity="top|end"')
-dinst=L([label("Speed"),L(speed(86,16),w="wrap_content",extra=f'android:gravity="bottom" {mt(2)}'),
-         V("120dp","1dp","?attr/cHair",mt(12)),compass(104,mt(14)),hrow(22,15,mt(8))],"vertical",w="216dp",
-        extra=f'{GLASS} android:layout_gravity="top|end" android:layout_marginTop="82dp" android:gravity="center_horizontal" android:paddingTop="16dp" android:paddingBottom="16dp"')
+# the speed, compass and heading in one small glass pill under the controls (2.19: the owner did not want a big card)
+dinst=L([L(speed(34,14),w="wrap_content",extra='android:gravity="bottom"'),
+         V("1dp","30dp","?attr/cHair",'android:layout_marginStart="14dp" android:layout_marginEnd="4dp"'),compass(60),hrow(18,13,ms(2))],w="wrap_content",h="64dp",
+        extra='android:background="@drawable/glass_pill_bg" android:layout_gravity="top|end" android:layout_marginTop="76dp" android:gravity="center_vertical" android:paddingStart="22dp" android:paddingEnd="18dp"')
 dnp=np(w="0dp",h="match_parent",art=True,weight="1.22",side=64,play=76,bg=BL,extra='android:paddingStart="8dp" android:paddingEnd="2dp"')
 dapps=L([cellx(k,13) for k in ["radio","bt","aa","eq","yt","apps"]],w="0dp",h="match_parent",extra='android:layout_weight="1.78"')
 dbottom=L([dnp,V("1dp","56dp","?attr/cHair",'android:layout_gravity="center_vertical" android:layout_marginStart="8dp" android:layout_marginEnd="8dp"'),dapps],h="96dp",
           extra=f'{GLASS} android:layout_gravity="bottom" android:padding="6dp" android:gravity="center_vertical"')
 scene='<com.harislcd.launcher.SceneView android:id="@+id/scene_view" android:layout_width="match_parent" android:layout_height="match_parent" />\n'
 front='<com.harislcd.launcher.SceneView android:layout_width="match_parent" android:layout_height="match_parent" android:tag="front" android:clickable="false" android:focusable="false" android:importantForAccessibility="no" />\n'
-# the car stands a little way back on the road (2.17): 528 x 297 dp, as SceneView.CAR_L/T/W/H expects
-dcar=f'<com.harislcd.launcher.CarView android:id="@+id/car_view" android:layout_width="528dp" android:layout_height="297dp" android:contentDescription="Toyota Vitz" android:focusable="true" android:layout_gravity="top|start" android:layout_marginStart="200dp" android:layout_marginTop="226dp"/>\n'
+# the car stands a little way back on the road (2.17), in the middle of the screen (2.19): 528 x 297 dp at (376, 226),
+# as SceneView.CAR_L/T/W/H expects
+dcar=f'<com.harislcd.launcher.CarView android:id="@+id/car_view" android:layout_width="528dp" android:layout_height="297dp" android:contentDescription="Toyota Vitz" android:focusable="true" android:layout_gravity="top|start" android:layout_marginStart="376dp" android:layout_marginTop="226dp"/>\n'
 open(f"{R}/layout/activity_main_drive.xml","w").write('<?xml version="1.0" encoding="utf-8"?>\n'+F([scene,dcar,front,
      F([dtop,dchip,dinst,dbottom],h="match_parent",extra='android:padding="18dp"')],h="match_parent",extra=f'{NS} android:background="@drawable/screen_bg"'))
+
+# VISTA (2.19, after the owner's picture of premium screens): the same scene and car; the player on a glass card at the
+# left, the apps as a glass list at the right and the speed in a glass bar along the bottom, like a car's own display.
+vwx=L([wmini()],w="wrap_content",h="60dp",extra='android:background="@drawable/glass_pill_bg" android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="20dp" android:layout_gravity="top|end"')
+vart=F([I("ic_music",40,id="np_art",extra=GC)],w="92dp",h="92dp",extra='android:background="@drawable/tile_bg"')
+vnp=L([vart,nptv("np_title","Nothing playing",20,"cFg",f'{MED} {mt(12)} {MARQ}'),nptv("np_sub","Tap play to start",15,"cMuted",mt(4)),
+       L([npbtn("np_prev","ic_prev",64),npplay(76),npbtn("np_next","ic_next",64)],w="wrap_content",extra=f'android:gravity="center_vertical" {mt(10)}')],
+      "vertical",w="292dp",id="np_root",extra=f'{GLASS} android:layout_gravity="top|start" android:layout_marginTop="112dp" android:padding="18dp" android:clickable="true" android:focusable="false"')
+def vrow(k):
+    i,ic,lb=A[k]
+    return L([I(ic,28),T(lb,17,extra=f'{ms(16)} {MED} android:maxLines="1"')],h="54dp",id=i,extra=f'android:gravity="center_vertical" android:paddingStart="16dp" android:background="{BL}" {CLICK}')
+vapps=L([vrow(k) for k in ["aa","bt","radio","yt","eq","apps"]],"vertical",w="250dp",
+        extra=f'{GLASS} android:layout_gravity="top|end" android:layout_marginTop="88dp" android:padding="10dp"')
+vbar=L([mini("music"),mini("theme"),V("1dp","34dp","?attr/cHair",'android:layout_marginStart="10dp" android:layout_marginEnd="22dp"'),
+        L(speed(36,14),w="wrap_content",extra='android:gravity="bottom"'),
+        V("1dp","34dp","?attr/cHair",'android:layout_marginStart="22dp" android:layout_marginEnd="6dp"'),compass(60),hrow(18,13,ms(2)),
+        V("1dp","34dp","?attr/cHair",'android:layout_marginStart="14dp" android:layout_marginEnd="6dp"'),mini("set")],w="wrap_content",h="76dp",
+       extra='android:background="@drawable/glass_pill_bg" android:layout_gravity="bottom|center_horizontal" android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="14dp"')
+open(f"{R}/layout/activity_main_vista.xml","w").write('<?xml version="1.0" encoding="utf-8"?>\n'+F([scene,dcar,front,
+     F([dtop,vwx,vnp,vapps,vbar],h="match_parent",extra='android:padding="18dp"')],h="match_parent",extra=f'{NS} android:background="@drawable/screen_bg"'))
 
 w,h=SZ["classic"]
 a=c.index("            <!-- STAGE"); b=c.index("            <!-- RIGHT COLUMN -->")

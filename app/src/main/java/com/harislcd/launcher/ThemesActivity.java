@@ -15,19 +15,24 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 /**
- * The Themes page: a card with a preview for every theme, the light / dark / auto / sun switch and the way to
- * the Car LCD settings. Each card has a star (favourites come first) and a delete button; deleted themes come
- * back with "Restore deleted themes" in Settings. The theme in use cannot be deleted.
+ * The Themes page, in two sections since 2.19 (the owner: "one static and one dynamic"): the static themes (each its
+ * own layout and background) and the dynamic layouts (a world moving past the car, every arrangement with every side of
+ * the car). Every card has a background button (a scenery for a static theme, the world for a dynamic layout), a star
+ * (favourites come first) and a delete button; deleted ones come back with "Restore deleted themes" in Settings. The
+ * theme in use cannot be deleted. At the top: the light / dark / auto / sun switch and the way to Car LCD's settings.
  */
 public class ThemesActivity extends AppCompatActivity {
 
-    private static final int PER_ROW = 5;
+    static final int PICK_BACKGROUND = 7;
+    private static final int PER_ROW = 4;
     private LinearLayout list;
     private String current, built = "";
+    private boolean dynamic;
+    private TextView tabStatic, tabDynamic;
 
     private String shownKey() {
-        StringBuilder b = new StringBuilder();
-        for (String[] t : ThemeStore.shown(this)) b.append(t[0]).append(',');
+        StringBuilder b = new StringBuilder(dynamic ? "d:" : "s:");
+        for (String[] t : ThemeStore.shown(this, dynamic)) b.append(t[0]).append('=').append(ThemeStore.background(this, t[0])).append(',');
         return b.append(ThemeStore.favourites(this)).toString();
     }
 
@@ -40,14 +45,21 @@ public class ThemesActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         Updater.continueIfWaiting(this);   // back from allowing installs
-        if (list != null && !shownKey().equals(built)) buildCards(null);   // themes may have been restored in Settings
+        if (list != null && !shownKey().equals(built)) buildCards(null);   // restored in Settings, or a background changed
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, @Nullable Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == PICK_BACKGROUND && result == RESULT_OK) finish();   // a background was chosen and put to use
     }
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         current = ThemeStore.theme(this);
+        dynamic = savedInstanceState != null ? savedInstanceState.getBoolean("dynamic") : ThemeStore.isDrive(current);
         final String mode = ThemeStore.mode(this);
-        setTheme(ThemeStore.style(current));
+        setTheme(ThemeStore.style(this, current));
         ThemeStore.applyNight(this);
         super.onCreate(savedInstanceState);
 
@@ -76,14 +88,55 @@ public class ThemesActivity extends AppCompatActivity {
         head.addView(settings, Ui.pillParams(this, 22));
         root.addView(head);
 
+        // the two sections
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setGravity(Gravity.CENTER_VERTICAL);
+        tabs.setPadding(dp(6), dp(12), 0, dp(2));
+        tabStatic = Ui.pill(this, "Static themes", !dynamic);
+        tabDynamic = Ui.pill(this, "Dynamic themes", dynamic);
+        tabs.addView(tabStatic, Ui.pillParams(this, 0));
+        tabs.addView(tabDynamic, Ui.pillParams(this, 12));
+        TextView hint = Ui.text(this, "", 15, R.attr.cMuted);
+        hint.setPadding(dp(20), 0, 0, 0);
+        tabs.addView(hint, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        tabStatic.setOnClickListener(v -> switchTo(false, hint));
+        tabDynamic.setOnClickListener(v -> switchTo(true, hint));
+        root.addView(tabs);
+        setHint(hint);
+
         ScrollView scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(0, dp(12), 0, dp(18));
+        list.setPadding(0, dp(6), 0, dp(18));
         scroll.addView(list);
         root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
+        buildCards(null);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean("dynamic", dynamic);
+    }
+
+    private void setHint(TextView hint) {
+        hint.setText(dynamic ? "The world moves past your car as you drive. Tap a layout; the picture button changes its background."
+                : "Each theme has its own layout. The picture button puts a scenery behind it.");
+    }
+
+    private void switchTo(boolean dyn, TextView hint) {
+        if (dyn == dynamic) return;
+        dynamic = dyn;
+        Diag.log("themes", dyn ? "dynamic section" : "static section");
+        int fg = ThemeStore.color(this, R.attr.cFg), onAccent = ThemeStore.color(this, R.attr.cOnAccent);
+        int card = ThemeStore.color(this, R.attr.cCard), hair = ThemeStore.color(this, R.attr.cHair), accent = ThemeStore.color(this, R.attr.cAccent);
+        tabStatic.setTextColor(dyn ? fg : onAccent);
+        tabStatic.setBackground(Ui.focusable(this, dyn ? card : accent, 28, 1, dyn ? hair : accent));
+        tabDynamic.setTextColor(dyn ? onAccent : fg);
+        tabDynamic.setBackground(Ui.focusable(this, dyn ? accent : card, 28, 1, dyn ? accent : hair));
+        setHint(hint);
         buildCards(null);
     }
 
@@ -93,8 +146,9 @@ public class ThemesActivity extends AppCompatActivity {
         built = shownKey();
         int fg = ThemeStore.color(this, R.attr.cFg), hair = ThemeStore.color(this, R.attr.cHair);
         int accent = ThemeStore.color(this, R.attr.cAccent), card = ThemeStore.color(this, R.attr.cCard);
+        boolean dark = SceneView.isNight(this);
         java.util.Set<String> favs = ThemeStore.favourites(this);
-        java.util.List<String[]> shown = ThemeStore.shown(this);
+        java.util.List<String[]> shown = ThemeStore.shown(this, dynamic);
         View toFocus = null;
 
         LinearLayout row = null;
@@ -105,27 +159,32 @@ public class ThemesActivity extends AppCompatActivity {
                 list.addView(row);
             }
             boolean on = t[0].equals(current), fav = favs.contains(t[0]);
+            String bg = ThemeStore.background(this, t[0]);
             LinearLayout tile = new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setPadding(dp(9), dp(9), dp(9), dp(4));
             tile.setBackground(Ui.focusable(this, card, 18, on ? 3 : 1, on ? accent : hair));
             tile.setFocusable(true);
-            tile.setContentDescription(t[1] + " theme");
+            tile.setContentDescription(t[1] + (dynamic ? " layout" : " theme"));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             lp.setMargins(dp(6), dp(7), dp(6), dp(7));
             row.addView(tile, lp);
 
             ImageView preview = new ImageView(this);
             preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            int res = getResources().getIdentifier("preview_" + t[0], "drawable", getPackageName());
-            if (res != 0) preview.setImageResource(res);
-            else if (ThemeStore.isDrive(t[0])) showDrivePreview(preview, t[0]);
-            tile.addView(preview, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(112)));
+            if (dynamic) Previews.layout(preview, this, t[0], bg, dark);
+            else {
+                int res = getResources().getIdentifier("preview_" + t[0], "drawable", getPackageName());
+                if (res != 0) preview.setImageResource(res);
+            }
+            tile.addView(preview, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(140)));
 
             LinearLayout bar = new LinearLayout(this);
             bar.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout names = new LinearLayout(this);
+            names.setOrientation(LinearLayout.VERTICAL);
             TextView name = new TextView(this);
-            String label = on ? t[1] + "  ✓" : t[1];
+            String label = on ? t[1] + "  ✓" : t[1];
             name.setText(label);
             name.setTextColor(on ? accent : fg);
             name.setTextSize(18);
@@ -141,7 +200,22 @@ public class ThemesActivity extends AppCompatActivity {
                 while (sz > 14f && m.measureText(label) > avail) { sz -= 0.5f; m.setTextSize(sz * px); }
                 if (Math.abs(name.getTextSize() - sz * px) > 0.5f) { float fs = sz; name.post(() -> name.setTextSize(fs)); }
             });
-            bar.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            names.addView(name);
+            String sub = bg != null ? ThemeStore.worldLabel(bg) : null;
+            if (sub != null) {
+                TextView s2 = Ui.text(this, sub, 14, R.attr.cMuted);
+                s2.setSingleLine(true);
+                s2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                s2.setPadding(dp(4), dp(2), 0, 0);
+                names.addView(s2);
+            }
+            bar.addView(names, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            ImageView pic = Ui.iconButton(this, R.drawable.ic_wallpaper, "Background of " + t[1]);
+            if (sub != null && !dynamic) pic.setColorFilter(accent);      // a static theme with a scenery behind it
+            pic.setOnClickListener(v -> startActivityForResult(new Intent(this, BackgroundsActivity.class)
+                    .putExtra(BackgroundsActivity.LAYOUT, t[0]), PICK_BACKGROUND));
+            bar.addView(pic, new LinearLayout.LayoutParams(dp(54), dp(56)));
 
             ImageView star = Ui.iconButton(this, fav ? R.drawable.ic_star : R.drawable.ic_star_border,
                     fav ? "Remove " + t[1] + " from favourites" : "Add " + t[1] + " to favourites");
@@ -150,13 +224,13 @@ public class ThemesActivity extends AppCompatActivity {
                 Diag.log("themes", (now ? "favourite " : "not favourite ") + t[0]);
                 buildCards(t[0] + "/star");
             });
-            bar.addView(star, new LinearLayout.LayoutParams(dp(56), dp(56)));
+            bar.addView(star, new LinearLayout.LayoutParams(dp(54), dp(56)));
 
             ImageView del = Ui.iconButton(this, R.drawable.ic_delete, "Delete " + t[1]);
             del.setOnClickListener(v -> confirmDelete(t));
             if (on) del.setVisibility(View.INVISIBLE);      // the theme in use stays
-            bar.addView(del, new LinearLayout.LayoutParams(dp(56), dp(56)));
-            tile.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(58)));
+            bar.addView(del, new LinearLayout.LayoutParams(dp(54), dp(56)));
+            tile.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(62)));
 
             tile.setOnClickListener(v -> {
                 Diag.log("themes", "theme " + t[0]);
@@ -197,29 +271,5 @@ public class ThemesActivity extends AppCompatActivity {
                 })
                 .setNegativeButton("Keep", null)
                 .show();
-    }
-
-    // ---------- the Drive themes' previews: drawn by their own scene, not screenshots ----------
-
-    private static final java.util.Map<String, android.graphics.Bitmap> DRIVE_PREVIEWS = new java.util.HashMap<>();
-    private static java.util.concurrent.ExecutorService previewer;
-
-    private void showDrivePreview(ImageView view, String key) {
-        boolean dark = SceneView.isNight(this);
-        String id = key + (dark ? "/dark" : "/light");
-        android.graphics.Bitmap b = DRIVE_PREVIEWS.get(id);
-        if (b != null) { view.setImageBitmap(b); return; }
-        view.setTag(id);
-        if (previewer == null) previewer = java.util.concurrent.Executors.newSingleThreadExecutor();
-        android.content.Context app = getApplicationContext();
-        previewer.execute(() -> {
-            android.graphics.Bitmap made;
-            try { made = SceneView.preview(app, key, dark, 480, 243); }
-            catch (Throwable e) { Diag.err("themes", "preview " + key, e); return; }
-            runOnUiThread(() -> {
-                DRIVE_PREVIEWS.put(id, made);
-                if (id.equals(view.getTag())) view.setImageBitmap(made);
-            });
-        });
     }
 }

@@ -13,12 +13,15 @@ def focused():
 WANT={"item_music","item_apps","item_theme","item_settings","tile_radio","tile_bt","tile_auto","tile_eq","tile_youtube","np_prev","np_play","np_next","car_view","btn_compass"}
 # themes without the car (2.12: velocity, chrono, dot, pilot) are the ones CarParts.java has no line for
 # the Drive themes of 2.15 borrow Nordic's car pictures, so CarParts.java has no line for them either
-DRIVE={"highway","metro","coast","dunes","alpine","karakoram","monsoon","sakura","neon"}
+# since 2.19 they are the dynamic layouts, "dyn_<glass|vista>_<side of the car>" (an old Drive key still works: it is
+# turned into its layout); a third word after the theme sets its background, e.g. dyn_vista_back:islamabad
+DRIVE={"highway","metro","coast","dunes","alpine","karakoram","monsoon","sakura","neon","sunset"}
 CARS=set(re.findall(r'case "(\w+)"',open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"../../app/src/main/java/com/harislcd/launcher/CarParts.java")).read()))
 random.seed(7); allok=True
 for t in sys.argv[1:]:
-    subprocess.run([S+"/emu.sh","set",t,"dark"]); time.sleep(6)
-    need=WANT if t in CARS or t in DRIVE else WANT-{"car_view"}
+    t,_,bg=t.partition(":")
+    subprocess.run([S+"/emu.sh","set",t,"dark"]+([bg] if bg else [])); time.sleep(6)
+    need=WANT if t in CARS or t in DRIVE or t.startswith("dyn_") else WANT-{"car_view"}
     seen=set(); keys=["DPAD_RIGHT","DPAD_DOWN","DPAD_LEFT","DPAD_UP"]
     # sweeps in each direction, then a random walk
     plan=["DPAD_DOWN"]*6+["DPAD_RIGHT"]*10+["DPAD_UP"]*6+["DPAD_LEFT"]*10+["DPAD_DOWN"]*3+["DPAD_RIGHT"]*5+["DPAD_UP"]*2+["DPAD_RIGHT"]*5+[random.choice(keys) for _ in range(45)]

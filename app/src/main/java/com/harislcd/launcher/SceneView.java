@@ -32,7 +32,8 @@ import android.view.View;
 public class SceneView extends View {
 
     // ---------- the worlds ----------
-    static final int HIGHWAY = 0, METRO = 1, COAST = 2, DUNES = 3, ALPINE = 4, KARAKORAM = 5, MONSOON = 6, SAKURA = 7, NEON = 8;
+    static final int HIGHWAY = 0, METRO = 1, COAST = 2, DUNES = 3, ALPINE = 4, KARAKORAM = 5, MONSOON = 6, SAKURA = 7, NEON = 8, SUNSET = 9,
+            ISLAMABAD = 10, BADSHAHI = 11, MONUMENT = 12, KARACHI = 13, MINAR = 14, SWAT = 15, BOSPHORUS = 16, BLUEMOSQUE = 17;
 
     /** Theme key to world; -1 if the theme has no moving scene. */
     static int worldOf(String theme) {
@@ -46,6 +47,15 @@ public class SceneView extends View {
             case "monsoon": return MONSOON;
             case "sakura": return SAKURA;
             case "neon": return NEON;
+            case "sunset": return SUNSET;
+            case "islamabad": return ISLAMABAD;
+            case "badshahi": return BADSHAHI;
+            case "monument": return MONUMENT;
+            case "karachi": return KARACHI;
+            case "minar": return MINAR;
+            case "swat": return SWAT;
+            case "bosphorus": return BOSPHORUS;
+            case "bluemosque": return BLUEMOSQUE;
             default: return -1;
         }
     }
@@ -87,12 +97,19 @@ public class SceneView extends View {
     private float zmax(float far, float near) { return pose == POSE_FRONT ? near : pose == POSE_REAR ? far : Math.min(far, 130f); }
 
     /** Where the drive layout puts the car (dp): left, top, width, height. Moved back (smaller, higher) in 2.17. */
-    static final float CAR_L = 200f, CAR_T = 226f, CAR_W = 528f, CAR_H = 297f;
+    static final float CAR_L = 376f, CAR_T = 226f, CAR_W = 528f, CAR_H = 297f;
 
     private static final float NEAR = 0.8f;
 
-    /** Road layout across (X): far edge, lane line, near edge. The car drives in the near lane. */
-    private static final float ROAD_FAR = -5.6f, ROAD_NEAR = 2.2f, LANE = -1.75f;
+    /**
+     * Road layout across (X): far edge, the lines between the lanes, near edge. Since 2.19 the car (at 0) drives in the
+     * middle lane of three, so it is in the middle of the road from every side (the owner): the oncoming lane beyond
+     * {@code lane}, a second lane of ours beyond {@code lane2} (NaN: none). Sunset is one narrow road, the car in its
+     * middle. The worlds' roadside rows were laid out for a road ending at 2.2: their near-side things move out by
+     * {@code nearShift}. The city boulevards have three lanes of ours and the oncoming road beyond a median
+     * ({@code oncomingX}, the lane its traffic drives in).
+     */
+    private float roadFar = -5.6f, roadNear = 5.6f, lane = -1.75f, lane2 = 1.75f, nearShift = 3.4f, oncomingX = -3.6f;
 
     // ---------- state ----------
     private final int world;
@@ -139,15 +156,17 @@ public class SceneView extends View {
     private int oN;
 
     // ---------- colours of the world ----------
-    private int skyTop, skyBot, groundFar, groundNear, road, roadEdge, dash, haze;
+    private int skyTop, skyMid, skyLow, skyBot, groundFar, groundNear, road, roadEdge, dash, haze;
     private int leaf, leafHi, leafLo, trunk, rock, snow, water, waterHi, accent, accent2;
     private int farLayer, particles, traffic, clouds;
+    private boolean boulevard;              // a city boulevard: three lanes of ours, the oncoming road beyond a median
+    private int landmark;                   // the landmark at the end of the road (2.19 backgrounds), 0 none
     private boolean sun, stars, lampsLit, wet, lampsDay;
     private float sideA = 0, sideB = 0;     // a band beyond the road (sea, beach, river): from X = sideA to sideB
     private int sideColor, side2Color;
 
     // far layer kinds
-    private static final int FL_HILLS = 0, FL_CITY = 1, FL_SEA = 2, FL_DUNES = 3, FL_ALPS = 4, FL_PEAKS = 5, FL_FUJI = 6, FL_NEON = 7;
+    private static final int FL_HILLS = 0, FL_CITY = 1, FL_SEA = 2, FL_DUNES = 3, FL_ALPS = 4, FL_PEAKS = 5, FL_FUJI = 6, FL_NEON = 7, FL_VALLEY = 8;
     // particle kinds
     private static final int P_NONE = 0, P_RAIN = 1, P_SNOW = 2, P_PETALS = 3, P_FIREFLY = 4, P_DUST = 5;
     // object kinds
@@ -155,7 +174,7 @@ public class SceneView extends View {
             T_LAMP = 7, T_BUILDING = 8, T_ROCK = 9, T_POLE = 10, T_NEONPALM = 11, T_POST = 12, T_GLINT = 13, T_VEHICLE = 14,
             T_HOUSE = 15, T_SIGN = 16,
             // Pakistan (2.17): eucalyptus, kikar (acacia), camels, Thar mud huts, Makran sandstone, kilometre stones
-            T_EUCALYPTUS = 17, T_KIKAR = 18, T_CAMEL = 19, T_HUT = 20, T_MESA = 21, T_KMSTONE = 22;
+            T_EUCALYPTUS = 17, T_KIKAR = 18, T_CAMEL = 19, T_HUT = 20, T_MESA = 21, T_KMSTONE = 22, T_BOULDER = 23, T_JACARANDA = 24;
 
     /** A row of things beside the road: what, where across (X from..to), how far apart, how often present, how tall. */
     private static final class Layer {
@@ -182,8 +201,9 @@ public class SceneView extends View {
     private float flash, nextFlash = 5f;
     private final float[] bolt = new float[24];
     // traffic: road position, lane, kind (0 car, 1 truck), colour seed
-    private final float[] tA = new float[4], tLane = new float[4], tV = new float[4];
-    private final int[] tKind = new int[4], tSeed = new int[4];
+    private final float[] tA = new float[6], tLane = new float[6], tV = new float[6];
+    private final boolean[] tSame = new boolean[6];           // going our way (its tail lamps face a camera behind it)
+    private final int[] tKind = new int[6], tSeed = new int[6];
     private int tN;
     private float nextCar = 3f;
 
@@ -212,15 +232,15 @@ public class SceneView extends View {
     public SceneView(Context c) { this(c, null); }
 
     public SceneView(Context c, AttributeSet a) {
-        this(c, a, ThemeStore.theme(c), isNight(c));
+        this(c, a, ThemeStore.background(c, ThemeStore.theme(c)), ThemeStore.carPose(ThemeStore.theme(c)), isNight(c));
     }
 
-    /** For the Themes page preview, which draws a scene that is not the one in use. */
-    SceneView(Context c, AttributeSet a, String theme, boolean dark) {
+    /** For the previews, which draw a scene that is not the one in use: a world (a background key) seen from a side. */
+    SceneView(Context c, AttributeSet a, String worldKey, String pose, boolean dark) {
         super(c, a);
-        this.world = Math.max(0, worldOf(theme));
+        this.world = Math.max(0, worldOf(worldKey == null ? "highway" : worldKey));
         this.dark = dark;
-        setPose(ThemeStore.carPose(theme));
+        setPose(pose);
         this.front = a != null && "front".equals(String.valueOf(getTag()));
         textP.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         textP.setTextAlign(Paint.Align.CENTER);
@@ -302,6 +322,8 @@ public class SceneView extends View {
         accent = c("#FF3FA8"); accent2 = c("#2EE6FF");
         clouds = d ? c("#2A3248") : c("#FFFFFF");
         particles = P_NONE; traffic = 0; clN = 4;
+        roadFar = -5.6f; roadNear = 5.6f; lane = -1.75f; lane2 = 1.75f; nearShift = 3.4f; oncomingX = lane - 1.85f; boulevard = false;
+        landmark = 0;
         leaf = d ? c("#1D3B2A") : c("#3F8A3A");
         leafHi = d ? c("#2B5240") : c("#69B04F");
         leafLo = d ? c("#13281D") : c("#2D6A2C");
@@ -448,6 +470,109 @@ public class SceneView extends View {
                         new Layer(T_NEONPALM, -10f, -14f, 14f, 0.9f, 5.5f, 8f),
                         new Layer(T_LAMP, -6.2f, -6.2f, 28f, 1f, 7.5f, 7.5f),
                         new Layer(T_NEONPALM, 7f, 11f, 18f, 0.8f, 5.5f, 8f)};
+                break;
+            case SUNSET:    // a mountain valley at sundown (the owner's picture): the sun sets between snow peaks lit orange,
+                            // pines on the slopes, round boulders along a narrow road with the car in its middle
+                skyTop = d ? c("#0A0A24") : c("#5B4A9C"); skyMid = d ? c("#2A1E4E") : c("#C76FA8");
+                skyLow = d ? c("#7A3A62") : c("#F2876E"); skyBot = d ? c("#E07848") : c("#FFD27A");
+                groundFar = d ? c("#1C1622") : c("#5A4644"); groundNear = d ? c("#101210") : c("#2C3024");
+                farLayer = FL_VALLEY; clN = 5; traffic = 0; particles = d ? P_FIREFLY : P_NONE;
+                roadFar = -3.1f; roadNear = 3.1f; lane = 0f; lane2 = Float.NaN; nearShift = 0f;
+                road = d ? c("#1E1C22") : c("#3A3440");
+                roadEdge = d ? c("#3A3438") : c("#6E5E5C");
+                clouds = d ? c("#3A2648") : c("#F6A9BE");
+                haze = d ? c("#40502A48") : c("#70FFC08A");
+                trunk = d ? c("#1A1412") : c("#3A2A22");
+                rock = d ? c("#2C2A33") : c("#6A5A62");
+                snow = d ? c("#B8A8C8") : c("#FFE2C8");
+                leaf = d ? c("#0F1A16") : c("#26382C"); leafHi = d ? c("#16241E") : c("#3E4E34"); leafLo = d ? c("#0A120F") : c("#1A281F");
+                layers = new Layer[]{
+                        new Layer(T_BOULDER, 3.5f, 4.3f, 8f, 0.75f, 0.55f, 1.2f),
+                        new Layer(T_BOULDER, -3.5f, -4.3f, 9f, 0.75f, 0.55f, 1.2f),
+                        new Layer(T_BOULDER, 6f, 11f, 17f, 0.55f, 1.0f, 2.2f),
+                        new Layer(T_BOULDER, -6f, -11f, 19f, 0.55f, 1.0f, 2.2f),
+                        new Layer(T_PINE, 17f, 26f, 8f, 0.85f, 11f, 18f),
+                        new Layer(T_PINE, -17f, -26f, 8.5f, 0.85f, 11f, 18f),
+                        new Layer(T_PINE, 32f, 48f, 12f, 0.8f, 14f, 22f),
+                        new Layer(T_PINE, -32f, -48f, 12f, 0.8f, 14f, 22f)};
+                lampsLit = false;
+                break;
+            // ---- 2.19: the owner's picture of premium screens: a landmark at the end of a wide road, the car in its middle lane.
+            // The boulevards have three lanes of ours, a planted median with lamps and the oncoming road beyond it.
+            case ISLAMABAD: // the Faisal Mosque below the Margalla Hills
+            case MONUMENT:  // the Pakistan Monument on the Shakarparian hill, the national flag beside it
+                skyTop = d ? c("#050A1E") : c("#3D8FD6"); skyBot = d ? c("#1E2A48") : c("#D9EAF4");
+                groundFar = d ? c("#142018") : c("#86A862"); groundNear = d ? c("#0E170F") : c("#628E42");
+                farLayer = FL_HILLS; traffic = 1; clN = 4;
+                boulevard(); landmark = world;
+                layers = new Layer[]{
+                        new Layer(T_BUSH, -6.95f, -6.95f, 3.5f, 0.9f, 0.5f, 0.9f),
+                        new Layer(T_LAMP, -6.95f, -6.95f, 32f, 1f, 9f, 9f),
+                        new Layer(T_ROUND, -6.6f, -7.3f, 19f, 0.5f, 3.5f, 5f),
+                        new Layer(T_LAMP, 6.4f, 6.4f, 32f, 1f, 9f, 9f),
+                        new Layer(T_ROUND, 7.5f, 10f, 9f, 0.85f, 4.5f, 7f),
+                        new Layer(T_PINE, 11f, 16f, 10f, 0.7f, 8f, 12f),
+                        new Layer(T_ROUND, -21f, -30f, 9f, 0.8f, 5f, 8f)};
+                break;
+            case BADSHAHI:  // the Badshahi Mosque of Lahore at evening, the old city around it
+                skyTop = d ? c("#0A0B22") : c("#5C6FA8"); skyBot = d ? c("#3A2A48") : c("#F4BE92");
+                groundFar = d ? c("#1C1A16") : c("#9A8E70"); groundNear = d ? c("#14120E") : c("#7E7458");
+                farLayer = FL_CITY; traffic = 3; clN = 3; clouds = d ? c("#2A2638") : c("#F6D2C0");
+                boulevard(); landmark = world;
+                layers = new Layer[]{
+                        new Layer(T_BUSH, -6.95f, -6.95f, 3.5f, 0.9f, 0.5f, 0.9f),
+                        new Layer(T_LAMP, -6.95f, -6.95f, 28f, 1f, 9f, 9f),
+                        new Layer(T_ROUND, 7.5f, 10f, 8f, 0.85f, 4.5f, 7f),
+                        new Layer(T_LAMP, 6.4f, 6.4f, 28f, 1f, 9f, 9f),
+                        new Layer(T_ROUND, -21f, -28f, 8f, 0.85f, 5f, 8f),
+                        new Layer(T_PALM, 11f, 14f, 21f, 0.6f, 7f, 10f)};
+                break;
+            case KARACHI:   // Mazar-e-Quaid: palms, the white mausoleum, towers of the city
+            case MINAR:     // Minar-e-Pakistan in Lahore: jacaranda in flower, the city around Iqbal Park
+            case BLUEMOSQUE: // the Blue Mosque of Istanbul at dusk
+                boolean kar = world == KARACHI, blue = world == BLUEMOSQUE;
+                skyTop = d ? c("#060A1C") : blue ? c("#33427E") : kar ? c("#5AA0D8") : c("#6FA6DA");
+                skyBot = d ? (blue ? c("#4A2A44") : c("#26304A")) : blue ? c("#F2A06A") : kar ? c("#E8EEF0") : c("#F2E6DA");
+                groundFar = d ? c("#1A1A1C") : kar ? c("#B8AE92") : c("#98A07A"); groundNear = d ? c("#121214") : kar ? c("#9E9478") : c("#7A8A5E");
+                farLayer = FL_CITY; traffic = kar ? 3 : 1; clN = blue ? 2 : 3;
+                if (blue) clouds = d ? c("#2A2240") : c("#F4B6A0");
+                boulevard(); landmark = world;
+                layers = new Layer[]{
+                        new Layer(kar || blue ? T_PALM : T_BUSH, -6.95f, -6.95f, kar || blue ? 11f : 3.5f, 0.9f, kar || blue ? 6f : 0.5f, kar || blue ? 9f : 0.9f),
+                        new Layer(T_LAMP, -6.95f, -6.95f, 30f, 1f, 9f, 9f),
+                        new Layer(T_LAMP, 6.4f, 6.4f, 30f, 1f, 9f, 9f),
+                        new Layer(kar ? T_PALM : blue ? T_ROUND : T_JACARANDA, 7.5f, 10f, 9f, 0.85f, kar ? 7f : 4.5f, kar ? 10f : 7f),
+                        new Layer(T_BUILDING, 15f, 15f, 19f, 0.75f, 9f, 18f),
+                        new Layer(kar ? T_PALM : T_JACARANDA, -21f, -26f, 10f, 0.8f, 5f, 8f),
+                        new Layer(T_BUILDING, -30f, -30f, 21f, 0.8f, 10f, 22f)};
+                break;
+            case BOSPHORUS: // the Bosphorus at dusk: the bridge across the strait, a mosque on the far shore
+                skyTop = d ? c("#060A22") : c("#3A4F8C"); skyBot = d ? c("#3A2848") : c("#F0A878");
+                groundFar = d ? c("#161A1A") : c("#8E9A72"); groundNear = d ? c("#101412") : c("#6E7E54");
+                farLayer = FL_HILLS; traffic = 1; clN = 3; clouds = d ? c("#2A2440") : c("#F2B8A8");
+                boulevard(); landmark = world;
+                sideA = -21.5f; sideB = -9000f; sideColor = d ? c("#0C1830") : c("#3E6E9E"); side2Color = d ? c("#1E3050") : c("#8FB4CC");
+                layers = new Layer[]{
+                        new Layer(T_BUSH, -6.95f, -6.95f, 3.5f, 0.9f, 0.5f, 0.9f),
+                        new Layer(T_LAMP, -6.95f, -6.95f, 26f, 1f, 9f, 9f),
+                        new Layer(T_LAMP, -20.8f, -20.8f, 26f, 1f, 6f, 6f),
+                        new Layer(T_LAMP, 6.4f, 6.4f, 26f, 1f, 9f, 9f),
+                        new Layer(T_ROUND, 7.5f, 10f, 9f, 0.85f, 4.5f, 7f),
+                        new Layer(T_BUILDING, 14f, 14f, 20f, 0.7f, 8f, 14f)};
+                break;
+            case SWAT:      // the Swat valley: green mountains, snow far off, the river beside the road, villages on the slopes
+                skyTop = d ? c("#050A1C") : c("#4F93D6"); skyBot = d ? c("#1E2A46") : c("#DDEBF3");
+                groundFar = d ? c("#13201A") : c("#7FA65C"); groundNear = d ? c("#0D1712") : c("#5E8C40");
+                farLayer = FL_HILLS; traffic = 1; clN = 4; landmark = world;
+                sideA = -8.2f; sideB = -22f; sideColor = d ? c("#12263A") : c("#4F9FB8"); side2Color = d ? c("#1D3A50") : c("#A7D8E0");
+                leaf = d ? c("#13261F") : c("#2F6A3E"); leafHi = d ? c("#1C3529") : c("#3E7F4E"); leafLo = d ? c("#0C1A15") : c("#22522F");
+                layers = new Layer[]{
+                        new Layer(T_ROCK, -6.4f, -7.8f, 9f, 0.6f, 0.6f, 1.4f),
+                        new Layer(T_PINE, -23f, -30f, 6f, 0.85f, 9f, 14f),
+                        new Layer(T_HOUSE, -32f, -44f, 40f, 0.7f, 3.5f, 4.5f),
+                        new Layer(T_POST, 2.7f, 2.7f, 25f, 1f, 1f, 1f),
+                        new Layer(T_POPLAR, 7f, 10f, 9f, 0.7f, 8f, 12f),
+                        new Layer(T_PINE, 11f, 18f, 7f, 0.8f, 9f, 14f)};
                 break;
         }
         // what the wheels throw up behind the car
@@ -599,7 +724,9 @@ public class SceneView extends View {
         q.setColorFilter(null);
         q.setColor(0xFFFFFFFF);          // the frames before leave their alpha on the paint, and a shader is drawn with it
         // sky
-        q.setColor(0xFFFFFFFF); q.setShader(new LinearGradient(0, 0, 0, horizon, skyTop, skyBot, Shader.TileMode.CLAMP));
+        q.setColor(0xFFFFFFFF);
+        q.setShader(world == SUNSET ? new LinearGradient(0, 0, 0, horizon, new int[]{skyTop, skyMid, skyLow, skyBot}, new float[]{0f, 0.42f, 0.74f, 1f}, Shader.TileMode.CLAMP)
+                : new LinearGradient(0, 0, 0, horizon, skyTop, skyBot, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, horizon + 2, q);
         q.setShader(null);
         java.util.Random r = new java.util.Random(world * 31L + 5);
@@ -611,8 +738,26 @@ public class SceneView extends View {
             }
         }
         float sunX = w * (world == NEON ? 0.62f : 0.80f), sunY = horizon * (world == NEON ? 0.62f : 0.30f);
+        if (world == SUNSET) {
+            // the sun sits low at the end of the valley, half behind the notch between the peaks
+            valleyX = pt(0f, 0f, zmax(900f, 900f)) ? psx : w * 0.5f;
+            float sx = valleyX, sy = horizon - horizon * 0.13f;
+            if (!dark) {
+                q.setColor(0xFFFFFFFF); q.setShader(new RadialGradient(sx, sy, horizon * 1.1f, Color.argb(150, 255, 220, 150), 0, Shader.TileMode.CLAMP));
+                c.drawCircle(sx, sy, horizon * 1.1f, q);
+                q.setShader(new RadialGradient(sx, sy, horizon * 0.22f, Color.argb(255, 255, 246, 214), Color.argb(0, 255, 214, 140), Shader.TileMode.CLAMP));
+                c.drawCircle(sx, sy, horizon * 0.22f, q);
+                q.setShader(null);
+                q.setColor(c("#FFF8E6"));
+                c.drawCircle(sx, sy, horizon * 0.075f, q);
+            } else {                                                  // the afterglow over the pass
+                q.setColor(0xFFFFFFFF); q.setShader(new RadialGradient(sx, horizon, horizon * 0.9f, Color.argb(120, 240, 130, 80), 0, Shader.TileMode.CLAMP));
+                c.drawCircle(sx, horizon, horizon * 0.9f, q);
+                q.setShader(null);
+            }
+        }
         if (world == NEON) drawNeonSun(c, sunX, horizon);
-        else if (sun) {
+        else if (sun && world != SUNSET) {
             q.setColor(0xFFFFFFFF); q.setShader(new RadialGradient(sunX, sunY, horizon * 0.5f, Color.argb(120, 255, 250, 220), 0, Shader.TileMode.CLAMP));
             c.drawCircle(sunX, sunY, horizon * 0.5f, q);
             q.setShader(null);
@@ -639,6 +784,7 @@ public class SceneView extends View {
             q.setAlpha(255);
         }
         drawFarLayer(c, r);
+        if (landmark != 0) drawLandmark(c, r);
         // ground below the horizon
         q.setColor(0xFFFFFFFF); q.setShader(new LinearGradient(0, horizon, 0, h, groundFar, groundNear, Shader.TileMode.CLAMP));
         c.drawRect(0, horizon, w, h, q);
@@ -667,23 +813,27 @@ public class SceneView extends View {
         }
         // shoulders and the road
         int shoulder = blend(road, groundNear, 0.55f);
-        fillGround(c, ROAD_FAR - 0.9f, ROAD_FAR, 40f, -6000f, shoulder);
-        fillGround(c, ROAD_NEAR, ROAD_NEAR + 0.9f, 40f, -6000f, shoulder);
+        fillGround(c, roadFar - 0.9f, roadFar, 40f, -6000f, shoulder);
+        fillGround(c, roadNear, roadNear + 0.9f, 40f, -6000f, shoulder);
         if (world == ALPINE) {
-            fillGround(c, ROAD_FAR - 1.6f, ROAD_FAR - 0.3f, 40f, -6000f, snow);
-            fillGround(c, ROAD_NEAR + 0.3f, ROAD_NEAR + 1.7f, 40f, -6000f, snow);
+            fillGround(c, roadFar - 1.6f, roadFar - 0.3f, 40f, -6000f, snow);
+            fillGround(c, roadNear + 0.3f, roadNear + 1.7f, 40f, -6000f, snow);
         }
-        fillGround(c, ROAD_FAR, ROAD_NEAR, 40f, -6000f, road);
+        if (boulevard) drawBoulevard(c);
+        fillGround(c, roadFar, roadNear, 40f, -6000f, road);
         if (wet) {                                                    // a sheen on the wet road
             q.setColor(0xFFFFFFFF); q.setShader(new LinearGradient(0, horizon, 0, h, Color.argb(70, 200, 210, 230), 0, Shader.TileMode.CLAMP));
-            if (groundQuad(ROAD_FAR, ROAD_NEAR, 40f, -6000f)) c.drawPath(path, q);
+            if (groundQuad(roadFar, roadNear, 40f, -6000f)) c.drawPath(path, q);
             q.setShader(null);
         }
-        if (world == NEON) {
+        if (world == SUNSET) {                                        // the low sun shines along the road
+            q.setColor(0xFFFFFFFF);
+            q.setShader(new LinearGradient(0, horizon, 0, h, dark ? Color.argb(70, 230, 120, 90) : Color.argb(150, 255, 190, 120), 0, Shader.TileMode.CLAMP));
+            if (groundQuad(roadFar, roadNear, 40f, -6000f)) c.drawPath(path, q);
             q.setShader(null);
         }
-        fillGround(c, ROAD_FAR + 0.25f, ROAD_FAR + 0.4f, 40f, -6000f, roadEdge);
-        fillGround(c, ROAD_NEAR - 0.4f, ROAD_NEAR - 0.25f, 40f, -6000f, roadEdge);
+        fillGround(c, roadFar + 0.25f, roadFar + 0.4f, 40f, -6000f, roadEdge);
+        fillGround(c, roadNear - 0.4f, roadNear - 0.25f, 40f, -6000f, roadEdge);
         // a little haze over the far distance
         q.setColor(0xFFFFFFFF); q.setShader(new LinearGradient(0, horizon - 30, 0, horizon + 40, 0, haze, Shader.TileMode.MIRROR));
         c.drawRect(0, horizon - 30, w, horizon + 40, q);
@@ -702,6 +852,11 @@ public class SceneView extends View {
         float H = horizon;
         switch (farLayer) {
             case FL_HILLS: {
+                if (world == ISLAMABAD || world == MONUMENT) {          // the Margalla Hills: high, green, wooded
+                    ridge(c, H, H * 0.42f, 0.004f, blend(skyBot, dark ? c("#16241C") : c("#4E7A58"), dark ? 0.55f : 0.5f), 3);
+                    ridge(c, H, H * 0.26f, 0.008f, blend(skyBot, dark ? c("#101C15") : c("#3A6644"), 0.72f), 9);
+                    break;
+                }
                 if (world == HIGHWAY) {                                 // the Salt Range: bare brown ridges beyond the fields
                     ridge(c, H, H * 0.2f, 0.005f, blend(skyBot, dark ? c("#2A2420") : c("#A68A6C"), dark ? 0.5f : 0.55f), 3);
                     ridge(c, H, H * 0.12f, 0.009f, blend(skyBot, dark ? c("#221C18") : c("#8C7258"), 0.7f), 13);
@@ -809,6 +964,7 @@ public class SceneView extends View {
                 c.drawPath(path, q);
                 break;
             }
+            case FL_VALLEY: drawValley(c, r); break;
             case FL_NEON: {
                 // wire-frame mountains
                 q.setStyle(Paint.Style.STROKE);
@@ -825,6 +981,375 @@ public class SceneView extends View {
     }
 
     /** A soft rolling ridge line along the horizon. */
+
+    /** A city boulevard (2.19): three lanes of ours, the car in the middle one; a median, then the oncoming road. */
+    private void boulevard() {
+        boulevard = true;
+        roadFar = -5.4f; roadNear = 5.4f; lane = -1.8f; lane2 = 1.8f; nearShift = 0f; oncomingX = -10.4f;
+    }
+
+    /** The boulevards' median and oncoming road, and a pavement on our side (drawn once, with the still road). */
+    private void drawBoulevard(Canvas c) {
+        int kerb = dark ? c("#5A5C62") : c("#D8D8D2"), grass = blend(groundNear, dark ? 0xFF000000 : 0xFF6FA040, 0.25f);
+        int pave = dark ? c("#2A2A2E") : c("#B9B4A8");
+        fillGround(c, roadFar - 0.3f, roadFar, 40f, -6000f, kerb);
+        fillGround(c, roadFar - 2.9f, roadFar - 0.3f, 40f, -6000f, grass);
+        fillGround(c, roadFar - 3.2f, roadFar - 2.9f, 40f, -6000f, kerb);
+        float oNear = roadFar - 3.2f, oFar = oNear - 10.5f;
+        fillGround(c, oFar, oNear, 40f, -6000f, road);
+        fillGround(c, oFar + 0.25f, oFar + 0.4f, 40f, -6000f, roadEdge);
+        fillGround(c, oNear - 0.4f, oNear - 0.25f, 40f, -6000f, roadEdge);
+        int faint = blend(road, roadEdge, 0.45f);
+        fillGround(c, oNear - 3.55f, oNear - 3.45f, 40f, -6000f, faint);
+        fillGround(c, oNear - 7.05f, oNear - 6.95f, 40f, -6000f, faint);
+        fillGround(c, roadNear, roadNear + 0.3f, 40f, -6000f, kerb);
+        fillGround(c, roadNear + 0.3f, roadNear + 3.2f, 40f, -6000f, pave);
+    }
+
+    /** Where the road meets the sky on screen: the landmark stands there (across the road for the side view). */
+    private float roadEndX() {
+        if (pose != POSE_SIDE && pt(0f, 0f, pose == POSE_FRONT ? -900f : 900f) && psx > -w * 0.2f && psx < w * 1.2f) return psx;
+        return w * 0.58f;
+    }
+
+    /** The landmark at the end of the road, standing on the horizon; sizes are shares of the sky's height. */
+    private void drawLandmark(Canvas c, java.util.Random r) {
+        Paint q = p;
+        q.setShader(null); q.setStyle(Paint.Style.FILL);
+        // big, as in the owner's picture: the landmark stands over the end of the road
+        float S = Math.min(horizon * 1.75f, h * 0.62f), B = horizon + 1, ax = roadEndX();
+        if (pose != POSE_SIDE) ax -= S * 0.3f;      // a little beside the road's end, where the car does not hide it
+        switch (landmark) {
+            case ISLAMABAD: faisalMosque(c, ax, B, S * 1.05f); break;
+            case MONUMENT: monument(c, ax, B, S * 1.05f); break;
+            case BADSHAHI: badshahi(c, ax, B, S); break;
+            case KARACHI: mazar(c, ax, B, S); break;
+            case MINAR: minar(c, ax, B, S); break;
+            case BLUEMOSQUE: blueMosque(c, ax, B, S); break;
+            case BOSPHORUS: bosphorus(c, ax, B, S); break;
+            case SWAT: {                                                 // snow peaks far off, then forested ridges
+                peaks(c, B, S * 0.5f, blend(skyBot, dark ? c("#3A4258") : c("#8E9AB0"), 0.55f), r, true, 7);
+                ridge(c, B, S * 0.36f, 0.006f, blend(skyBot, dark ? c("#16281E") : c("#3E7A4A"), dark ? 0.7f : 0.62f), 5);
+                ridge(c, B, S * 0.2f, 0.011f, dark ? c("#0F1D16") : c("#2E6338"), 11);
+                for (int i = 0; i < 40; i++) {                                // villages on the slopes: white walls, lit at night
+                    float x = r.nextFloat() * w, y = B - S * (0.04f + r.nextFloat() * 0.12f);
+                    fill(dark ? Color.argb(200, 255, 214, 140) : c("#F2EEE6"));
+                    c.drawRect(x, y, x + S * 0.012f, y + S * 0.008f, q);
+                }
+                break;
+            }
+        }
+    }
+
+    private int stone(String day, String night) { return dark ? c(night) : c(day); }
+
+    /** Floodlights at night: a soft glow behind a building. */
+    private void floodGlow(Canvas c, float x, float y, float rad, int col) {
+        if (!dark) return;
+        p.setShader(new RadialGradient(x, y, rad, (col & 0x00FFFFFF) | 0x66000000, 0, Shader.TileMode.CLAMP));
+        c.drawCircle(x, y, rad, p);
+        p.setShader(null);
+    }
+
+    private void minaret(Canvas c, float x, float B, float ht, float wd, int body, int tip) {
+        fill(body);
+        c.drawRect(x - wd / 2, B - ht, x + wd / 2, B, p);
+        fill(blend(body, 0xFF000000, 0.12f));
+        c.drawRect(x - wd * 0.8f, B - ht * 0.72f, x + wd * 0.8f, B - ht * 0.69f, p);   // a gallery
+        path.rewind();
+        path.moveTo(x - wd / 2, B - ht); path.lineTo(x, B - ht - wd * 3.2f); path.lineTo(x + wd / 2, B - ht); path.close();
+        fill(tip);
+        c.drawPath(path, p);
+    }
+
+    /** The Faisal Mosque: a tent of a prayer hall in eight folds, four pencil minarets at the corners. */
+    private void faisalMosque(Canvas c, float ax, float B, float S) {
+        int white = stone("#F4F4F0", "#D8DCE6"), shade = stone("#C9CDD2", "#8E94A6"), dk = stone("#9AA0A8", "#5C6278");
+        floodGlow(c, ax, B - S * 0.15f, S * 0.6f, 0xFFFFF0D0);
+        fill(shade); c.drawRect(ax - S * 0.42f, B - S * 0.035f, ax + S * 0.42f, B, p);        // the platform
+        path.rewind(); path.moveTo(ax - S * 0.3f, B - S * 0.03f); path.lineTo(ax, B - S * 0.29f); path.lineTo(ax, B - S * 0.03f); path.close();
+        fill(white); c.drawPath(path, p);
+        path.rewind(); path.moveTo(ax + S * 0.3f, B - S * 0.03f); path.lineTo(ax, B - S * 0.29f); path.lineTo(ax, B - S * 0.03f); path.close();
+        fill(shade); c.drawPath(path, p);
+        path.rewind(); path.moveTo(ax - S * 0.1f, B - S * 0.03f); path.lineTo(ax, B - S * 0.25f); path.lineTo(ax + S * 0.1f, B - S * 0.03f); path.close();
+        fill(blend(white, shade, 0.4f)); c.drawPath(path, p);                                    // the front fold
+        fill(dk); c.drawRect(ax - S * 0.028f, B - S * 0.1f, ax + S * 0.028f, B - S * 0.03f, p);  // the entrance
+        float[] mx = {-0.4f, -0.27f, 0.27f, 0.4f};
+        for (float m : mx) minaret(c, ax + m * S, B - S * 0.03f, S * (Math.abs(m) > 0.3f ? 0.56f : 0.6f), S * 0.018f, white, white);
+    }
+
+    /** The Pakistan Monument: four granite petals opening like a flower; the national flag flies beside it. */
+    private void monument(Canvas c, float ax, float B, float S) {
+        int g1 = stone("#D6CFC2", "#9C96A6"), g2 = stone("#B9B1A2", "#6E687C");
+        floodGlow(c, ax, B - S * 0.15f, S * 0.55f, 0xFFFFE6C0);
+        fill(g2); c.drawRect(ax - S * 0.36f, B - S * 0.03f, ax + S * 0.36f, B, p);
+        float[][] petals = {{-0.26f, 0.22f, -1f}, {-0.1f, 0.38f, -1f}, {0.1f, 0.38f, 1f}, {0.26f, 0.22f, 1f}};
+        for (float[] pe : petals) {
+            float bx = ax + pe[0] * S, ht = pe[1] * S, dir = pe[2];
+            path.rewind();
+            path.moveTo(bx - S * 0.07f, B - S * 0.03f);
+            path.cubicTo(bx - S * 0.06f, B - ht * 0.6f, bx + dir * S * 0.02f, B - ht * 0.9f, bx + dir * S * 0.09f, B - ht);
+            path.cubicTo(bx + dir * S * 0.04f, B - ht * 0.55f, bx + S * 0.07f, B - ht * 0.25f, bx + S * 0.07f, B - S * 0.03f);
+            path.close();
+            fill(dir < 0 ? g1 : g2);
+            c.drawPath(path, p);
+        }
+        pakistanFlag(c, ax + S * 0.5f, B, S * 0.62f, S * 0.24f);
+    }
+
+    /** The flag of Pakistan on its pole: dark green, a white band at the hoist, a white crescent and star. */
+    private void pakistanFlag(Canvas c, float x, float B, float pole, float fw) {
+        fill(stone("#D8DADF", "#8A8E98"));
+        c.drawRect(x - fw * 0.025f, B - pole, x + fw * 0.025f, B, p);
+        float fh = fw * 2f / 3f, top = B - pole + fw * 0.04f, l = x + fw * 0.025f;
+        float wave = (float) Math.sin(time * 2.2f) * fh * 0.05f;
+        fill(0xFFFFFFFF);
+        c.drawRect(l, top, l + fw * 0.25f, top + fh, p);
+        path.rewind();
+        path.moveTo(l + fw * 0.25f, top);
+        path.quadTo(l + fw * 0.62f, top + wave, l + fw, top);
+        path.lineTo(l + fw, top + fh);
+        path.quadTo(l + fw * 0.62f, top + fh + wave, l + fw * 0.25f, top + fh);
+        path.close();
+        fill(dark ? 0xFF0B3A1E : 0xFF01411C);
+        c.drawPath(path, p);
+        float cx = l + fw * 0.625f, cy = top + fh * 0.5f, R = fh * 0.3f;
+        fill(0xFFFFFFFF); c.drawCircle(cx, cy, R, p);
+        fill(dark ? 0xFF0B3A1E : 0xFF01411C); c.drawCircle(cx + R * 0.28f, cy - R * 0.2f, R * 0.86f, p);
+        fill(0xFFFFFFFF);
+        float sx = cx + R * 0.42f, sy = cy - R * 0.34f, so = R * 0.36f, si = so * 0.4f;
+        path.rewind();
+        for (int i = 0; i < 10; i++) {
+            double a = -Math.PI / 2 + i * Math.PI / 5 + 0.5;
+            float rr = i % 2 == 0 ? so : si;
+            float px2 = sx + (float) Math.cos(a) * rr, py2 = sy + (float) Math.sin(a) * rr;
+            if (i == 0) path.moveTo(px2, py2); else path.lineTo(px2, py2);
+        }
+        path.close();
+        c.drawPath(path, p);
+    }
+
+    private void dome(Canvas c, float x, float base, float rad, int col) {
+        fill(col);
+        rf.set(x - rad, base - rad * 1.25f, x + rad, base + rad * 0.2f);
+        c.drawOval(rf, p);
+        c.drawRect(x - rad * 0.08f, base - rad * 1.55f, x + rad * 0.08f, base - rad * 1.1f, p);   // the finial
+    }
+
+    /** The Badshahi Mosque: red sandstone, three white marble domes, a great arch, four minarets with white kiosks. */
+    private void badshahi(Canvas c, float ax, float B, float S) {
+        int red = stone("#B4543A", "#7A3A34"), redS = stone("#97452F", "#5A2A28"), white = stone("#F6F2EA", "#D6CCD6");
+        floodGlow(c, ax, B - S * 0.18f, S * 0.7f, 0xFFFFD8A0);
+        fill(redS); c.drawRect(ax - S * 0.5f, B - S * 0.05f, ax + S * 0.5f, B, p);              // the courtyard wall
+        fill(red); c.drawRect(ax - S * 0.27f, B - S * 0.19f, ax + S * 0.27f, B - S * 0.04f, p);  // the prayer hall
+        fill(redS);                                                                                // the great arch (iwan)
+        path.rewind();
+        path.moveTo(ax - S * 0.06f, B - S * 0.04f); path.lineTo(ax - S * 0.06f, B - S * 0.15f);
+        path.quadTo(ax, B - S * 0.2f, ax + S * 0.06f, B - S * 0.15f); path.lineTo(ax + S * 0.06f, B - S * 0.04f); path.close();
+        c.drawPath(path, p);
+        fill(red); c.drawRect(ax - S * 0.08f, B - S * 0.23f, ax + S * 0.08f, B - S * 0.19f, p);
+        dome(c, ax, B - S * 0.22f, S * 0.075f, white);
+        dome(c, ax - S * 0.17f, B - S * 0.19f, S * 0.05f, white);
+        dome(c, ax + S * 0.17f, B - S * 0.19f, S * 0.05f, white);
+        for (float m : new float[]{-0.27f, 0.27f}) {                                               // the hall's corner turrets
+            fill(red); c.drawRect(ax + m * S - S * 0.012f, B - S * 0.27f, ax + m * S + S * 0.012f, B - S * 0.04f, p);
+            dome(c, ax + m * S, B - S * 0.27f, S * 0.016f, white);
+        }
+        for (float m : new float[]{-0.47f, 0.47f}) {                                               // the tall minarets
+            float x = ax + m * S;
+            fill(red); c.drawRect(x - S * 0.02f, B - S * 0.46f, x + S * 0.02f, B, p);
+            fill(redS); c.drawRect(x - S * 0.028f, B - S * 0.33f, x + S * 0.028f, B - S * 0.315f, p);
+            fill(white); c.drawRect(x - S * 0.022f, B - S * 0.52f, x + S * 0.022f, B - S * 0.46f, p);
+            dome(c, x, B - S * 0.52f, S * 0.026f, white);
+        }
+    }
+
+    /** Mazar-e-Quaid: a white cube on a terrace, tall pointed arches, a wide dome. */
+    private void mazar(Canvas c, float ax, float B, float S) {
+        int white = stone("#F5F5F2", "#DDE0EA"), shade = stone("#D6D8D8", "#9EA2B4"), arch = stone("#8A9AA8", "#44506A");
+        floodGlow(c, ax, B - S * 0.2f, S * 0.6f, 0xFFE8F0FF);
+        fill(shade); c.drawRect(ax - S * 0.36f, B - S * 0.05f, ax + S * 0.36f, B, p);            // the terrace
+        fill(white); c.drawRect(ax - S * 0.15f, B - S * 0.26f, ax + S * 0.15f, B - S * 0.05f, p);
+        fill(shade); c.drawRect(ax + S * 0.15f, B - S * 0.25f, ax + S * 0.21f, B - S * 0.05f, p); // the side face
+        fill(arch);
+        path.rewind();
+        path.moveTo(ax - S * 0.075f, B - S * 0.05f); path.lineTo(ax - S * 0.075f, B - S * 0.17f);
+        path.lineTo(ax, B - S * 0.235f); path.lineTo(ax + S * 0.075f, B - S * 0.17f); path.lineTo(ax + S * 0.075f, B - S * 0.05f); path.close();
+        c.drawPath(path, p);
+        fill(white);
+        rf.set(ax - S * 0.15f, B - S * 0.41f, ax + S * 0.15f, B - S * 0.2f);
+        c.drawArc(rf, 180f, 180f, true, p);                                                        // the dome
+        c.drawRect(ax - S * 0.012f, B - S * 0.47f, ax + S * 0.012f, B - S * 0.4f, p);
+    }
+
+    /** Minar-e-Pakistan: a tapering tower on a platform of opening petals, a small dome and a spire. */
+    private void minar(Canvas c, float ax, float B, float S) {
+        int white = stone("#EEEBE4", "#CFCCD8"), shade = stone("#CFC9BE", "#8E8A9E");
+        floodGlow(c, ax, B - S * 0.3f, S * 0.6f, 0xFFFFF0D8);
+        fill(shade); c.drawRect(ax - S * 0.24f, B - S * 0.03f, ax + S * 0.24f, B, p);
+        for (int i = -2; i <= 2; i++) {                                                            // the petals of the base
+            float bx = ax + i * S * 0.07f;
+            path.rewind(); path.moveTo(bx - S * 0.04f, B - S * 0.03f); path.quadTo(bx, B - S * 0.15f, bx + S * 0.04f, B - S * 0.03f); path.close();
+            fill(i % 2 == 0 ? white : shade); c.drawPath(path, p);
+        }
+        path.rewind();
+        path.moveTo(ax - S * 0.045f, B - S * 0.1f); path.lineTo(ax - S * 0.02f, B - S * 0.66f);
+        path.lineTo(ax + S * 0.02f, B - S * 0.66f); path.lineTo(ax + S * 0.045f, B - S * 0.1f); path.close();
+        fill(white); c.drawPath(path, p);
+        fill(shade);
+        for (int i = 1; i <= 3; i++) { float y = B - S * (0.1f + i * 0.14f), hw = S * (0.045f - i * 0.0062f) + S * 0.01f; c.drawRect(ax - hw, y - S * 0.012f, ax + hw, y, p); }
+        dome(c, ax, B - S * 0.67f, S * 0.035f, white);
+        fill(white); c.drawRect(ax - S * 0.004f, B - S * 0.8f, ax + S * 0.004f, B - S * 0.7f, p);
+    }
+
+    /** The Blue Mosque: domes cascading up to the great one, six minarets. */
+    private void blueMosque(Canvas c, float ax, float B, float S) {
+        int st = stone("#9AA2B6", "#6A6E88"), st2 = stone("#828AA0", "#54587A"), lit = stone("#B8BECE", "#8C90AA");
+        floodGlow(c, ax, B - S * 0.2f, S * 0.7f, 0xFFFFD8A8);
+        fill(st2); c.drawRect(ax - S * 0.38f, B - S * 0.06f, ax + S * 0.38f, B, p);
+        fill(st); c.drawRect(ax - S * 0.24f, B - S * 0.14f, ax + S * 0.24f, B - S * 0.05f, p);
+        for (float m : new float[]{-0.3f, -0.18f, 0.18f, 0.3f}) dome(c, ax + m * S, B - S * 0.06f, S * 0.035f, st2);
+        for (float m : new float[]{-0.13f, 0.13f}) dome(c, ax + m * S, B - S * 0.14f, S * 0.06f, st);
+        dome(c, ax, B - S * 0.17f, S * 0.11f, lit);
+        for (float m : new float[]{-0.42f, -0.3f, -0.21f, 0.21f, 0.3f, 0.42f})
+            minaret(c, ax + m * S, B - S * 0.05f, S * (Math.abs(m) > 0.35f ? 0.4f : 0.48f), S * 0.014f, lit, st2);
+    }
+
+    /** The Bosphorus Bridge from the shore: two towers, the deck, the great cables; a mosque on the far side. */
+    private void bosphorus(Canvas c, float ax, float B, float S) {
+        int steel = stone("#5A6478", "#2A3044");
+        float deck = B - S * 0.08f, t1 = ax - S * 0.55f, t2 = ax + S * 0.3f, top = B - S * 0.5f;
+        fill(blend(skyBot, dark ? 0xFF101420 : 0xFF6E7488, 0.55f));                                   // the far shore
+        ridge(c, B, S * 0.08f, 0.01f, blend(skyBot, dark ? 0xFF141826 : 0xFF707A80, 0.6f), 4);
+        if (dark) {
+            java.util.Random r = new java.util.Random(77);
+            for (int i = 0; i < 90; i++) { fill(Color.argb(150 + r.nextInt(100), 255, 210, 140)); c.drawCircle(r.nextFloat() * w, B - r.nextFloat() * S * 0.06f, 1.3f, p); }
+        }
+        fill(steel);
+        c.drawRect(-10, deck, w + 10, deck + S * 0.018f, p);
+        for (float tx : new float[]{t1, t2}) { c.drawRect(tx - S * 0.012f, top, tx + S * 0.012f, B, p); c.drawRect(tx - S * 0.03f, top + S * 0.04f, tx + S * 0.03f, top + S * 0.05f, p); }
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(1.2f, S * 0.006f));
+        path.rewind();
+        path.moveTo(-10, deck - S * 0.02f); path.quadTo((t1 - 10) / 2f, deck - S * 0.02f, t1, top);
+        path.quadTo((t1 + t2) / 2f, deck + S * 0.14f, t2, top);
+        path.quadTo((t2 + w) / 2f, deck - S * 0.02f, w + 10, deck - S * 0.02f);
+        c.drawPath(path, p);
+        p.setStrokeWidth(1f);
+        for (float x = t1 + S * 0.03f; x < t2 - S * 0.02f; x += S * 0.025f) {                       // the hangers
+            float t = (x - t1) / (t2 - t1), y = (1 - t) * (1 - t) * top + 2 * (1 - t) * t * (deck + S * 0.14f) + t * t * top;
+            c.drawLine(x, y, x, deck, p);
+        }
+        p.setStyle(Paint.Style.FILL);
+        if (dark) {                                                                               // the bridge's lights
+            fill(0xFFFFD890);
+            for (float x = 0; x < w; x += S * 0.03f) c.drawCircle(x, deck - 1.5f, 2f, p);
+        }
+        // a mosque on the far shore, right of the road's end
+        float mx = ax + S * 0.62f;
+        int ms = stone("#A8AEBE", "#6A6E88");
+        fill(ms); c.drawRect(mx - S * 0.1f, B - S * 0.06f, mx + S * 0.1f, B, p);
+        dome(c, mx, B - S * 0.06f, S * 0.05f, ms);
+        minaret(c, mx - S * 0.13f, B, S * 0.22f, S * 0.01f, ms, ms);
+        minaret(c, mx + S * 0.13f, B, S * 0.22f, S * 0.01f, ms, ms);
+    }
+
+    private float valleyX;                  // where the road meets the sky (Sunset)
+
+    /**
+     * Sunset's far landscape: two snow massifs either side of the pass, their faces towards the sun lit orange, and the
+     * dark pine slopes of the valley coming down to the road from both sides.
+     */
+    private void drawValley(Canvas c, java.util.Random r) {
+        Paint q = p;
+        float H = horizon, vx = valleyX, notch = H - H * 0.07f;
+        int shade = dark ? c("#2A2240") : c("#7A5A86"), lit = dark ? c("#4A3450") : c("#F0A07C");
+        int snowShade = dark ? c("#6A5E84") : c("#C7A8D2"), snowLit = dark ? c("#A08AA0") : c("#FFE0C4");
+        for (int side = -1; side <= 1; side += 2) {
+            // the massif: from the notch up to its summit and down off the screen edge
+            float px = vx + side * w * (side < 0 ? 0.20f : 0.17f), py = H - H * (side < 0 ? 0.86f : 0.76f);
+            float ex = side < 0 ? -20f : w + 20f, ey = H - H * 0.42f;
+            path.rewind();
+            path.moveTo(vx, notch);
+            int n = 14;
+            float[] xs = new float[n * 2 + 1], ys = new float[n * 2 + 1];
+            for (int i = 0; i <= n; i++) {                              // up the ridge facing the pass
+                float t = i / (float) n;
+                xs[i] = vx + (px - vx) * t; ys[i] = notch + (py - notch) * (float) Math.pow(t, 0.8f) + (i > 0 && i < n ? (r.nextFloat() - 0.5f) * H * 0.04f : 0);
+            }
+            for (int i = 1; i <= n; i++) {                              // and down the far side
+                float t = i / (float) n;
+                xs[n + i] = px + (ex - px) * t; ys[n + i] = py + (ey - py) * (float) Math.pow(t, 0.7f) + (i < n ? (r.nextFloat() - 0.5f) * H * 0.05f : 0);
+            }
+            for (int i = 1; i <= 2 * n; i++) path.lineTo(xs[i], ys[i]);
+            path.lineTo(ex, H + 2); path.lineTo(vx, H + 2); path.close();
+            q.setShader(null); q.setStyle(Paint.Style.FILL);
+            q.setColor(shade); c.drawPath(path, q);
+            // the face towards the sun: from the summit straight down, everything on the pass side of it
+            Path face = new Path();
+            face.moveTo(vx, notch);
+            for (int i = 1; i <= n; i++) face.lineTo(xs[i], ys[i]);
+            face.lineTo(px + side * w * 0.03f, H + 2); face.lineTo(vx, H + 2); face.close();
+            q.setColor(lit); c.drawPath(face, q);
+            // snow on the upper part, ragged at its foot
+            c.save();
+            c.clipPath(path);
+            float line = py + (H - py) * 0.42f;
+            Path snowP = new Path();
+            snowP.moveTo(ex, py - 10); snowP.lineTo(vx, py - 10);
+            for (int i = 0; i <= 24; i++) {
+                float x = vx + (ex - vx) * i / 24f;
+                snowP.lineTo(x, line + (i % 2 == 0 ? -1 : 1) * H * (0.03f + r.nextFloat() * 0.05f) + Math.abs(x - px) * 0.18f);
+            }
+            snowP.close();
+            q.setColor(snowShade); c.drawPath(snowP, q);
+            c.clipPath(face);
+            q.setColor(snowLit); c.drawPath(snowP, q);
+            c.restore();
+        }
+        // the valley's slopes, a hazy far one and a dark near one, each with a fringe of pines on its crest
+        for (int layer = 0; layer < 2; layer++) {
+            int col = layer == 0 ? blend(skyLow, dark ? c("#141A1A") : c("#3E3A44"), dark ? 0.75f : 0.62f) : (dark ? c("#0E1412") : c("#232C26"));
+            for (int side = -1; side <= 1; side += 2) {
+                float top = H - H * (layer == 0 ? 0.30f : 0.40f), low = H - H * (layer == 0 ? 0.015f : 0.0f);
+                float edge = side < 0 ? -10f : w + 10f, inner = vx + side * w * (layer == 0 ? 0.035f : 0.09f);
+                path.rewind();
+                path.moveTo(edge, H + 2);
+                path.lineTo(edge, top);
+                float step = 5f, len = Math.abs(inner - edge);
+                for (float d = 0; d <= len; d += step) {
+                    float t = d / len, x = edge + (inner - edge) * t;
+                    float y = top + (low - top) * (float) Math.pow(t, layer == 0 ? 1.6f : 1.9f);
+                    float tree = (layer == 0 ? 0.6f : 1f) * (H * 0.035f) * (1f - t * 0.8f) * (0.5f + r.nextFloat() * 0.8f);
+                    path.lineTo(x - step * 0.45f * side, y);
+                    path.lineTo(x, y - tree);                              // a pine top
+                }
+                path.lineTo(inner, H + 2);
+                path.close();
+                q.setColor(col); c.drawPath(path, q);
+            }
+        }
+    }
+
+    /** A big rounded boulder, lit warm on top by the low sun. */
+    private void boulder(Canvas c, float x, float y, float k, float ht, int s) {
+        float H = ht * k, W = H * (0.75f + ((s >>> 5) & 7) * 0.06f), lean = (((s >>> 9) & 7) - 3.5f) * 0.05f * H;
+        path.rewind();
+        path.moveTo(x - W, y);
+        path.cubicTo(x - W * 1.08f, y - H * 0.55f, x - W * 0.55f + lean, y - H * 1.02f, x + lean, y - H);
+        path.cubicTo(x + W * 0.6f + lean, y - H * 0.98f, x + W * 1.1f, y - H * 0.5f, x + W, y);
+        path.close();
+        fill(rock);
+        c.drawPath(path, p);
+        if (H < 6f) return;
+        fill(blend(rock, dark ? 0xFF000000 : 0xFF1A1020, 0.35f));                    // the side away from the light
+        rf.set(x - W * 0.05f, y - H * 0.62f, x + W * 0.92f, y - H * 0.02f);
+        c.drawOval(rf, p);
+        fill(blend(rock, dark ? 0xFF8A6A8A : 0xFFF2A878, dark ? 0.25f : 0.5f));     // the top catches the sunset
+        rf.set(x - W * 0.62f + lean, y - H * 0.97f, x + W * 0.42f + lean, y - H * 0.66f);
+        c.drawOval(rf, p);
+    }
+
     private void ridge(Canvas c, float base, float amp, float freq, int color, int seed) {
         path.rewind();
         path.moveTo(0, base + 1);
@@ -895,7 +1420,7 @@ public class SceneView extends View {
         p.setColor(accent2);
         p.setAlpha(dark ? 150 : 120);
         for (float x = -60f; x <= 30f; x += 3f) {
-            if (x > ROAD_FAR - 1 && x < ROAD_NEAR + 1) continue;
+            if (x > roadFar - 1 && x < roadNear + 1) continue;
             if (pt(x, 0, -3000f)) {
                 float ax = psx, ay = psy;
                 // the near end: as close as the camera allows
@@ -1070,6 +1595,12 @@ public class SceneView extends View {
             float x = clX[i] * w, y = clY[i] * horizon * 0.8f, s = clS[i] * horizon * 0.09f;
             p.setColor(clouds);
             p.setAlpha(dark ? 150 : 225);
+            if (world == SUNSET) {                                      // long thin streaks lit pink from below
+                p.setAlpha(dark ? 110 : 170);
+                rf.set(x - s * 3.2f, y, x + s * 3.2f, y + s * 0.32f); c.drawRoundRect(rf, s * 0.16f, s * 0.16f, p);
+                rf.set(x - s * 1.6f, y - s * 0.5f, x + s * 2.2f, y - s * 0.28f); c.drawRoundRect(rf, s * 0.11f, s * 0.11f, p);
+                continue;
+            }
             c.drawCircle(x, y, s, p);
             c.drawCircle(x + s * 1.1f, y + s * 0.15f, s * 0.8f, p);
             c.drawCircle(x - s * 1.0f, y + s * 0.25f, s * 0.7f, p);
@@ -1159,7 +1690,7 @@ public class SceneView extends View {
         for (long kk = k0; kk <= k1; kk++) {
             if (!seamAt((int) kk)) continue;
             float z = (float) (seamPos(kk) - dist);
-            decal(c, ROAD_FAR + 0.35f, ROAD_NEAR - 0.35f, z, z + 0.16f, seam);
+            decal(c, roadFar + 0.35f, roadNear - 0.35f, z, z + 0.16f, seam);
         }
         // patches of older and newer tarmac
         float gap = 21f;
@@ -1169,9 +1700,9 @@ public class SceneView extends View {
             if (rnd(k, 81) > 0.45f) continue;
             float z = (float) (kk * gap + rnd(k, 82) * 8 - dist), len = 1.8f + rnd(k, 83) * 4.5f;
             boolean near = rnd(k, 84) < 0.5f;
-            float x0 = near ? LANE + 0.5f + rnd(k, 85) * 1.2f : ROAD_FAR + 0.6f + rnd(k, 85) * 1.2f, wd = 1.2f + rnd(k, 86) * 1.4f;
+            float x0 = near ? lane + 0.5f + rnd(k, 85) * 1.2f : roadFar + 0.6f + rnd(k, 85) * 1.2f, wd = 1.2f + rnd(k, 86) * 1.4f;
             int col = rnd(k, 87) < 0.6f ? (dark ? 0x30000000 : 0x2B000000) : (dark ? 0x12FFFFFF : 0x1CFFFFFF);
-            decal(c, x0, Math.min(x0 + wd, ROAD_NEAR - 0.5f), z, z + len, col);
+            decal(c, x0, Math.min(x0 + wd, roadNear - 0.5f), z, z + len, col);
         }
         // the world's own marks on the road
         switch (world) {
@@ -1181,8 +1712,8 @@ public class SceneView extends View {
                 int zc = dark ? 0xB0C8CCD4 : 0xE6FFFFFF;
                 for (long kk = k0; kk <= k1; kk++) {
                     float z = (float) (kk * gap + 40 - dist);
-                    for (float x = ROAD_FAR + 0.5f; x < ROAD_NEAR - 0.6f; x += 1.0f) decal(c, x, x + 0.5f, z, z + 3.6f, zc);
-                    decal(c, ROAD_FAR + 0.4f, ROAD_NEAR - 0.4f, z - 1.6f, z - 1.25f, zc);       // the stop line
+                    for (float x = roadFar + 0.5f; x < roadNear - 0.6f; x += 1.0f) decal(c, x, x + 0.5f, z, z + 3.6f, zc);
+                    decal(c, roadFar + 0.4f, roadNear - 0.4f, z - 1.6f, z - 1.25f, zc);       // the stop line
                 }
                 break;
             }
@@ -1195,7 +1726,7 @@ public class SceneView extends View {
                     if (rnd(k, 91) > 0.5f) continue;
                     float z = (float) (kk * gap + rnd(k, 92) * 4 - dist), wd = 1.5f + rnd(k, 93) * 3.5f;
                     boolean fromFar = rnd(k, 94) < 0.6f;
-                    float x0 = fromFar ? ROAD_FAR + 0.2f : ROAD_NEAR - 0.2f - wd;
+                    float x0 = fromFar ? roadFar + 0.2f : roadNear - 0.2f - wd;
                     decal(c, x0, x0 + wd, z, z + 0.4f + rnd(k, 95) * 1.4f, sc);
                 }
                 break;
@@ -1209,7 +1740,7 @@ public class SceneView extends View {
                     if (rnd(k, 96) > 0.6f) continue;
                     float z = (float) (kk * gap + rnd(k, 97) * 3 - dist), wd = 0.5f + rnd(k, 98) * 1.3f;
                     boolean far = rnd(k, 99) < 0.5f;
-                    float x0 = far ? ROAD_FAR + 0.15f : ROAD_NEAR - 0.15f - wd;
+                    float x0 = far ? roadFar + 0.15f : roadNear - 0.15f - wd;
                     decal(c, x0, x0 + wd, z, z + 1f + rnd(k, 100) * 3f, sc);
                 }
                 break;
@@ -1222,7 +1753,7 @@ public class SceneView extends View {
                     int k = (int) kk;
                     if (rnd(k, 101) > 0.55f) continue;
                     float z = (float) (kk * gap + rnd(k, 102) * 5 - dist), wd = 0.8f + rnd(k, 103) * 1.8f;
-                    float x0 = ROAD_FAR + 0.4f + rnd(k, 104) * (ROAD_NEAR - ROAD_FAR - 1.2f - wd);
+                    float x0 = roadFar + 0.4f + rnd(k, 104) * (roadNear - roadFar - 1.2f - wd);
                     decal(c, x0, x0 + wd, z, z + 1.2f + rnd(k, 105) * 2.5f, pc);
                 }
                 break;
@@ -1235,7 +1766,7 @@ public class SceneView extends View {
                     int k = (int) kk;
                     float z = (float) (kk * gap + rnd(k, 106) * gap - dist);
                     boolean far = rnd(k, 107) < 0.5f;
-                    float x0 = far ? ROAD_FAR + 0.1f + rnd(k, 108) * 1.4f : ROAD_NEAR - 0.2f - rnd(k, 108) * 1.4f;
+                    float x0 = far ? roadFar + 0.1f + rnd(k, 108) * 1.4f : roadNear - 0.2f - rnd(k, 108) * 1.4f;
                     decal(c, x0, x0 + 0.16f, z, z + 0.12f, pc);
                 }
                 break;
@@ -1247,11 +1778,11 @@ public class SceneView extends View {
         float den = getResources().getDisplayMetrics().density;
         for (long kk = k0; kk <= k1; kk++) {
             float z = (float) (kk * gap + 6.2f - dist);
-            for (int j = 0; j < 3; j++) {
-                float x = j == 0 ? LANE : j == 1 ? ROAD_FAR + 0.33f : ROAD_NEAR - 0.33f;
+            for (int j = world == SUNSET ? 1 : 0; j < 3; j++) {         // Sunset: no centre line, only the edges
+                float x = j == 0 ? lane : j == 1 ? roadFar + 0.33f : roadNear - 0.33f;
                 if (!pt(x, 0.01f, z)) continue;
                 if (psx < -10 || psx > w + 10 || psy > h + 10) continue;
-                float r = Math.max(0.8f * den, 0.075f * pk);
+                float r = Math.min(3.2f * den, Math.max(0.8f * den, 0.075f * pk));    // a stud by the camera stays a stud
                 if (dark) {
                     int col = j == 0 ? 0xFFF4F7FF : j == 1 ? 0xFFFF4A3A : 0xFFFFB02E;
                     glowP.setColorFilter(tint(col));
@@ -1290,7 +1821,7 @@ public class SceneView extends View {
             for (long kk = k0; kk <= k1 && n + 8 <= lineBuf.length; kk++) {
                 float z = (float) (kk * gap - dist);
                 for (int sd = 0; sd < 2; sd++) {
-                    float xa = sd == 0 ? ROAD_FAR - 0.95f : ROAD_NEAR + 0.95f, xb = sd == 0 ? ROAD_FAR - 5.5f : ROAD_NEAR + 4.5f;
+                    float xa = sd == 0 ? roadFar - 0.95f : roadNear + 0.95f, xb = sd == 0 ? roadFar - 5.5f : roadNear + 4.5f;
                     if (!pt(xa, 0, z)) continue;
                     float ax = psx, ay = psy;
                     if (!pt(xb, 0, z)) continue;
@@ -1309,14 +1840,14 @@ public class SceneView extends View {
         long k0 = (long) Math.floor((dist + zmin(70f, 16f)) / gap), k1 = (long) Math.ceil((dist + zmax(70f, 16f)) / gap);
         p.setStyle(Paint.Style.FILL);
         for (int sd = 0; sd < 2; sd++) {
-            float xa = sd == 0 ? ROAD_FAR - 1.1f : ROAD_NEAR + 0.95f, xb = sd == 0 ? ROAD_FAR - 8.5f : ROAD_NEAR + 3.4f;
+            float xa = sd == 0 ? roadFar - 1.1f : roadNear + 0.95f, xb = sd == 0 ? roadFar - 8.5f : roadNear + 3.4f;
             int salt = 300 + sd * 17 + world * 5;
             for (long kk = k0; kk <= k1; kk++) {
                 int k = (int) kk;
                 float z = (float) (kk * gap + rnd(k, salt) * gap - dist);
                 float x = xa + (xb - xa) * rnd(k, salt + 1);
                 if (sd == 0 && sideA != 0f && x < sideA + 0.6f) continue;     // not on the water
-                if (world == ALPINE && (sd == 0 ? x > ROAD_FAR - 1.7f : x < ROAD_NEAR + 1.8f)) continue;
+                if (world == ALPINE && (sd == 0 ? x > roadFar - 1.7f : x < roadNear + 1.8f)) continue;
                 if (!pt(x, 0, z)) continue;
                 if (psx < -30 || psx > w + 30 || psy > h + 30 || psy < horizon) continue;
                 float hgt = 0.24f * pk * (0.7f + 0.6f * rnd(k, salt + 3));
@@ -1361,7 +1892,7 @@ public class SceneView extends View {
     }
 
     private static boolean castsShadow(int t) {
-        return t == T_ROUND || t == T_PINE || t == T_POPLAR || t == T_PALM || t == T_CHERRY || t == T_BUILDING || t == T_CACTUS
+        return t == T_ROUND || t == T_JACARANDA || t == T_PINE || t == T_POPLAR || t == T_PALM || t == T_CHERRY || t == T_BUILDING || t == T_CACTUS
                 || t == T_EUCALYPTUS || t == T_KIKAR;
     }
 
@@ -1372,7 +1903,7 @@ public class SceneView extends View {
      */
     private void drawShadows(Canvas c, boolean light) {
         float goal = 1f, warm = 0f;
-        boolean sunny = sun && !dark && world != NEON;
+        boolean sunny = sun && !dark && world != NEON && world != SUNSET;    // Sunset: the sun is ahead, shadows run along the verges
         boolean lit = lampsLit && (dark || lampsDay || world == MONSOON);
         final float DX = 0.86f, DZ = 0.5f;                               // the direction shadows fall: across the road, towards the camera
         int col = world == METRO ? 0x4A101828 : 0x48142218;
@@ -1383,7 +1914,7 @@ public class SceneView extends View {
                 warm = Math.max(warm, (float) Math.exp(-dz * dz / 22f));
                 continue;
             }
-            if (!sunny || !castsShadow(t) || oWX[i] > ROAD_FAR || Math.abs(oWZ[i]) > 90f) continue;
+            if (!sunny || !castsShadow(t) || oWX[i] > roadFar || Math.abs(oWZ[i]) > 90f) continue;
             float ht = oH[i], x = oWX[i], z = oWZ[i];
             float cov = 0f;
             if (t == T_BUILDING) {
@@ -1425,6 +1956,7 @@ public class SceneView extends View {
             }
             goal = Math.min(goal, 1f - 0.4f * Math.min(1f, cov));
         }
+        if (world == SUNSET && !dark) { goal = Math.min(goal, 0.9f); warm = Math.max(warm, 0.55f); }   // golden-hour light on the car
         shadeGoal = goal;
         warmGoal = warm;
     }
@@ -1499,17 +2031,19 @@ public class SceneView extends View {
 
     /** The lane line dashes, smeared by their speed like everything else on the road. */
     private void drawMarkings(Canvas c) {
+        if (world == SUNSET) return;                                    // a narrow mountain road: no lane line
         float gap = 9f, len = 3.5f;
         double start = Math.floor((dist + zmin(700f, 45f)) / gap) * gap;
         for (double a = start; a < dist + zmax(700f, 45f); a += gap) {
             float z0 = (float) (a - dist);
-            decal(c, LANE - 0.09f, LANE + 0.09f, z0, z0 + len, dash);
+            decal(c, lane - 0.09f, lane + 0.09f, z0, z0 + len, dash);
+            if (lane2 == lane2) decal(c, lane2 - 0.07f, lane2 + 0.07f, z0 + 4.5f, z0 + 4.5f + len, dash);   // between our two lanes (not NaN)
         }
         if (wet) {                                                      // splashes on the wet road
             for (int i = 0; i < 18; i++) {
                 float ph = (time * 1.7f + rnd(i, 9)) % 1f;
                 int k = i + 18 * (int) (time * 1.7f + rnd(i, 9));
-                float x = ROAD_FAR + 0.5f + rnd(k, 1) * (ROAD_NEAR - ROAD_FAR - 1f), z = zmin(52f, 8f) + rnd(k, 2) * (zmax(52f, 8f) - zmin(52f, 8f));
+                float x = roadFar + 0.5f + rnd(k, 1) * (roadNear - roadFar - 1f), z = zmin(52f, 8f) + rnd(k, 2) * (zmax(52f, 8f) - zmin(52f, 8f));
                 if (!pt(x, 0, z)) continue;
                 float r = (0.1f + ph * 0.35f) * pk;
                 p.setStyle(Paint.Style.STROKE);
@@ -1532,7 +2066,7 @@ public class SceneView extends View {
         for (double a = start; a < dist + zmax(400f, 40f); a += gap) {
             float z = (float) (a - dist);
             for (int s = 0; s < 2; s++) {
-                float xa = s == 0 ? -60f : ROAD_NEAR + 1f, xb = s == 0 ? ROAD_FAR - 1f : 30f;
+                float xa = s == 0 ? -60f : roadNear + 1f, xb = s == 0 ? roadFar - 1f : 30f;
                 inX[0] = xa; inZ[0] = z; inX[1] = xb; inZ[1] = z; inY[0] = inY[1] = 0f;
                 toCam(xa, 0, z); float az = cam[2], ax = cam[0], ay = cam[1];
                 toCam(xb, 0, z); float bz = cam[2], bx = cam[0], by = cam[1];
@@ -1556,6 +2090,9 @@ public class SceneView extends View {
             Layer L = layers[li];
             // only as far as the thing is still a few pixels tall (the camera has a long lens: far things stay visible)
             float reach = L.type == T_GLINT ? 160f : Math.min(700f, F * Math.max(1f, L.h1) / 11f);
+            // 2.19: things further off than this are a few pixels tall and cost as much to draw as near ones; the valley's
+            // painted slopes (Sunset) and the landmark and skyline (boulevards) carry the distance
+            reach = Math.min(reach, world == SUNSET ? 240f : boulevard ? 260f : 380f);
             long k0 = (long) Math.ceil((dist + zmin(reach, 60f)) / L.gap), k1 = (long) Math.floor((dist + zmax(reach, 60f)) / L.gap);
             for (long kk = k0; kk <= k1 && oN < MAXO; kk++) {
                 int k = (int) kk, salt = li * 101 + world * 7;
@@ -1563,8 +2100,9 @@ public class SceneView extends View {
                 float a = (float) (kk * L.gap + (L.type == T_POLE || L.type == T_LAMP || L.type == T_POST ? 0 : (rnd(k, salt + 1) - 0.5f) * L.gap * 0.8f));
                 float z = (float) (a - dist);
                 float x = L.x0 + (L.x1 - L.x0) * rnd(k, salt + 2);
+                if (x > 0f) x += nearShift;
                 // things on the near side of the road only once they are behind the car (they would stand in front of it)
-                if (pose == POSE_FRONT && CX > 0f && x > ROAD_NEAR && z > -6f) continue;
+                if (pose == POSE_FRONT && CX > 0f && x > roadNear && z > -6f) continue;
                 if (L.type == T_GLINT) {
                     if (world == KARAKORAM) { z = (float) ((a + time * 2.2f) % (L.gap * 4000) - dist); }
                 }
@@ -1574,7 +2112,7 @@ public class SceneView extends View {
                 if (L.type != T_GLINT && pk * Math.max(ht, 1f) < 2.5f) continue;
                 // so close it would only be a wall at the edge: not drawn, but its shadow still lies on the road
                 boolean wall = pk * ht > h * (L.type == T_BUILDING ? 1.1f : 0.8f);
-                if ((pose != POSE_FRONT || CX < 0f) && (x > ROAD_NEAR - 0.3f || x < ROAD_FAR + 0.3f) && pdepth < carDepth
+                if ((pose != POSE_FRONT || CX < 0f) && (x > roadNear - 0.3f || x < roadFar + 0.3f) && pdepth < carDepth
                         && psx + pk * ht * 0.5f > carBox.left
                         && psx - pk * ht * 0.5f < carBox.right && psy > carBox.top && psy - pk * ht < carBox.bottom) wall = true;
                 if (wall && !castsShadow(L.type)) continue;
@@ -1625,6 +2163,8 @@ public class SceneView extends View {
                 case T_CACTUS: cactus(c, x, y, k, ht, s); break;
                 case T_BUSH: bush(c, x, y, k, ht, s); break;
                 case T_ROCK: rock(c, x, y, k, ht, s); break;
+                case T_BOULDER: boulder(c, x, y, k, ht, s); break;
+                case T_JACARANDA: tree(c, x, y, k, ht, s, dark ? 0xFF4E3A6E : 0xFFA77BD6, dark ? 0xFF6A5290 : 0xFFC9A6EE, dark ? 0xFF3A2A54 : 0xFF8A5FBF); break;
                 case T_POST: post(c, x, y, k); break;
                 case T_POLE: pole(c, i, x, y, k, ht); break;
                 case T_LAMP: lamp(c, i, x, y, k, ht); break;
@@ -1639,7 +2179,8 @@ public class SceneView extends View {
                 case T_MESA: mesa(c, x, y, k, ht, s); break;
                 case T_KMSTONE: kmstone(c, x, y, k); break;
                 case T_VEHICLE: {
-                    int t = oKey[i]; float vz = (float) (tA[t] - dist), fa = trafficFade(vz);
+                    int t = oKey[i]; float vz = (float) (tA[t] - dist), fa = trafficFade(t, vz);
+                    vSame = tSame[t];
                     if (fa <= 0f) break;
                     int sv = fa < 1f ? c.saveLayerAlpha(null, Math.round(255 * fa)) : -1;
                     vehicle(c, tLane[t], vz, tKind[t], tSeed[t]);
@@ -2177,8 +2718,10 @@ public class SceneView extends View {
      * A camera that stands over the oncoming lane or beyond it (the photos taken from the road side) would have the oncoming
      * traffic drive through it: vehicles fade out as they come within a few metres of it along the road.
      */
-    private float trafficFade(float z) {
-        if (CX > LANE) return 1f;
+    private float trafficFade(int t, float z) {
+        // the oncoming lane: a camera over it or beyond it; our second lane: a camera standing in it
+        boolean inWay = tSame[t] ? Math.abs(CX - tLane[t]) < 2.2f : CX < lane + 0.5f;
+        if (!inWay) return 1f;
         float d = Math.abs(z - CZ);
         return Math.max(0f, Math.min(1f, (d - 5f) / 12f));
     }
@@ -2186,24 +2729,38 @@ public class SceneView extends View {
     private void stepTraffic(float dt) {
         nextCar -= dt;
         if (nextCar < 0 && tN < tA.length && !isReversingShown()) {
-            // oncoming, on the far lane; it appears ahead of us (near the camera) and passes behind the car
+            // oncoming ones on the far lane come from ahead and pass behind the car; about half go our way in a lane
+            // beside ours (not one the camera stands in): slower while we drive, so we overtake them; past us while we stand
             int i = tN++;
-            tLane[i] = LANE - 1.85f;
-            tV[i] = -(9f + (float) Math.random() * 5f);
-            tA[i] = (float) dist + (pose == POSE_FRONT ? 60f : pose == POSE_REAR ? 420f : 110f);
+            boolean canRight = lane2 == lane2 && CX < lane2 - 0.3f, canLeft = boulevard && CX > lane + 0.3f;
+            boolean same = (canRight || canLeft) && Math.random() < 0.5;
+            tSame[i] = same;
+            if (same) {
+                boolean right = canRight && (!canLeft || Math.random() < 0.5);
+                tLane[i] = right ? (lane2 + roadNear) / 2f : (roadFar + lane) / 2f;
+                boolean moving = vel > 2f;
+                tV[i] = moving ? vel * (0.55f + (float) Math.random() * 0.2f) : 9f + (float) Math.random() * 4f;
+                tA[i] = (float) dist + (moving ? (pose == POSE_FRONT ? 30f : pose == POSE_REAR ? 380f : 110f)
+                        : (pose == POSE_FRONT ? -110f : pose == POSE_REAR ? -24f : -110f));
+            } else {
+                tLane[i] = oncomingX;
+                tV[i] = -(9f + (float) Math.random() * 5f);
+                tA[i] = (float) dist + (pose == POSE_FRONT ? 60f : pose == POSE_REAR ? 420f : 110f);
+            }
             double roll = Math.random();
             tKind[i] = traffic == 2 ? (roll < 0.6 ? 1 : 0)                                    // the Karakoram: mostly painted trucks
                     : traffic == 3 ? (roll < 0.4 ? 2 : roll < 0.55 ? 3 : 0)                       // the city: rickshaws, buses, cars
                     : (roll < 0.25 ? 1 : roll < 0.33 ? 3 : 0);                                     // the highways: cars, trucks, coaches
+            if (same && tKind[i] != 3) tKind[i] = 0;                 // trucks and rickshaws only come towards us
             tSeed[i] = (int) (Math.random() * 100000);
-            nextCar = (Math.abs(vel) > 1 ? 4f : 9f) + (float) Math.random() * 8f;
+            nextCar = (Math.abs(vel) > 1 ? 3f : 7f) + (float) Math.random() * 6f;
         }
         for (int i = 0; i < tN; i++) {
             tA[i] += tV[i] * dt;
             float z = (float) (tA[i] - dist);
             if (z < (pose == POSE_FRONT ? -500f : pose == POSE_REAR ? -30f : -120f) || z > (pose == POSE_REAR ? 450f : 140f)) {
                 tN--;
-                tA[i] = tA[tN]; tLane[i] = tLane[tN]; tV[i] = tV[tN]; tKind[i] = tKind[tN]; tSeed[i] = tSeed[tN];
+                tA[i] = tA[tN]; tLane[i] = tLane[tN]; tV[i] = tV[tN]; tKind[i] = tKind[tN]; tSeed[i] = tSeed[tN]; tSame[i] = tSame[tN];
                 i--;
             }
         }
@@ -2248,21 +2805,8 @@ public class SceneView extends View {
             if (box(x0 + 0.1f, x1 - 0.1f, 0.95f, ht, z0 + 1.1f, z1 - 0.9f))
                 boxFaces(c, x1 - 0.1f, z0 + 1.1f, z1 - 0.9f, dark ? 0xFF1A2230 : 0xFF6E8AA6, dark ? 0xFF121822 : 0xFF54708C, body);
         }
-        // its lamps on the end that faces the camera: red tail lamps behind it (+Z), headlamps in front (-Z)
-        boolean tail = CZ > z1;
-        float ez = tail ? z1 : z0;
-        if ((tail || CZ < z0) && pt(x0 + 0.2f, 0.75f, ez)) { float lx = psx, ly = psy, r = Math.max(2f, pk * (dark ? 0.6f : 0.18f));
-            if (pt(x1 - 0.2f, 0.75f, ez)) {
-                if (dark || !tail) {
-                    glowP.setColorFilter(tint(tail ? 0xFFFF3020 : 0xFFFFF2CC));
-                    glowP.setAlpha(dark ? 230 : 150);
-                    rf.set(lx - r, ly - r, lx + r, ly + r); c.drawBitmap(glow, null, rf, glowP);
-                    rf.set(psx - r, psy - r, psx + r, psy + r); c.drawBitmap(glow, null, rf, glowP);
-                } else {
-                    fill(0xFFD32F2F);
-                    c.drawCircle(lx, ly, r, p); c.drawCircle(psx, psy, r, p);
-                }
-            } }
+        // its lamps on the end that faces the camera: red tail lamps behind it, headlamps in front
+        lamps(c, x0 + 0.2f, x1 - 0.2f, z0, z1, 0.75f);
         // wheels
         fill(0xFF101010);
         for (int wz = 0; wz < 2; wz++) {
@@ -2313,10 +2857,13 @@ public class SceneView extends View {
     }
 
     /** A vehicle's lamps on its end that faces the camera: tail lamps (+Z end) or headlamps (-Z end). */
+    private boolean vSame;                  // the vehicle being drawn goes our way: its back is at -Z
+
     private void lamps(Canvas c, float xa, float xb, float z0, float z1, float y) {
-        boolean tail = CZ > z1;
-        if (!tail && CZ >= z0) return;
-        float ez = tail ? z1 : z0;
+        boolean endZ1 = CZ > z1;
+        if (!endZ1 && CZ >= z0) return;
+        float ez = endZ1 ? z1 : z0;
+        boolean tail = vSame != endZ1;      // oncoming: its back is at +Z; ours: at -Z
         if (!pt(xa, y, ez)) return;
         float lx = psx, ly = psy, r = Math.max(2f, pk * (dark ? 0.6f : 0.18f));
         if (!pt(xb, y, ez)) return;
@@ -2501,8 +3048,13 @@ public class SceneView extends View {
     // ---------- the Themes page preview ----------
 
     /** A still picture of a Drive theme with the car on its road, for the theme's card. */
-    static Bitmap preview(Context c, String theme, boolean dark, int pw, int ph) {
-        SceneView v = new SceneView(c, null, theme, dark);
+    /**
+     * A still picture of a world: the Themes page previews (with the car from the given side and a sketch of the
+     * layout's glass), and since 2.19 the scenery behind a static theme (no car, no sketch, seen from behind the car).
+     * arrangement: "glass", "vista" or null.
+     */
+    static Bitmap preview(Context c, String worldKey, String pose, String arrangement, boolean dark, int pw, int ph, boolean withCar) {
+        SceneView v = new SceneView(c, null, worldKey, pose, dark);
         float s = pw / 1280f;
         v.w = pw; v.h = ph;
         v.carBoxGiven = true;
@@ -2510,7 +3062,7 @@ public class SceneView extends View {
         v.layoutCamera();
         v.dist = 37.0;
         v.time = 4.2f;
-        Bitmap out = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
+        Bitmap out = Bitmap.createBitmap(pw, ph, withCar ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565);
         Canvas cv = new Canvas(out);
         cv.drawBitmap(v.bg, 0, 0, null);
         v.drawSky(cv);
@@ -2521,23 +3073,42 @@ public class SceneView extends View {
         v.collectObjects();
         v.drawShadows(cv, true);
         v.drawObjects(cv);
-        v.drawCarLights(cv);
-        String pose = ThemeStore.carPose(theme);
-        int id = c.getResources().getIdentifier("front".equals(pose) ? "car_" + ThemeStore.carKey(theme) : "pose_" + pose, "drawable", c.getPackageName());
-        if (id != 0) {
-            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
-            o.inScaled = false;
-            Bitmap car = android.graphics.BitmapFactory.decodeResource(c.getResources(), id, o);
-            if (car != null) cv.drawBitmap(car, null, v.carBox, new Paint(Paint.FILTER_BITMAP_FLAG));
-            if (dark && "front".equals(pose)) {
-                int lid = c.getResources().getIdentifier("lights_" + ThemeStore.carKey(theme), "drawable", c.getPackageName());
-                Bitmap lights = lid == 0 ? null : android.graphics.BitmapFactory.decodeResource(c.getResources(), lid, o);
-                if (lights != null) cv.drawBitmap(lights, null, v.carBox, new Paint(Paint.FILTER_BITMAP_FLAG));
+        if (withCar) {
+            v.drawCarLights(cv);
+            int id = c.getResources().getIdentifier("front".equals(pose) ? "car_nordic" : "pose_" + pose, "drawable", c.getPackageName());
+            if (id != 0) {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inScaled = false;
+                Bitmap car = android.graphics.BitmapFactory.decodeResource(c.getResources(), id, o);
+                if (car != null) cv.drawBitmap(car, null, v.carBox, new Paint(Paint.FILTER_BITMAP_FLAG));
+                if (dark && "front".equals(pose)) {
+                    int lid = c.getResources().getIdentifier("lights_nordic", "drawable", c.getPackageName());
+                    Bitmap lights = lid == 0 ? null : android.graphics.BitmapFactory.decodeResource(c.getResources(), lid, o);
+                    if (lights != null) cv.drawBitmap(lights, null, v.carBox, new Paint(Paint.FILTER_BITMAP_FLAG));
+                }
             }
         }
         v.drawParticles(cv, false);
-        v.drawParticles(cv, true);
+        if (withCar) v.drawParticles(cv, true);
+        if (arrangement != null) sketch(cv, arrangement, dark, s);
         if (v.bg != null) v.bg.recycle();
         return out;
+    }
+
+    /** The glass panels of a layout, roughly where the real ones are, so the previews tell the layouts apart. */
+    private static void sketch(Canvas cv, String arrangement, boolean dark, float s) {
+        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        g.setColor(dark ? 0xA00E1420 : 0xB8FFFFFF);
+        RectF r = new RectF();
+        float pad = 18 * s, top = 0;
+        if ("vista".equals(arrangement)) {
+            r.set(pad, top + 110 * s, pad + 300 * s, top + 400 * s); cv.drawRoundRect(r, 22 * s, 22 * s, g);              // player
+            r.set(1280 * s - pad - 250 * s, top + 96 * s, 1280 * s - pad, top + 430 * s); cv.drawRoundRect(r, 22 * s, 22 * s, g);   // apps
+            r.set(320 * s, top + 560 * s, 960 * s, top + 640 * s); cv.drawRoundRect(r, 30 * s, 30 * s, g);                  // the bar
+        } else {
+            r.set(1280 * s - pad - 356 * s, top + pad, 1280 * s - pad, top + pad + 64 * s); cv.drawRoundRect(r, 32 * s, 32 * s, g);
+            r.set(1280 * s - pad - 230 * s, top + 94 * s, 1280 * s - pad, top + 158 * s); cv.drawRoundRect(r, 32 * s, 32 * s, g);
+            r.set(pad, top + 648 * s - pad - 96 * s, 1280 * s - pad, top + 648 * s - pad); cv.drawRoundRect(r, 24 * s, 24 * s, g);
+        }
     }
 }

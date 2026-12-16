@@ -57,7 +57,7 @@ public class AppsActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         appliedTheme = ThemeStore.theme(this);
-        setTheme(ThemeStore.style(appliedTheme));
+        setTheme(ThemeStore.style(this, appliedTheme));
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_apps);
         accent = ThemeStore.color(this, R.attr.cAccent);

@@ -44,7 +44,7 @@ public class CompassActivity extends AppCompatActivity implements LocationListen
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
-        setTheme(ThemeStore.style(ThemeStore.theme(this)));
+        setTheme(ThemeStore.style(this, ThemeStore.theme(this)));
         ThemeStore.applyNight(this);
         super.onCreate(savedInstanceState);
         int fg = ThemeStore.color(this, R.attr.cFg), muted = ThemeStore.color(this, R.attr.cMuted);

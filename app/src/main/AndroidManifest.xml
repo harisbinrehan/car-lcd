@@ -48,6 +48,11 @@
             android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|navigation" />
+        <activity
+            android:name=".BackgroundsActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|navigation" />
 
         <activity
             android:name=".CompassActivity"

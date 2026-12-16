@@ -61,7 +61,8 @@ public class CarView extends View {
     private boolean paced = false;                     // a Drive scene redraws the car with its own frames
     // Degrees a second for each km/h. Directly proportional, but geared down from the real thing: a real
     // wheel at 60 km/h turns nine times a second, which a screen can only show as a blur or as going backwards.
-    private static final float DEG_PER_KMH = 10f;
+    // 2.19: twice the 2.11 rate (the owner: at 20 km/h they looked like 10, at 80 like 40).
+    private static final float DEG_PER_KMH = 20f;
     // Faster than about 20 km/h the spokes fade into a spinning blur (the rim drawn turning through one spoke gap).
     private Bitmap blurF, blurR;
     // Light on the body from the scene of the Drive themes: tree shadows darken it, street lamps warm it.
@@ -328,7 +329,7 @@ public class CarView extends View {
         matrix.postScale(sx, sy);
         paint.setAlpha(255);
         canvas.drawBitmap(disc, matrix, paint);
-        float blur = Math.min(0.85f, Math.max(0f, (Math.abs(wheelSpeed) - 180f) / 420f));
+        float blur = Math.min(0.85f, Math.max(0f, (Math.abs(wheelSpeed) - 360f) / 640f));
         if (blur > 0f && blurDisc != null) {
             paint.setAlpha(Math.round(255 * blur));
             canvas.drawBitmap(blurDisc, matrix, paint);
@@ -348,7 +349,7 @@ public class CarView extends View {
         matrix.postScale(sx, sy);
         paint.setAlpha(255);
         canvas.drawBitmap(disc, matrix, paint);
-        float blur = Math.min(0.85f, Math.max(0f, (Math.abs(wheelSpeed) - 180f) / 420f));
+        float blur = Math.min(0.85f, Math.max(0f, (Math.abs(wheelSpeed) - 360f) / 640f));
         if (blur > 0f) {
             Bitmap b = disc == wheelF ? (blurF != null ? blurF : (blurF = spinBlur(disc))) : (blurR != null ? blurR : (blurR = spinBlur(disc)));
             paint.setAlpha(Math.round(255 * blur));

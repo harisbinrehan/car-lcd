@@ -67,9 +67,9 @@ Developer options on the unit: long-press **Settings** in this launcher.
   blip doesn't flip the theme). GPS speed is smoothed (`steadySpeed`) to stop 0/1 flicker.
   Weather from Open-Meteo (`WeatherClient`, no API key). Now Playing via
   `MediaSessionManager.getActiveSessions` + `MediaListener` (a NotificationListenerService).
-- `ThemeStore` — 46 themes x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
+- `ThemeStore` — 37 static themes + 10 dynamic layouts (2.19), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
-  prefs file `carlcd` (keys `theme`, `mode`, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature
+  prefs file `carlcd` (keys `theme`, `mode`, `bg_<theme>` = the background chosen for a theme or layout, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature
   switches `f_dim` `f_focus` `f_fade` `f_glow` `f_chime`, `speed_limit`); maps theme to style and layout.
   Favourite themes come first on the Themes page; a deleted theme is only hidden (the one in use cannot be
   deleted) and "Restore deleted themes" on the settings page brings them all back.
@@ -78,7 +78,8 @@ Developer options on the unit: long-press **Settings** in this launcher.
   mirror fold (the head swings up about its hinge against the window), wheels spin, indicators flash
   with a relay rhythm (700 ms period, quick rise, slower fade; tap a fog lamp). D-pad OK toggles lights.
 - **Wheels and speed:** `CarView.setSpeed(kmh)` (called from `MainActivity.onLocationChanged`) turns the
-  wheels in direct proportion to the GPS speed, 10 degrees a second per km/h (7 up to 2.15), and stops them at 0. That
+  wheels in direct proportion to the GPS speed, 20 degrees a second per km/h (10 up to 2.18, 7 up to 2.15; the owner on 2026-12-16: at 20 km/h they
+  looked like 10, at 80 like 40), and stops them at 0. That
   is geared down on purpose: at real wheel speed the spokes appear to run backwards. From about 20 km/h a spin-blurred
   copy of the rim (`spinBlur`: the rim averaged over one spoke gap) fades in over it, as a camera sees a fast wheel.
   The car faces left, so forward is anticlockwise on screen (`postRotate(-wheelAngle)`; 2.11 and earlier turned
@@ -173,7 +174,52 @@ Developer options on the unit: long-press **Settings** in this launcher.
     sandstone headland, kikar, camels, kilometre stones, "GWADAR"), Dunes → **Cholistan** (kikar, camels, round mud huts,
     Derawar Fort), Alpine → **Naran** (deodars, green tin roofs), Sakura → **Hunza** (apricot blossom, poplars,
     flat-roofed stone houses, snow peaks). Monsoon gets rickshaws and buses; trucks carry the painted crown over the cab.
+  **2.19, the owner on 2026-12-14** ("my car should be centered", a new theme like their picture of a car seen from
+  behind on a road into a sunset valley, and "I donot want [the speed] to be a big card"):
+  - The car stands in the middle of the screen in every Drive theme: 528 x 297 dp at (376, 226).
+  - The speed, compass icon and heading are one small glass pill (64 dp high) under the controls capsule, no longer a
+    big instrument panel. The ids (`txt_speed`, `btn_compass`, `txt_heading_card/deg`) are unchanged.
+  - A tenth Drive theme, **Sunset Pass** (key `sunset`, world `SUNSET`, the back pose): a four-colour sunset sky, the sun
+    low at the end of the valley (`valleyX`, the road's vanishing point), two snow massifs lit orange on the faces
+    towards it and dark pine slopes coming down to the road (`drawValley`, far layer `FL_VALLEY`), pines further out,
+    round boulders along both edges (`T_BOULDER`), pink streak clouds, a warm sheen along the road and a golden tint on
+    the car by day; dusk with stars, the afterglow and fireflies by night. One narrow road with the car in its middle:
+    the road edges are per world now (`roadFar/roadNear/lane`, ±3.1 m here), with no centre line, no traffic and no
+    shadows across the road (the sun is ahead). Its pines stop at 240 m (the painted slopes carry the forest beyond),
+    which keeps it near the other worlds' frame time.
     Far things are hazed (`drawHaze`: one band of the sky's colour between the far and the near objects).
+  **2.19, the owner on 2026-12-16** (8 premium mock-ups of a car from behind on a wide road to a landmark: "you have to
+  follow our design patterns, our car"; "two sections in the themes, one static and one dynamic"; "change the background
+  on whatever layout I want"; "all the directions of the car"; "the car stays right in the middle of the road and it keeps
+  moving"; the mock-up's Bangladeshi flag "should be Pakistani flag"; the tyres turned at half speed):
+  - **Themes and layouts.** The Drive themes are no longer themes of their own: a **dynamic layout** is an arrangement
+    times a view of the car, key `dyn_<arrangement>_<pose>` (`ThemeStore.LAYOUTS`: arrangements `glass` = the 2.16
+    layout, `vista` = the mock-ups' layout; poses front, front2, side, rear, back: ten layouts), and its **background**
+    is one of 18 worlds (`ThemeStore.WORLDS`, the old world keys plus eight new) kept per layout in `bg_<layout>`
+    (`defaultWorld` if none). An old Drive theme key in prefs turns into `dyn_glass_<its 2.18 pose>` with that world
+    (`ThemeStore.theme`). The style (colours) of a dynamic layout is its world's palette (`ThemeStore.style(Context, theme)`,
+    which every page now calls). The 37 other themes are the **static** ones; since 2.19 a static theme can also have a
+    world behind it as a still picture (`MainActivity.addScenery`: the world drawn once by `Previews.still`, under a veil
+    of the theme's `cScreenTop`; its own background and `BackdropView` pattern make way).
+  - **Vista** (`activity_main_vista.xml`, the `VISTA` block of `layouts.py`): clock and date top left, a glass player
+    card under it, a glass list of the apps on the right (Android Auto, Bluetooth, Radio, YouTube, Equalizer, Apps), and
+    one glass bar at the bottom middle (Music, Themes, speed, compass icon, heading, Settings).
+  - **Themes page**: two sections, Static themes and Dynamic themes (pills). Each card has a picture button that opens
+    `BackgroundsActivity` (the 18 worlds, plus "Its own" for a static theme; a tap keeps it and puts the layout to use).
+    Dynamic previews are drawn by `SceneView.preview` with the car and a sketch of the layout's panels; `Previews`
+    keeps them in memory and on disk (cache folder `previews/<versionCode>-…`, older versions' files are deleted) and
+    draws them on one worker thread.
+  - **Eight landmark worlds** after the mock-ups: Faisal Mosque (`islamabad`), Badshahi Mosque, Pakistan Monument
+    (`monument`, with a Pakistani flag: dark green, a white band at the hoist, white crescent and star — never another
+    country's), Mazar-e-Quaid (`karachi`), Minar-e-Pakistan (`minar`), Swat (river valley), Bosphorus (bridge) and Blue
+    Mosque (`bluemosque`). The landmark is drawn into the background bitmap at the end of the road (`drawLandmark`,
+    a little beside the vanishing point so the car does not hide it), floodlit at night. All but Swat are
+    **boulevards** (`boulevard()`): a median with trees and the oncoming carriageway beyond it, lamps on the median.
+  - **Three lanes.** The car drives in the middle lane of three (`lane`/`lane2` dashed lines either side, edges
+    ±5.6 m, things on the near side pushed out by `nearShift`); traffic also overtakes in the same direction
+    (`tSame`, tail lamps towards us). Sunset Pass keeps its narrow road.
+  - Speed: roadside things further than 380 m (260 m on boulevards, 240 m in Sunset) are not drawn; road studs by the
+    camera are capped in size. Measured while driving on the emulator: 21 to 28 ms a frame.
 - `Reverse` — is the car reversing: the unit's own reverse setting if it has one (every setting with a reverse-like name
   is listed in the diary at start; one is followed only after it has been seen to change), else GPS (the direction the car
   faces is learnt while driving forward; moving off the opposite way after a stop, at 2–15 km/h, is reversing). Only the
@@ -194,8 +240,8 @@ Developer options on the unit: long-press **Settings** in this launcher.
 - `CompassActivity` — the big compass: the same dial at 520 dp, the heading in large letters, the Qibla
   bearing and "Turn left/right N°". Starts from the heading and position the home screen passes in, then
   listens to GPS (and the rotation sensor where there is one) itself. A tap on the dial or Back closes it.
-- `ThemesActivity` — theme cards with previews, a star and a delete button each, + mode pills and the
-  Settings pill. `SettingsActivity` — Car LCD's own settings (the home Settings tile still opens the unit's):
+- `ThemesActivity` — Static / Dynamic sections of cards with previews, a background, a star and a delete button each,
+  + mode pills and the Settings pill. `BackgroundsActivity` — the backgrounds of one theme or layout. `SettingsActivity` — Car LCD's own settings (the home Settings tile still opens the unit's):
   restore deleted themes, speed warning limit + chime, feature switches, phone hotspot, version/update check,
   Send report. `DriveActivity` — trip computer and last parked spot (a tap on the speed opens it; the speed's
   touch area is grown to 96x72 dp with a TouchDelegate). `Ui` — shared pills/headers for these code-built pages.
@@ -313,7 +359,7 @@ cars/parts/palettes/layouts, then previews.
   (car parts in every theme; an odd single-theme failure is usually timing, rerun that theme),
   `dpadwalk.py` (remote reachability), `unit.sh` (flaky-link adb).
   They use `$ADB` (default `adb`) and write screenshots to `$CARLCD_WORK` (default `/tmp/carlcd`).
-- Check every change in **all 37 themes x light and dark** for clipping, and with a remote (D-pad):
+- Check every change in **all 37 static themes and 10 dynamic layouts x light and dark** (with a few backgrounds) for clipping, and with a remote (D-pad):
   every control must be reachable and show a focus ring.
 - Things only the real unit can prove: radio/Android Auto/Bluetooth playback and station
   switching, the parking-light signal, GPS speed/heading, the physical Home button, remote hold.

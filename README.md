@@ -21,33 +21,42 @@ button is remapped, so nothing in the unit's own software is changed.
 - **The car** is a still image with moving parts:
   - tap the car: lights on / off; the automatic light cycle resumes after 10 seconds
   - tap the mirror: it folds back against the window / opens again
-  - while driving, the wheels turn in proportion to the speed
+  - while driving, the wheels turn in proportion to the speed (twice as fast since 2.19)
   - tap a tyre: the wheels spin (stop on a second tap, or after 10 seconds)
   - tap a fog lamp: the indicators flash, in the headlamps and on the mirror (stop on a second tap,
     or after 30 seconds)
 - Everything is reachable with a remote (arrow keys + OK).
 - Hold **Settings** to open Developer options.
 
-**Drive themes (2.15): animated**
-- Nine themes where the car drives along a road through a moving world, set in Pakistan since 2.17: **Motorway** (the
+**Dynamic themes (2.15, as layouts since 2.19): animated**
+- Since 2.19 the Themes page has two sections, **Static themes** and **Dynamic themes**. A dynamic theme is a
+  layout (**Glass**, or **Vista**: clock and player on the left, the apps in a list on the right, speed in a bar at the
+  bottom) with the car seen from one of five sides, ten in all, and you pick its background with the picture button
+  on its card. The backgrounds are the worlds below, plus eight since 2.19: **Faisal Mosque**, **Badshahi Mosque**,
+  **Pakistan Monument** (with the Pakistani flag), **Mazar-e-Quaid**, **Minar-e-Pakistan**, **Swat**, **Bosphorus**
+  and **Blue Mosque**, each with the landmark at the end of a wide boulevard and floodlit at night. A static theme can
+  have one of them behind it too, as a still picture. The car drives in the middle lane of three, with traffic
+  passing both ways.
+- Ten themes where the car drives along a road through a moving world, set in Pakistan since 2.17: **Motorway** (the
   M-2: eucalyptus rows, kikar trees, the Salt Range, green motorway signs), **Lahore** (shop signboards, a mosque and
   minarets on the skyline, rickshaws and buses), **Makran** (the coastal highway: the Arabian Sea, sandstone pillars,
   camels, kilometre stones), **Cholistan** (desert, kikar, camels, round mud huts, Derawar Fort), **Naran** (snowy
   deodars, tin-roofed houses, falling snow), **Karakoram** (brown mountains, snow peaks, the river, poplars, painted
   trucks), **Monsoon** (rain on the GT Road, wet road with reflections, lightning, rickshaws), **Hunza**
-  (apricot blossom, poplars, stone houses, snow peaks, falling petals) and **Neon** (synthwave grid, striped sun,
-  glowing palms).
+  (apricot blossom, poplars, stone houses, snow peaks, falling petals), **Neon** (synthwave grid, striped sun,
+  glowing palms) and, since 2.19, **Sunset Pass** (a narrow road into a mountain valley at sundown: the sun setting
+  between snow peaks lit orange, pine slopes, round boulders along the road; dusk, stars and fireflies at night).
 - The car is seen from five sides, from the owner's own photos (2.18; 2.17 had renders of a 3D scan): three-quarter
   front (Motorway, Hunza), three-quarter front from the road side (Naran), from the side (Lahore, Makran, Cholistan),
-  three-quarter rear (Karakoram, Monsoon) and straight behind, like a chase camera (Neon). The road under each is
+  three-quarter rear (Karakoram, Monsoon) and straight behind, like a chase camera (Neon, Sunset Pass). The road under each is
   drawn with the camera that took the photo; the wheels turn and the lamps light up at night. The car stands a little
-  further back on the road than in 2.16.
+  further back on the road than in 2.16, and since 2.19 in the middle of the screen.
 - Driving forward, the road markings, trees, lamps and oncoming traffic stream past the car at a pace that follows the
   GPS speed, the wheels turn (blurring at speed) and the car rocks gently on its springs. Since 2.16 the road itself
   moves too (joints, patches, studs, crossings, sand, snow, puddles, petals, with motion blur), the verges rush past,
   trees cast shadows across the road that pass over the car, the car bobs over the joints, and dust, snow or spray
-  flies up behind the wheels. The screen is laid out on glass: the clock on the scene, one capsule of controls, one
-  instrument panel and one dock for the player and the apps. Reversing, everything runs the other way, the
+  flies up behind the wheels. The screen is laid out on glass: the clock on the scene, one capsule of controls, a small
+  pill with the speed, compass and heading (2.19; a big panel before) and one dock for the player and the apps. Reversing, everything runs the other way, the
   reversing lights shine on the road behind and a reversing camera's guide lines and sensor waves appear, with an
   **R**. Parked, the road stands still and the world stays alive (clouds, birds, rain, snow, petals, fireflies).
 - Day and night versions (they follow the light / dark mode): at night the headlamps stay on and light the road,
@@ -57,7 +66,7 @@ button is remapped, so nothing in the unit's own software is changed.
 - Tap the scene (not the car) for a demo: drive, tap again: reverse, tap again: stop.
 
 **Themes page** (Themes button on Home and on the Apps page)
-- 46 themes, each with its own layout (the nine Drive themes share one, over their different worlds): Classic, Crimson, Ivory, Gold, Forest, Violet, Silver, Sky,
+- 37 static themes, each with its own layout (and, since 2.19, ten dynamic layouts, above): Classic, Crimson, Ivory, Gold, Forest, Violet, Silver, Sky,
   Noir, Amber, Nordic, Midnight, Mocha, Carbon, and since 2.11 ten after the world's best-loved
   interfaces: Glass, Halo, Nocturne, Wave, Lagoon, Trail, Tonal, Panorama, Dusk, Campfire (each with its
   own background pattern since 2.12).
