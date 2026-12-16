@@ -94,6 +94,20 @@ public class SettingsActivity extends AppCompatActivity {
             build();
         });
         themes.addView(restore, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56)));
+        if (RealPhotos.LIST.length > 0) {
+            // the Real backgrounds are other people's photographs, published under licences that ask for their names
+            TextView credits = Ui.pill(this, "Photo credits", false);
+            credits.setOnClickListener(v -> {
+                StringBuilder sb = new StringBuilder("The Real backgrounds are photographs from Wikimedia Commons, colour-graded "
+                        + "for Car LCD. A photo under CC BY-SA keeps that licence.\n");
+                for (String[] r : RealPhotos.LIST) sb.append("\n").append(r[1]).append(": ").append(r[3]).append("\n");
+                new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Photo credits").setMessage(sb)
+                        .setPositiveButton("OK", null).show();
+            });
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56));
+            cp.setMargins(0, dp(10), 0, 0);
+            themes.addView(credits, cp);
+        }
 
         // ---- driving
         LinearLayout drive = card(left, "Driving");

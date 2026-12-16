@@ -37,6 +37,10 @@ public class SceneView extends View {
 
     /** Theme key to world; -1 if the theme has no moving scene. */
     static int worldOf(String theme) {
+        if (ThemeStore.isReal(theme)) {                           // a real photo goes with one of the animated worlds
+            String base = ThemeStore.realBase(theme);
+            return base == null ? -1 : worldOf(base);
+        }
         switch (theme) {
             case "highway": return HIGHWAY;
             case "metro": return METRO;
@@ -113,6 +117,8 @@ public class SceneView extends View {
 
     // ---------- state ----------
     private final int world;
+    /** A real background (2.20): the photo's key (real_<place>); world is then the animated world that goes with it. */
+    private final String photoKey;
     private final boolean dark, front;
     private SceneView back;                 // for the front copy: the scene whose particles it shares
     private float F, X0, Y0, horizon;       // screen projection, set from where the car is
@@ -239,6 +245,7 @@ public class SceneView extends View {
     SceneView(Context c, AttributeSet a, String worldKey, String pose, boolean dark) {
         super(c, a);
         this.world = Math.max(0, worldOf(worldKey == null ? "highway" : worldKey));
+        this.photoKey = ThemeStore.isReal(worldKey) && worldOf(worldKey) >= 0 ? worldKey : null;
         this.dark = dark;
         setPose(pose);
         this.front = a != null && "front".equals(String.valueOf(getTag()));
@@ -575,9 +582,26 @@ public class SceneView extends View {
                         new Layer(T_PINE, 11f, 18f, 7f, 0.8f, 9f, 14f)};
                 break;
         }
+        if (photoKey != null) {
+            // a real photo stands for the sky, the far landscape and the landmark: no drawn clouds, sun, moon or stars,
+            // and only the near roadside things (lamps, kerbside trees and bushes), so the photo is not hidden
+            clN = 0; landmark = 0; stars = false; sun = false; sideA = 0f;
+            if (particles != P_RAIN) particles = P_NONE;           // no snow or petals falling over a summer photo
+            // (small things stay: lamps, posts, signs, bushes; no trees, stones, buildings or anything far away)
+            java.util.List<Layer> keep = new java.util.ArrayList<>();
+            for (Layer L : layers) {
+                if (L.type == T_BUILDING || L.type == T_HOUSE || L.type == T_MESA || L.type == T_HUT
+                        || Math.min(Math.abs(L.x0), Math.abs(L.x1)) >= 13f) continue;
+                boolean small = L.type == T_LAMP || L.type == T_POST || L.type == T_POLE || L.type == T_SIGN || L.type == T_BUSH
+                        || L.type == T_GLINT || L.type == T_KMSTONE;
+                if (small) keep.add(L);
+            }
+            layers = keep.toArray(new Layer[0]);
+        }
         // what the wheels throw up behind the car
         sprayColor = world == DUNES ? (d ? 0xFF6E5A4C : 0xFFEBD3AA) : world == KARAKORAM ? (d ? 0xFF5E544A : 0xFFD6C3A2)
                 : world == ALPINE ? (d ? 0xFFB8C4DA : 0xFFFFFFFF) : world == MONSOON ? (d ? 0xFF7E8A9C : 0xFFE6EDF5) : 0;
+        if (photoKey != null && world == ALPINE) sprayColor = 0;      // the photo's road is dry
         // seed the clouds and particles
         java.util.Random r = new java.util.Random(world * 7919L + (dark ? 1 : 0));
         for (int i = 0; i < clN; i++) { clX[i] = r.nextFloat(); clY[i] = 0.08f + r.nextFloat() * 0.5f; clS[i] = 0.6f + r.nextFloat() * 0.8f; }
@@ -723,13 +747,14 @@ public class SceneView extends View {
         q.setStyle(Paint.Style.FILL);
         q.setColorFilter(null);
         q.setColor(0xFFFFFFFF);          // the frames before leave their alpha on the paint, and a shader is drawn with it
+        java.util.Random r = new java.util.Random(world * 31L + 5);
+        if (!drawPhoto(c)) {
         // sky
         q.setColor(0xFFFFFFFF);
         q.setShader(world == SUNSET ? new LinearGradient(0, 0, 0, horizon, new int[]{skyTop, skyMid, skyLow, skyBot}, new float[]{0f, 0.42f, 0.74f, 1f}, Shader.TileMode.CLAMP)
                 : new LinearGradient(0, 0, 0, horizon, skyTop, skyBot, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, horizon + 2, q);
         q.setShader(null);
-        java.util.Random r = new java.util.Random(world * 31L + 5);
         if (stars) {
             for (int i = 0; i < 140; i++) {
                 float x = r.nextFloat() * w, y = r.nextFloat() * horizon * 0.85f, s = 0.6f + r.nextFloat() * 1.4f;
@@ -811,11 +836,12 @@ public class SceneView extends View {
                 fillGround(c, sideB, sideB + 1.2f, 40f, -6000f, side2Color);
             }
         }
+        }
         // shoulders and the road
         int shoulder = blend(road, groundNear, 0.55f);
         fillGround(c, roadFar - 0.9f, roadFar, 40f, -6000f, shoulder);
         fillGround(c, roadNear, roadNear + 0.9f, 40f, -6000f, shoulder);
-        if (world == ALPINE) {
+        if (world == ALPINE && photoKey == null) {
             fillGround(c, roadFar - 1.6f, roadFar - 0.3f, 40f, -6000f, snow);
             fillGround(c, roadNear + 0.3f, roadNear + 1.7f, 40f, -6000f, snow);
         }
@@ -838,6 +864,118 @@ public class SceneView extends View {
         q.setColor(0xFFFFFFFF); q.setShader(new LinearGradient(0, horizon - 30, 0, horizon + 40, 0, haze, Shader.TileMode.MIRROR));
         c.drawRect(0, horizon - 30, w, horizon + 40, q);
         q.setShader(null);
+    }
+
+    /**
+     * A real background (2.20): the photo stands where the sky, the far landscape and the landmark are drawn otherwise.
+     * Its landmark goes to the end of the road (across it in the side view), sized to run from near the top of the screen
+     * down to the horizon. Where that leaves the photo narrower than the screen, a blurred copy of it fills the sides and
+     * the photo's edges fade into it.
+     */
+    private boolean drawPhoto(Canvas c) {
+        if (photoKey == null) return false;
+        Bitmap ph = RealArt.load(getContext(), photoKey, dark);
+        if (ph == null) return false;
+        float[] g = ThemeStore.realGeo(photoKey, dark);
+        if (g == null) g = new float[]{0.1f, 0.85f, 0.5f};
+        float pw = ph.getWidth(), phh = ph.getHeight();
+        // the landmark from near the top of the screen down to the horizon; the sky above the road is short (a fifth to a
+        // third of the screen), so a photo whose landmark fills it is usually narrower than the screen
+        float s0 = w / pw, s1 = (horizon - 0.03f * h) / Math.max(0.05f, (g[1] - g[0]) * phh);
+        float s = Math.max(s0 * 0.3f, Math.min(s1, s0 * 1.5f));
+        float top = horizon - g[1] * phh * s, bottom = top + phh * s, pwS = pw * s;
+        float left = pwS >= w ? RealArt.clamp(roadEndX() - g[2] * pwS, w - pwS, 0)
+                : RealArt.clamp(roadEndX() - g[2] * pwS, 0, w - pwS);
+        int skyC = averageRow(ph, 1);
+        int groundC = averageRow(ph, Math.round(phh) - 2);
+        Paint q = p;
+        q.setShader(null);
+        q.setStyle(Paint.Style.FILL);
+        Paint fp = new Paint(Paint.FILTER_BITMAP_FLAG);
+        if (pwS < w || top > 0) {
+            // beyond the photo: the photo itself, much blurred and spread over the whole width (its sky, haze and land
+            // carry on), under the sky's own colour at the very top
+            q.setColor(skyC);
+            c.drawRect(0, 0, w, horizon + 2, q);
+            Bitmap small = blurred(ph);
+            float sb = Math.max(w / pw, s);
+            float tb = horizon - g[1] * phh * sb, lb = (w - pw * sb) * 0.5f;
+            c.drawBitmap(small, null, new RectF(lb, tb, lb + pw * sb, tb + phh * sb), fp);
+            small.recycle();
+        }
+        if (pwS < w) {
+            // the sharp photo, its sides fading into the blur
+            Bitmap layer = Bitmap.createBitmap(Math.round(pwS), Math.round(phh * s), Bitmap.Config.ARGB_8888);
+            Canvas lc = new Canvas(layer);
+            lc.drawBitmap(ph, null, new RectF(0, 0, layer.getWidth(), layer.getHeight()), fp);
+            Paint mask = new Paint();
+            mask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+            float fw = layer.getWidth() * 0.16f;
+            mask.setShader(new LinearGradient(0, 0, layer.getWidth(), 0, new int[]{0, 0xFF000000, 0xFF000000, 0},
+                    new float[]{0f, fw / layer.getWidth(), 1f - fw / layer.getWidth(), 1f}, Shader.TileMode.CLAMP));
+            lc.drawRect(0, 0, layer.getWidth(), layer.getHeight(), mask);
+            c.drawBitmap(layer, left, top, null);
+            layer.recycle();
+        } else {
+            c.drawBitmap(ph, null, new RectF(left, top, left + pwS, bottom), fp);
+        }
+        ph.recycle();
+        // below the photo the ground takes its colour, a little darker nearer the car, so the drawn road carries on from it
+        groundFar = groundC;
+        groundNear = blend(groundC, 0xFF000000, dark ? 0.35f : 0.22f);
+        float fade = Math.max(horizon, bottom - 0.12f * h);
+        q.setColor(0xFFFFFFFF);
+        q.setShader(new LinearGradient(0, fade, 0, bottom, groundC & 0x00FFFFFF, groundC, Shader.TileMode.CLAMP));
+        c.drawRect(0, fade, w, bottom, q);
+        q.setShader(new LinearGradient(0, bottom, 0, h, groundFar, groundNear, Shader.TileMode.CLAMP));
+        c.drawRect(0, bottom - 1, w, h, q);
+        q.setShader(null);
+        skyBot = skyC;
+        return true;
+    }
+
+    /** A small, softly blurred copy of a picture (an eighth of its size, three box blurs each way): no blocks when spread. */
+    private static Bitmap blurred(Bitmap src) {
+        int sw = Math.max(4, src.getWidth() / 8), sh = Math.max(4, src.getHeight() / 8);
+        Bitmap small = Bitmap.createScaledBitmap(src, sw, sh, true).copy(Bitmap.Config.ARGB_8888, true);
+        int[] a = new int[sw * sh], b = new int[sw * sh];
+        small.getPixels(a, 0, sw, 0, 0, sw, sh);
+        for (int pass = 0; pass < 3; pass++) {
+            box(a, b, sw, sh, 1, sw, 5);
+            box(b, a, sh, sw, sw, 1, 5);
+        }
+        small.setPixels(a, 0, sw, 0, 0, sw, sh);
+        return small;
+    }
+
+    /** One box blur along lines: n lines of len pixels, step between pixels, lineStep between lines, radius r. */
+    private static void box(int[] in, int[] out, int len, int n, int step, int lineStep, int r) {
+        for (int l = 0; l < n; l++) {
+            int base = l * lineStep;
+            int sr = 0, sg = 0, sb = 0;
+            for (int i = -r; i <= r; i++) {
+                int px = in[base + Math.max(0, Math.min(len - 1, i)) * step];
+                sr += (px >> 16) & 255; sg += (px >> 8) & 255; sb += px & 255;
+            }
+            int d = 2 * r + 1;
+            for (int i = 0; i < len; i++) {
+                out[base + i * step] = 0xFF000000 | ((sr / d) << 16) | ((sg / d) << 8) | (sb / d);
+                int add = in[base + Math.min(len - 1, i + r + 1) * step], sub = in[base + Math.max(0, i - r) * step];
+                sr += ((add >> 16) & 255) - ((sub >> 16) & 255);
+                sg += ((add >> 8) & 255) - ((sub >> 8) & 255);
+                sb += (add & 255) - (sub & 255);
+            }
+        }
+    }
+
+    private static int averageRow(Bitmap b, int y) {
+        long r = 0, g = 0, bl = 0;
+        int n = 0;
+        for (int x = 0; x < b.getWidth(); x += 4) {
+            int px = b.getPixel(x, Math.max(0, Math.min(b.getHeight() - 1, y)));
+            r += Color.red(px); g += Color.green(px); bl += Color.blue(px); n++;
+        }
+        return n == 0 ? 0xFF808080 : Color.rgb((int) (r / n), (int) (g / n), (int) (bl / n));
     }
 
     private static int blend(int a, int b, float t) {
@@ -2092,7 +2230,7 @@ public class SceneView extends View {
             float reach = L.type == T_GLINT ? 160f : Math.min(700f, F * Math.max(1f, L.h1) / 11f);
             // 2.19: things further off than this are a few pixels tall and cost as much to draw as near ones; the valley's
             // painted slopes (Sunset) and the landmark and skyline (boulevards) carry the distance
-            reach = Math.min(reach, world == SUNSET ? 240f : boulevard ? 260f : 380f);
+            reach = Math.min(reach, photoKey != null ? 170f : world == SUNSET ? 240f : boulevard ? 260f : 380f);
             long k0 = (long) Math.ceil((dist + zmin(reach, 60f)) / L.gap), k1 = (long) Math.floor((dist + zmax(reach, 60f)) / L.gap);
             for (long kk = k0; kk <= k1 && oN < MAXO; kk++) {
                 int k = (int) kk, salt = li * 101 + world * 7;
@@ -2149,7 +2287,7 @@ public class SceneView extends View {
         boolean hazed = false;
         for (int n = 0; n < oN; n++) {
             int i = oOrder[n];
-            if (!hazed && oDepth[i] < 45f) { drawHaze(c); hazed = true; }
+            if (!hazed && oDepth[i] < 45f) { if (photoKey == null) drawHaze(c); hazed = true; }
             if (oHide[i]) continue;
             float x = oX[i], y = oY[i], k = oK[i], ht = oH[i];
             int s = oSeed[i];
@@ -2189,7 +2327,7 @@ public class SceneView extends View {
                 }
             }
         }
-        if (!hazed) drawHaze(c);
+        if (!hazed && photoKey == null) drawHaze(c);
     }
 
     /** The air between here and the distance: a band of the sky's own colour over the far things, thickest at the horizon. */

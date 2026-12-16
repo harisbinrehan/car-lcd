@@ -11,7 +11,7 @@ import java.io.FileOutputStream;
 
 /**
  * Pictures of scenes drawn in code (the dynamic layouts' and backgrounds' previews, and the scenery behind a static
- * theme), made once: kept in memory while the app runs and on disk until the next version, so the unit's slow chip
+ * theme), made once: kept in memory while the app runs and on disk until the app is next installed, so the unit's slow chip
  * draws each one only once. Drawn off the main thread, one at a time.
  */
 final class Previews {
@@ -42,9 +42,21 @@ final class Previews {
         });
     }
 
+    /** Pictures are kept until the app is installed again (a new version, or the same one reinstalled). */
+    private static String stamp;
+
+    private static String stamp(Context app) {
+        if (stamp == null) {
+            try { stamp = Long.toString(app.getPackageManager().getPackageInfo(app.getPackageName(), 0).lastUpdateTime, 36); }
+            catch (Exception e) { stamp = Integer.toString(BuildConfig.VERSION_CODE); }
+        }
+        return stamp;
+    }
+
     private static Bitmap load(Context app, String id, Maker maker) {
         File dir = new File(app.getCacheDir(), "previews");
-        File f = new File(dir, BuildConfig.VERSION_CODE + "-" + id.replaceAll("[^A-Za-z0-9_.-]", "_") + ".webp");
+        String stamp = stamp(app);
+        File f = new File(dir, stamp + "-" + id.replaceAll("[^A-Za-z0-9_.-]", "_") + ".webp");
         if (f.exists()) {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inPreferredConfig = Bitmap.Config.RGB_565;
@@ -56,8 +68,8 @@ final class Previews {
         catch (Throwable e) { Diag.err("previews", "draw " + id, e); return null; }
         try {
             if (!dir.isDirectory()) dir.mkdirs();
-            File[] old = dir.listFiles();      // pictures of an earlier version are not used again
-            if (old != null) for (File o : old) if (!o.getName().startsWith(BuildConfig.VERSION_CODE + "-")) o.delete();
+            File[] old = dir.listFiles();      // pictures of an earlier install are not used again
+            if (old != null) for (File o : old) if (!o.getName().startsWith(stamp + "-")) o.delete();
             try (FileOutputStream out = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.WEBP, 88, out); }
         } catch (Exception e) { Diag.err("previews", "save " + id, e); }
         return b;
@@ -73,6 +85,7 @@ final class Previews {
     /** A background on its own: the scenery a static theme shows behind its layout. */
     static void still(ImageView v, Context c, String world, boolean dark, int w, int h) {
         show(v, c, "still-" + world + (dark ? "-d-" : "-l-") + w + "x" + h,
-                () -> SceneView.preview(c.getApplicationContext(), world, "back", null, dark, w, h, false));
+                () -> ThemeStore.isReal(world) ? RealArt.still(c.getApplicationContext(), world, dark, w, h)      // the photo itself
+                        : SceneView.preview(c.getApplicationContext(), world, "back", null, dark, w, h, false));
     }
 }

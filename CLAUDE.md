@@ -220,6 +220,26 @@ Developer options on the unit: long-press **Settings** in this launcher.
     (`tSame`, tail lamps towards us). Sunset Pass keeps its narrow road.
   - Speed: roadside things further than 380 m (260 m on boulevards, 240 m in Sunset) are not drawn; road studs by the
     camera are capped in size. Measured while driving on the emulator: 21 to 28 ms a frame.
+  **2.20, the owner on 2026-12-16:** "In the backgrounds ... add a new section ... current one as animated and new one as
+  real ... the real images ... like real faisal mosque badshahi mosque and so on" (they allowed fetching the photos).
+  - `BackgroundsActivity` has two sections, Animated (`ThemeStore.WORLDS`) and Real (`ThemeStore.realWorlds`: keys
+    `real_<place>`, from the generated `RealPhotos.java`). A real key is a background like any other (`bg_<layout>`);
+    `ThemeStore.realBase` gives the animated world that goes with it (its road, roadside things, traffic, colours:
+    `SceneView.worldOf` and `ThemeStore.style` use that world).
+  - In `SceneView` a photo replaces the sky, far landscape and landmark (`drawPhoto`): sized so the landmark runs from
+    near the top of the screen to the horizon (`RealPhotos.GEO`: its top, base and centre, by day and by night), placed
+    at the end of the road; where that is narrower than the screen a blurred copy (`blurred`: an eighth of the size,
+    box-blurred) fills the sides and the photo's edges fade into it; below, the ground takes the photo's colour. Over a
+    photo the scene drops clouds, sun, stars, falling snow or petals, trees, stones, buildings and anything beyond 170 m
+    (`setupWorld`), so only the road, lamps, posts, bushes and traffic move. A static theme shows `RealArt.still`.
+  - Photos: freely licensed only (CC BY, CC BY-SA, CC0, public domain; never NC/ND; `real.py` refuses others), each
+    credited (day and night photo) in Car LCD settings › Photo credits and in the README. "Fitted to the themes" is
+    colour grading only, nothing painted in; a night photo is used where Commons has a good one (Faisal Mosque,
+    Monument, Mazar, Minar, Bosphorus, Derawar), else night is made from the day photo (`make_night`: dark, cool, a
+    soft-blended deep sky with stars, a warm floodlight on the landmark). 1024 px wide, each under 95 KB (day) / 65 KB
+    (night): 1.6 MB for all 28. commons.wikimedia.org does not resolve on this Mac; `en.wikipedia.org`'s API (the
+    photos used on each place's article) and `upload.wikimedia.org` do.
+  - `Previews` keeps its pictures until the app is installed again (`lastUpdateTime`), not just until a new version.
 - `Reverse` — is the car reversing: the unit's own reverse setting if it has one (every setting with a reverse-like name
   is listed in the diary at start; one is followed only after it has been seen to change), else GPS (the direction the car
   faces is learnt while driving forward; moving off the opposite way after a stop, at 2–15 km/h, is reversing). Only the
@@ -341,6 +361,8 @@ overlays and theme previews live in `drawable-nodpi/` (dark previews in `drawabl
 - `parts.py <res> <javaDir>` → `wheel_f/r`, `mirror`, `mirrorlit`, `mirrorbg`, `blink` overlays + `CarParts.java`.
   Indicators are the lamp's own pixels turned amber, not painted blobs; the fog lamps do not flash.
 - `poses.py <res> <javaDir>` → the Drive themes' other views of the car from the owner's photos (see 2.17 above) and `CarPoses.java`.
+- `real.py <res> <javaDir> <photoDir>` → the Real backgrounds (2.20) from `real.json`: `real_<place>.webp` / `_n.webp`,
+  `RealPhotos.java` and the README's credits. `real_fetch.py <photoDir>` downloads the photos first (kept outside the repo).
 - `layouts.py <res>` → `activity_main_<theme>.xml` for 36 themes and the stage block of the classic `activity_main.xml`.
   Icon-only buttons (`mini`) are 60 dp to touch; Now Playing uses 72 dp previous/next and an 84 dp play.
 Theme previews (except the Drive themes', drawn in code) are screenshots of the real screens from the emulator (`sweep.sh light|dark <themes>`, then

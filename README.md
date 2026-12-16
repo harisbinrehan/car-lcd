@@ -37,6 +37,14 @@ button is remapped, so nothing in the unit's own software is changed.
   and **Blue Mosque**, each with the landmark at the end of a wide boulevard and floodlit at night. A static theme can
   have one of them behind it too, as a still picture. The car drives in the middle lane of three, with traffic
   passing both ways.
+- Since 2.20 the Background page has two sections: **Animated** (the scenes drawn in the app, above) and **Real**
+  (photographs of the real places): Faisal Mosque, Badshahi Mosque, Pakistan Monument, Mazar-e-Quaid,
+  Minar-e-Pakistan, Swat, Bosphorus, Blue Mosque, Derawar Fort, Hunza, Lake Saiful Muluk, Attabad Lake, the Princess
+  of Hope (Makran) and the Salt Range. In a dynamic layout the photo stands at the end of the road while the road,
+  lamps and traffic move under the car; behind a static theme it fills the screen. By night a real night photo of the
+  place where there is one, otherwise the day photo darkened with stars and the landmark floodlit. The photos are
+  freely licensed ones from Wikimedia Commons, only colour-graded (nothing added or painted in); their authors are
+  listed under **Photo credits** below and in Car LCD settings.
 - Ten themes where the car drives along a road through a moving world, set in Pakistan since 2.17: **Motorway** (the
   M-2: eucalyptus rows, kikar trees, the Salt Range, green motorway signs), **Lahore** (shop signboards, a mosque and
   minarets on the skyline, rickshaws and buses), **Makran** (the coastal highway: the Arabian Sea, sandstone pillars,
@@ -160,5 +168,31 @@ python3 layouts.py ../../app/src/main/res       # all theme layouts
 python3 scene_fit.py                            # the Drive themes' camera (only if the car picture changes)
 python3 poses.py ../../app/src/main/res ../../app/src/main/java/com/harislcd/launcher   # the other views of the car (photos)
 ```
+The Real backgrounds (2.20) come from photos listed in `tools/gen/real.json` (with their credits); the originals stay
+outside the repo:
+```sh
+python3 real_fetch.py <photoFolder>              # download them (Wikimedia's 1920 px copies)
+python3 real.py ../../app/src/main/res ../../app/src/main/java/com/harislcd/launcher <photoFolder>
+```
 `tools/test/` holds the emulator test scripts (theme sweep, car tap test, remote walk). Set `ADB`
 to your adb binary (default `adb`); screenshots go to `CARLCD_WORK` (default `/tmp/carlcd`).
+
+## Photo credits
+The Real backgrounds are photographs from Wikimedia Commons, colour-graded for Car LCD (and, where no night photo was
+used, darkened into a night version). Each keeps its licence: the graded copies of CC BY-SA photos are CC BY-SA too.
+<!-- real-credits -->
+- **Faisal Mosque**: [Ali Mujtaba WLM2015 FAISAL MOSQUE m 10.jpg](https://commons.wikimedia.org/wiki/File:Ali_Mujtaba_WLM2015_FAISAL_MOSQUE_m_10.jpg) by Ali Mujtaba, CC BY-SA 4.0; at night [Faisal Mosque islamabad 17.jpg](https://commons.wikimedia.org/wiki/File:Faisal_Mosque_islamabad_17.jpg) by Fawad4real, CC BY-SA 4.0
+- **Badshahi Mosque**: [Badshahi Mosque front picture.jpg](https://commons.wikimedia.org/wiki/File:Badshahi_Mosque_front_picture.jpg) by Romero Maia, CC BY-SA 4.0
+- **Pakistan Monument**: [Blue Hour at Pakistan Monument.jpg](https://commons.wikimedia.org/wiki/File:Blue_Hour_at_Pakistan_Monument.jpg) by Muhammad Ashar, CC BY-SA 4.0; at night [Pakistan Monument Islamabadd.jpg](https://commons.wikimedia.org/wiki/File:Pakistan_Monument_Islamabadd.jpg) by King Eliot, CC BY-SA 4.0
+- **Mazar-e-Quaid**: [Mausoleum of the Quaid-e-Azam Muhammad Ali Jinnah medium View.JPG](https://commons.wikimedia.org/wiki/File:Mausoleum_of_the_Quaid-e-Azam_Muhammad_Ali_Jinnah_medium_View.JPG) by MunawarAhmed7, CC BY-SA 4.0; at night [Mazar View at night.JPG](https://commons.wikimedia.org/wiki/File:Mazar_View_at_night.JPG) by Besal1966, CC BY-SA 4.0
+- **Minar-e-Pakistan**: [Minar-e-Pakistan Damn cruze DSC 0127a.jpg](https://commons.wikimedia.org/wiki/File:Minar-e-Pakistan_Damn_cruze_DSC_0127a.jpg) by Shahzaib Damn Cruze, CC BY-SA 4.0; at night [The Minar-e-Pakistan.jpg](https://commons.wikimedia.org/wiki/File:The_Minar-e-Pakistan.jpg) by Ammar Ejaz, CC BY-SA 3.0
+- **Swat**: [Kalam, Swat (Pakistan).jpg](https://commons.wikimedia.org/wiki/File:Kalam,_Swat_(Pakistan).jpg) by Muhammad Akram Attari, CC BY-SA 4.0
+- **Bosphorus**: [The First Bosphorus Bridge (1973) in Istanbul.jpg](https://commons.wikimedia.org/wiki/File:The_First_Bosphorus_Bridge_(1973)_in_Istanbul.jpg) by Huseyinakbas63, CC BY 4.0; at night [Bosphorus Bridge (1973) in Istanbul.jpg](https://commons.wikimedia.org/wiki/File:Bosphorus_Bridge_(1973)_in_Istanbul.jpg) by Huseyinakbas63, CC BY 4.0
+- **Blue Mosque**: [Exterior of Sultan Ahmed I Mosque, (old name P1020390.jpg).jpg](https://commons.wikimedia.org/wiki/File:Exterior_of_Sultan_Ahmed_I_Mosque,_(old_name_P1020390.jpg).jpg) by Bigdaddy1204 at English Wikipedia, Public domain
+- **Derawar Fort**: [Derawar Fort, Bahawalpur I.jpg](https://commons.wikimedia.org/wiki/File:Derawar_Fort,_Bahawalpur_I.jpg) by Fassifarooq, CC BY-SA 4.0; at night [Derawar Fort at Blue Hour by M Ali Mir 03.jpg](https://commons.wikimedia.org/wiki/File:Derawar_Fort_at_Blue_Hour_by_M_Ali_Mir_03.jpg) by Thealimir, CC BY-SA 3.0
+- **Hunza**: [Hunza Valley HDR.jpg](https://commons.wikimedia.org/wiki/File:Hunza_Valley_HDR.jpg) by FaizanAhmad, CC BY-SA 3.0
+- **Lake Saiful Muluk**: [Lake-Saiful-Malook.jpg](https://commons.wikimedia.org/wiki/File:Lake-Saiful-Malook.jpg) by Syednaveedanjum, CC BY-SA 4.0
+- **Attabad Lake**: [Attabad Lake In autumn.png](https://commons.wikimedia.org/wiki/File:Attabad_Lake_In_autumn.png) by Mr.KhalidJawed, CC0
+- **Princess of Hope**: [Princes of Hope, Hingol National Park, Pakistan.jpg](https://commons.wikimedia.org/wiki/File:Princes_of_Hope,_Hingol_National_Park,_Pakistan.jpg) by Furqanlw, CC BY-SA 4.0
+- **Salt Range**: [M2-Motorway.jpg](https://commons.wikimedia.org/wiki/File:M2-Motorway.jpg) by Fazeela Jamil, CC BY-SA 4.0
+<!-- /real-credits -->
