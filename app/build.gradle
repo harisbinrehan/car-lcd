@@ -23,8 +23,8 @@ android {
         applicationId "com.harislcd.launcher"
         minSdk 24
         targetSdk 33
-        versionCode 23
-        versionName "2.20"
+        versionCode 24
+        versionName "2.21"
         buildConfigField 'String', 'REPORT_KEY', "\"${reportKey}\""
     }
 
