@@ -82,21 +82,17 @@ final class ThemeStore {
             {"bluemosque", "Blue Mosque"},
     };
 
-    /** How the dynamic layouts arrange the screen: Glass (2.16) and Vista (2.19, after the owner's picture). */
-    static final String[][] ARRANGEMENTS = {{"glass", "Glass"}, {"vista", "Vista"}};
-
     /**
-     * The sides the car is seen from (CarPoses): "front" the studio picture (three-quarter front, from the kerb side);
-     * the owner's photos: "front2" three-quarter front from the road side, "side", "rear" three-quarter rear from the
-     * road side, "back" straight behind.
+     * The dynamic layouts, key "dyn_glass_<side of the car>". Since 2.21 only two (the owner on 2026-12-16: "Just keep
+     * the Glass Front and Glass behind layouts"): "front" the studio picture (three-quarter front), "back" the owner's
+     * photo from straight behind, a chase camera. 2.19 and 2.20 had ten (Glass and Vista, five sides each); a saved
+     * one of those becomes the nearer of these two (theme()).
      */
-    static final String[][] POSES = {{"front", "Front"}, {"front2", "Front left"}, {"side", "Side"}, {"rear", "Rear"}, {"back", "Behind"}};
+    static final String[][] LAYOUTS = {{"dyn_glass_front", "Glass · Front"}, {"dyn_glass_back", "Glass · Behind"}};
 
-    /** The dynamic layouts: every arrangement with every side of the car, key "dyn_<arrangement>_<pose>". */
-    static final String[][] LAYOUTS = new String[ARRANGEMENTS.length * POSES.length][];
-    static {
-        int i = 0;
-        for (String[] a : ARRANGEMENTS) for (String[] p : POSES) LAYOUTS[i++] = new String[]{"dyn_" + a[0] + "_" + p[0], a[1] + " · " + p[1]};
+    /** The layout a 2.19 / 2.20 one turns into: the views from behind the car go to Behind, the others to Front. */
+    private static String nearestLayout(String old) {
+        return old.endsWith("_rear") || old.endsWith("_back") ? "dyn_glass_back" : "dyn_glass_front";
     }
 
     /** The dynamic layouts (2.15 "Drive themes"): the world moves past the car with the GPS speed (SceneView). */
@@ -146,35 +142,21 @@ final class ThemeStore {
         return isDrive(theme) ? theme.substring(theme.lastIndexOf('_') + 1) : "front";
     }
 
-    static String arrangement(String theme) {
-        return isDrive(theme) ? theme.substring(4, theme.lastIndexOf('_')) : "";
-    }
-
-    /** The side of the car each 2.15 to 2.18 Drive theme showed: an old saved theme becomes that layout. */
-    private static String oldPose(String world) {
+    /** The view each 2.15 to 2.18 Drive theme showed, as one of the two layouts kept: an old saved theme becomes that layout. */
+    private static String oldLayout(String world) {
         switch (world) {
-            case "metro": case "dunes": case "coast": return "side";
-            case "karakoram": case "monsoon": return "rear";
-            case "neon": case "sunset": return "back";
-            case "alpine": return "front2";
-            default: return "front";
+            case "karakoram": case "monsoon": case "neon": case "sunset": return "dyn_glass_back";
+            default: return "dyn_glass_front";
         }
     }
 
-    /** A dynamic layout's background until one is chosen. */
-    private static String defaultWorld(String layout) {
-        switch (layout) {
-            case "dyn_glass_front2": return "alpine";
-            case "dyn_glass_side": return "metro";
-            case "dyn_glass_rear": return "karakoram";
-            case "dyn_glass_back": return "sunset";
-            case "dyn_vista_front": return "karachi";
-            case "dyn_vista_front2": return "swat";
-            case "dyn_vista_side": return "badshahi";
-            case "dyn_vista_rear": return "minar";
-            case "dyn_vista_back": return "islamabad";
-            default: return "highway";
-        }
+    /** A dynamic layout's background until one is chosen: a real photo (2.21: "real should be by default"). */
+    private static String defaultWorld(Context c, String layout) {
+        String want = "dyn_glass_back".equals(layout) ? "real_monument" : "real_faisal";
+        if (c.getResources().getIdentifier(want, "drawable", c.getPackageName()) != 0) return want;
+        java.util.List<String[]> real = realWorlds(c);
+        if (!real.isEmpty()) return real.get(0)[0];
+        return "dyn_glass_back".equals(layout) ? "sunset" : "islamabad";
     }
 
     /**
@@ -183,8 +165,8 @@ final class ThemeStore {
      */
     static String background(Context c, String layout) {
         String b = prefs(c).getString("bg_" + layout, null);
-        if (b != null && !isWorld(b)) b = null;
-        return b == null && isDrive(layout) ? defaultWorld(layout) : b;
+        if (b != null && (!isWorld(b) || isReal(b) && c.getResources().getIdentifier(b, "drawable", c.getPackageName()) == 0)) b = null;
+        return b == null && isDrive(layout) ? defaultWorld(c, layout) : b;
     }
 
     static void saveBackground(Context c, String layout, String world) {
@@ -219,8 +201,15 @@ final class ThemeStore {
             return "classic";
         }
         if (isWorld(t) && !isReal(t)) {         // a 2.15 to 2.18 Drive theme: its side of the car, its world behind
-            String l = "dyn_glass_" + oldPose(t);
+            String l = oldLayout(t);
             saveBackground(c, l, t);
+            prefs(c).edit().putString("theme", l).apply();
+            return l;
+        }
+        if (isDrive(t) && label(t) == null) {   // a 2.19 / 2.20 layout that is gone: the nearer one, with its background
+            String l = nearestLayout(t);
+            String bg = prefs(c).getString("bg_" + t, null);
+            if (bg != null && prefs(c).getString("bg_" + l, null) == null) saveBackground(c, l, bg);
             prefs(c).edit().putString("theme", l).apply();
             return l;
         }
@@ -378,7 +367,7 @@ final class ThemeStore {
 
     /** Each theme has its own arrangement of the same apps and widgets. */
     static int layout(String theme) {
-        if (isDrive(theme)) return "vista".equals(arrangement(theme)) ? R.layout.activity_main_vista : R.layout.activity_main_drive;
+        if (isDrive(theme)) return R.layout.activity_main_drive;
         switch (theme) {
             case "crimson": return R.layout.activity_main_crimson;
             case "ivory": return R.layout.activity_main_ivory;

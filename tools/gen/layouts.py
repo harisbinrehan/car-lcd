@@ -530,26 +530,6 @@ dcar=f'<com.harislcd.launcher.CarView android:id="@+id/car_view" android:layout_
 open(f"{R}/layout/activity_main_drive.xml","w").write('<?xml version="1.0" encoding="utf-8"?>\n'+F([scene,dcar,front,
      F([dtop,dchip,dinst,dbottom],h="match_parent",extra='android:padding="18dp"')],h="match_parent",extra=f'{NS} android:background="@drawable/screen_bg"'))
 
-# VISTA (2.19, after the owner's picture of premium screens): the same scene and car; the player on a glass card at the
-# left, the apps as a glass list at the right and the speed in a glass bar along the bottom, like a car's own display.
-vwx=L([wmini()],w="wrap_content",h="60dp",extra='android:background="@drawable/glass_pill_bg" android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="20dp" android:layout_gravity="top|end"')
-vart=F([I("ic_music",40,id="np_art",extra=GC)],w="92dp",h="92dp",extra='android:background="@drawable/tile_bg"')
-vnp=L([vart,nptv("np_title","Nothing playing",20,"cFg",f'{MED} {mt(12)} {MARQ}'),nptv("np_sub","Tap play to start",15,"cMuted",mt(4)),
-       L([npbtn("np_prev","ic_prev",64),npplay(76),npbtn("np_next","ic_next",64)],w="wrap_content",extra=f'android:gravity="center_vertical" {mt(10)}')],
-      "vertical",w="292dp",id="np_root",extra=f'{GLASS} android:layout_gravity="top|start" android:layout_marginTop="112dp" android:padding="18dp" android:clickable="true" android:focusable="false"')
-def vrow(k):
-    i,ic,lb=A[k]
-    return L([I(ic,28),T(lb,17,extra=f'{ms(16)} {MED} android:maxLines="1"')],h="54dp",id=i,extra=f'android:gravity="center_vertical" android:paddingStart="16dp" android:background="{BL}" {CLICK}')
-vapps=L([vrow(k) for k in ["aa","bt","radio","yt","eq","apps"]],"vertical",w="250dp",
-        extra=f'{GLASS} android:layout_gravity="top|end" android:layout_marginTop="88dp" android:padding="10dp"')
-vbar=L([mini("music"),mini("theme"),V("1dp","34dp","?attr/cHair",'android:layout_marginStart="10dp" android:layout_marginEnd="22dp"'),
-        L(speed(36,14),w="wrap_content",extra='android:gravity="bottom"'),
-        V("1dp","34dp","?attr/cHair",'android:layout_marginStart="22dp" android:layout_marginEnd="6dp"'),compass(60),hrow(18,13,ms(2)),
-        V("1dp","34dp","?attr/cHair",'android:layout_marginStart="14dp" android:layout_marginEnd="6dp"'),mini("set")],w="wrap_content",h="76dp",
-       extra='android:background="@drawable/glass_pill_bg" android:layout_gravity="bottom|center_horizontal" android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="14dp"')
-open(f"{R}/layout/activity_main_vista.xml","w").write('<?xml version="1.0" encoding="utf-8"?>\n'+F([scene,dcar,front,
-     F([dtop,vwx,vnp,vapps,vbar],h="match_parent",extra='android:padding="18dp"')],h="match_parent",extra=f'{NS} android:background="@drawable/screen_bg"'))
-
 w,h=SZ["classic"]
 a=c.index("            <!-- STAGE"); b=c.index("            <!-- RIGHT COLUMN -->")
 strip=np(w="match_parent",h="96dp",wt=False,bg="@drawable/card_focus_bg",extra='android:layout_gravity="bottom" android:paddingStart="14dp" android:paddingEnd="8dp"')

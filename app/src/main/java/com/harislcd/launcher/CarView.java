@@ -535,6 +535,9 @@ public class CarView extends View {
         else { lightsManual = false; fadeLights(0f, () -> { if (!lightsManual && isAttachedToWindow()) lightCycle.start(); }); }
     }
 
+    /** How far the headlamps are on: 0 off, 1 fully on (the scene's beam on the road follows it). */
+    float lights() { return lightAlpha; }
+
     public void toggleWheels() {
         removeCallbacks(stopWheels);
         spinning = !spinning;

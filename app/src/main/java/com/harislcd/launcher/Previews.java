@@ -77,9 +77,9 @@ final class Previews {
 
     /** A dynamic layout as it looks with a background. */
     static void layout(ImageView v, Context c, String layout, String world, boolean dark) {
-        String pose = ThemeStore.carPose(layout), arr = ThemeStore.arrangement(layout);
-        show(v, c, "lay-" + arr + "-" + pose + "-" + world + (dark ? "-d" : "-l"),
-                () -> SceneView.preview(c.getApplicationContext(), world, pose, arr, dark, 480, 243, true));
+        String pose = ThemeStore.carPose(layout);
+        show(v, c, "lay-" + pose + "-" + world + (dark ? "-d" : "-l"),
+                () -> SceneView.preview(c.getApplicationContext(), world, pose, "glass", dark, 480, 243, true));
     }
 
     /** A background on its own: the scenery a static theme shows behind its layout. */

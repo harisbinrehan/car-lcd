@@ -16,8 +16,9 @@ import androidx.appcompat.app.AppCompatActivity;
 
 /**
  * The Themes page, in two sections since 2.19 (the owner: "one static and one dynamic"): the static themes (each its
- * own layout and background) and the dynamic layouts (a world moving past the car, every arrangement with every side of
- * the car). Every card has a background button (a scenery for a static theme, the world for a dynamic layout), a star
+ * own layout and background) and the dynamic layouts (a world moving past the car; since 2.21 only Glass · Front and
+ * Glass · Behind, two to a row). A tap on a dynamic layout opens its backgrounds (the owner: "clicking that should open
+ * the backgrounds page"); a static theme's card has a background button for a scenery behind it. Every card has a star
  * (favourites come first) and a delete button; deleted ones come back with "Restore deleted themes" in Settings. The
  * theme in use cannot be deleted. At the top: the light / dark / auto / sun switch and the way to Car LCD's settings.
  */
@@ -122,7 +123,7 @@ public class ThemesActivity extends AppCompatActivity {
     }
 
     private void setHint(TextView hint) {
-        hint.setText(dynamic ? "The world moves past your car as you drive. Tap a layout; the picture button changes its background."
+        hint.setText(dynamic ? "The world moves past your car as you drive. Tap a layout to choose its background."
                 : "Each theme has its own layout. The picture button puts a scenery behind it.");
     }
 
@@ -152,9 +153,10 @@ public class ThemesActivity extends AppCompatActivity {
         View toFocus = null;
 
         LinearLayout row = null;
+        int perRow = dynamic ? 2 : PER_ROW;          // the two layouts get big cards
         for (int i = 0; i < shown.size(); i++) {
             final String[] t = shown.get(i);
-            if (i % PER_ROW == 0) {
+            if (i % perRow == 0) {
                 row = new LinearLayout(this);
                 list.addView(row);
             }
@@ -177,7 +179,7 @@ public class ThemesActivity extends AppCompatActivity {
                 int res = getResources().getIdentifier("preview_" + t[0], "drawable", getPackageName());
                 if (res != 0) preview.setImageResource(res);
             }
-            tile.addView(preview, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(140)));
+            tile.addView(preview, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(dynamic ? 300 : 140)));
 
             LinearLayout bar = new LinearLayout(this);
             bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -211,11 +213,12 @@ public class ThemesActivity extends AppCompatActivity {
             }
             bar.addView(names, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-            ImageView pic = Ui.iconButton(this, R.drawable.ic_wallpaper, "Background of " + t[1]);
-            if (sub != null && !dynamic) pic.setColorFilter(accent);      // a static theme with a scenery behind it
-            pic.setOnClickListener(v -> startActivityForResult(new Intent(this, BackgroundsActivity.class)
-                    .putExtra(BackgroundsActivity.LAYOUT, t[0]), PICK_BACKGROUND));
-            bar.addView(pic, new LinearLayout.LayoutParams(dp(54), dp(56)));
+            if (!dynamic) {                                  // a dynamic layout's card itself opens its backgrounds
+                ImageView pic = Ui.iconButton(this, R.drawable.ic_wallpaper, "Background of " + t[1]);
+                if (sub != null) pic.setColorFilter(accent);          // a static theme with a scenery behind it
+                pic.setOnClickListener(v -> openBackgrounds(t[0]));
+                bar.addView(pic, new LinearLayout.LayoutParams(dp(54), dp(56)));
+            }
 
             ImageView star = Ui.iconButton(this, fav ? R.drawable.ic_star : R.drawable.ic_star_border,
                     fav ? "Remove " + t[1] + " from favourites" : "Add " + t[1] + " to favourites");
@@ -233,6 +236,7 @@ public class ThemesActivity extends AppCompatActivity {
             tile.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(62)));
 
             tile.setOnClickListener(v -> {
+                if (dynamic) { openBackgrounds(t[0]); return; }   // the background chosen there puts the layout to use
                 Diag.log("themes", "theme " + t[0]);
                 ThemeStore.saveTheme(this, t[0]);
                 finish();   // the home screen rebuilds itself with the new theme when it comes back
@@ -243,7 +247,7 @@ public class ThemesActivity extends AppCompatActivity {
             }
         }
         // a last row that is not full gets empty places, so its cards stay the size of the others
-        for (int i = shown.size(); row != null && i % PER_ROW != 0; i++) {
+        for (int i = shown.size(); row != null && i % perRow != 0; i++) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, 1f);
             lp.setMargins(dp(6), dp(7), dp(6), dp(7));
             row.addView(new View(this), lp);
@@ -256,6 +260,11 @@ public class ThemesActivity extends AppCompatActivity {
             list.addView(note);
         }
         if (toFocus != null) toFocus.requestFocus();
+    }
+
+    private void openBackgrounds(String layout) {
+        Diag.log("themes", "backgrounds of " + layout);
+        startActivityForResult(new Intent(this, BackgroundsActivity.class).putExtra(BackgroundsActivity.LAYOUT, layout), PICK_BACKGROUND);
     }
 
     private void confirmDelete(String[] t) {

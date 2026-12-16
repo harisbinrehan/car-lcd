@@ -27,7 +27,7 @@ import carlib
 RES, JAVA, SRC = sys.argv[1], sys.argv[2], os.path.expanduser(sys.argv[3]) if len(sys.argv) > 3 else None
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPEC = json.load(open(os.environ.get("REAL_SPEC") or os.path.join(HERE, "real.json")))   # REAL_SPEC: a trial list
-OUT_W = 1024                                     # the scene shows them smaller than the screen; a still is scaled up a little
+OUT_W = 1280      # the unit's screen width: the scene shows a photo exactly this wide, so every pixel is its own (HD, 2.21)
 OK_LICENCES = ("CC BY", "CC0", "Public domain", "PD")
 
 
@@ -115,11 +115,11 @@ def make_night(a, p, g):
 
 
 def save(a, name, budget):
-    """WebP, at the best quality that keeps it under budget bytes (not below 48): the update reaches the car at ~9 KB/s."""
+    """WebP, at the best quality that keeps it under budget bytes (not below 70, so it stays sharp; HD since 2.21)."""
     img = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
     path = os.path.join(RES, "drawable-nodpi", name)
     if os.path.exists(path + ".png"): os.remove(path + ".png")
-    for q in range(76, 45, -4):
+    for q in range(90, 69, -4):
         img.save(path + ".webp", "WEBP", quality=q, method=6)
         if os.path.getsize(path + ".webp") <= budget: break
     return os.path.getsize(path + ".webp")
@@ -144,7 +144,7 @@ for p in photos:
     day = cut(Image.open(os.path.join(SRC, p["src"])).convert("RGB"), p["crop"])
     p["geo"] = geo(p["lm"], p["crop"])
     a = grade(np.asarray(day, np.float32) / 255, p.get("grade", {}))
-    total += save(a, "real_" + p["key"], 95 * 1024)
+    total += save(a, "real_" + p["key"], 210 * 1024)
     if p.get("night"):
         nbox = p.get("ncrop", p["crop"])
         nimg = cut(Image.open(os.path.join(SRC, p["night"])).convert("RGB"), nbox)
@@ -153,7 +153,7 @@ for p in photos:
     else:
         na = make_night(a, p, p["geo"])
         p["ngeo"] = p["geo"]
-    total += save(na, "real_" + p["key"] + "_n", 65 * 1024)
+    total += save(na, "real_" + p["key"] + "_n", 160 * 1024)
     print(f"{p['key']:12s} {day.size[0]}x{day.size[1]}")
 print(f"{len(photos)} photos, {total // 1024} KB")
 

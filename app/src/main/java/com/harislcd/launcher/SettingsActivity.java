@@ -28,6 +28,8 @@ public class SettingsActivity extends AppCompatActivity {
             {"f_fade", "Smooth changes", "Theme and light / dark changes fade over instead of jumping.", true},
             {"f_glow", "Album-art glow", "A soft light along the bottom of the screen in the colour of the song's artwork.", true},
             {"f_chime", "Speed warning sound", "A short chime when the car goes over the speed limit above.", false},
+            {"f_annotate", "Pen button", "A round pen on the home screen: tap it and draw on the screen with a finger, like "
+                    + "Google Meet's annotate. Drag it to put it anywhere.", true},
     };
     static final int[] LIMITS = {0, 60, 80, 100, 120, 140};
 
@@ -94,13 +96,17 @@ public class SettingsActivity extends AppCompatActivity {
             build();
         });
         themes.addView(restore, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56)));
-        if (RealPhotos.LIST.length > 0) {
+        if (RealPhotos.LIST.length > 0 || Vehicles.CREDITS.length > 0) {
             // the Real backgrounds are other people's photographs, published under licences that ask for their names
             TextView credits = Ui.pill(this, "Photo credits", false);
             credits.setOnClickListener(v -> {
                 StringBuilder sb = new StringBuilder("The Real backgrounds are photographs from Wikimedia Commons, colour-graded "
                         + "for Car LCD. A photo under CC BY-SA keeps that licence.\n");
                 for (String[] r : RealPhotos.LIST) sb.append("\n").append(r[1]).append(": ").append(r[3]).append("\n");
+                if (Vehicles.CREDITS.length > 0) {
+                    sb.append("\nThe traffic on the road: photographs from Wikimedia Commons, cut out, number plates blanked.\n");
+                    for (String[] r : Vehicles.CREDITS) sb.append("\n").append(r[0]).append(": ").append(r[1]).append("\n");
+                }
                 new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Photo credits").setMessage(sb)
                         .setPositiveButton("OK", null).show();
             });
@@ -136,6 +142,76 @@ public class SettingsActivity extends AppCompatActivity {
         // ---- look
         LinearLayout look = card(right, "Look");
         for (Object[] s : SWITCHES) if (s[0].equals("f_fade") || s[0].equals("f_glow")) toggle(look, s);
+
+        // ---- annotate: the pen on the home screen, and what it starts with
+        LinearLayout ann = card(right, "Annotate");
+        for (Object[] s : SWITCHES) if (s[0].equals("f_annotate")) toggle(ann, s);
+        android.content.SharedPreferences ap = getSharedPreferences("carlcd", MODE_PRIVATE);
+        ann.addView(sub("Pen"));
+        LinearLayout tools = new LinearLayout(this);
+        int tool = ap.getInt("ann_tool", AnnotateView.MAGIC);
+        for (int i = 0; i < AnnotateView.ERASER; i++) {
+            final int t = i;
+            TextView p = Ui.pill(this, AnnotateView.TOOLS[i], i == tool);
+            p.setTag("ann_tool" + i);
+            p.setOnClickListener(v -> { ap.edit().putInt("ann_tool", t).apply(); rebuildAt("ann_tool" + t); });
+            tools.addView(p, Ui.pillParams(this, i == 0 ? 0 : 8));
+        }
+        ann.addView(scrollRow(tools));
+        ann.addView(sub("Colour"));
+        LinearLayout swatches = new LinearLayout(this);
+        swatches.setGravity(Gravity.CENTER_VERTICAL);
+        int colour = ap.getInt("ann_colour", 1), fgc = ThemeStore.color(this, R.attr.cFg), hairc = ThemeStore.color(this, R.attr.cHair);
+        for (int i = 0; i < AnnotateView.COLOURS.length; i++) {
+            final int k = i;
+            View sw = new View(this);
+            android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+            d.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            d.setColor(AnnotateView.COLOURS[i]);
+            d.setStroke(dp(i == colour ? 4 : 1.5f), i == colour ? fgc : hairc);
+            sw.setBackground(d);
+            sw.setFocusable(true);
+            sw.setClickable(true);
+            sw.setContentDescription(AnnotateView.COLOUR_NAMES[i]);
+            sw.setTag("ann_colour" + i);
+            sw.setOnClickListener(v -> { ap.edit().putInt("ann_colour", k).apply(); rebuildAt("ann_colour" + k); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(48), dp(48));
+            lp.setMargins(dp(i == 0 ? 0 : 10), 0, 0, 0);
+            swatches.addView(sw, lp);
+        }
+        ann.addView(swatches);
+        ann.addView(sub("Thickness"));
+        LinearLayout sizes = new LinearLayout(this);
+        int size = ap.getInt("ann_size", 1);
+        for (int i = 0; i < AnnotateView.SIZES.length; i++) {
+            final int k = i;
+            TextView p = Ui.pill(this, AnnotateView.SIZES[i], i == size);
+            p.setTag("ann_size" + i);
+            p.setOnClickListener(v -> { ap.edit().putInt("ann_size", k).apply(); rebuildAt("ann_size" + k); });
+            sizes.addView(p, Ui.pillParams(this, i == 0 ? 0 : 8));
+        }
+        ann.addView(sizes);
+        ann.addView(sub("Whiteboard colour (Whiteboard in the drawing bar, or hold the pen)"));
+        LinearLayout boardsRow = new LinearLayout(this);
+        int boardSel = ap.getInt("ann_board", 0);
+        for (int i = 0; i < AnnotateView.BOARDS.length; i++) {
+            final int k = i;
+            View sw = new View(this);
+            android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+            d.setCornerRadius(dp(10));
+            d.setColor(AnnotateView.BOARDS[i]);
+            d.setStroke(dp(i == boardSel ? 4 : 1.5f), i == boardSel ? fgc : hairc);
+            sw.setBackground(d);
+            sw.setFocusable(true);
+            sw.setClickable(true);
+            sw.setContentDescription(AnnotateView.BOARD_NAMES[i] + " board");
+            sw.setTag("ann_board" + i);
+            sw.setOnClickListener(v -> { ap.edit().putInt("ann_board", k).apply(); rebuildAt("ann_board" + k); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(64), dp(44));
+            lp.setMargins(dp(i == 0 ? 0 : 10), 0, 0, 0);
+            boardsRow.addView(sw, lp);
+        }
+        ann.addView(boardsRow);
 
         // ---- internet through the phone
         LinearLayout inet = card(right, "Internet from the phone");
@@ -216,6 +292,26 @@ public class SettingsActivity extends AppCompatActivity {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         return c;
+    }
+
+    private TextView sub(String s) {
+        TextView t = Ui.text(this, s, 16, R.attr.cMuted);
+        t.setPadding(dp(4), dp(12), 0, dp(6));
+        return t;
+    }
+
+    private View scrollRow(LinearLayout row) {
+        android.widget.HorizontalScrollView h = new android.widget.HorizontalScrollView(this);
+        h.setHorizontalScrollBarEnabled(false);
+        h.addView(row);
+        return h;
+    }
+
+    /** Builds the page again and puts the remote's focus back on the control with this tag. */
+    private void rebuildAt(String tag) {
+        build();
+        View again = page.findViewWithTag(tag);
+        if (again != null) again.requestFocus();
     }
 
     private LinearLayout card(LinearLayout parent, String title) {

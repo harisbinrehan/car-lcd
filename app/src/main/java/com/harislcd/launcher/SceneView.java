@@ -584,15 +584,17 @@ public class SceneView extends View {
         }
         if (photoKey != null) {
             // a real photo stands for the sky, the far landscape and the landmark: no drawn clouds, sun, moon or stars,
-            // and only the near roadside things (lamps, kerbside trees and bushes), so the photo is not hidden
+            // and only the near roadside things (lamps, posts, signs), so the photo is not hidden
             clN = 0; landmark = 0; stars = false; sun = false; sideA = 0f;
+            signA = "SLOW"; signB = null;     // a photo of Paris or Bahawalpur should not have "LAHORE 180 km" beside it
             if (particles != P_RAIN) particles = P_NONE;           // no snow or petals falling over a summer photo
-            // (small things stay: lamps, posts, signs, bushes; no trees, stones, buildings or anything far away)
+            // (small things stay: lamps, posts, signs; no trees, bushes, stones, buildings or anything far away)
             java.util.List<Layer> keep = new java.util.ArrayList<>();
             for (Layer L : layers) {
                 if (L.type == T_BUILDING || L.type == T_HOUSE || L.type == T_MESA || L.type == T_HUT
                         || Math.min(Math.abs(L.x0), Math.abs(L.x1)) >= 13f) continue;
-                boolean small = L.type == T_LAMP || L.type == T_POST || L.type == T_POLE || L.type == T_SIGN || L.type == T_BUSH
+                // (2.21: no drawn bushes either; their round shapes looked cartoonish beside a real photo)
+                boolean small = L.type == T_LAMP || L.type == T_POST || L.type == T_POLE || L.type == T_SIGN
                         || L.type == T_GLINT || L.type == T_KMSTONE;
                 if (small) keep.add(L);
             }
@@ -704,6 +706,12 @@ public class SceneView extends View {
     }
 
     private SceneView frontView;
+    private boolean drawn;
+
+    /** Has it drawn a whole frame yet (the home screen's cross-fade waits for that). */
+    boolean hasDrawn() { return drawn; }
+
+    boolean isFront() { return front; }
 
     private void findCar() {
         View v = getRootView().findViewById(R.id.car_view);
@@ -868,104 +876,47 @@ public class SceneView extends View {
 
     /**
      * A real background (2.20): the photo stands where the sky, the far landscape and the landmark are drawn otherwise.
-     * Its landmark goes to the end of the road (across it in the side view), sized to run from near the top of the screen
-     * down to the horizon. Where that leaves the photo narrower than the screen, a blurred copy of it fills the sides and
-     * the photo's edges fade into it.
+     * The photo fills the width of the screen with its landmark's base on the horizon (2.21; 2.20 sized the landmark to
+     * fill the sky and filled the sides with a blurred copy, which the owner did not want).
      */
     private boolean drawPhoto(Canvas c) {
         if (photoKey == null) return false;
         Bitmap ph = RealArt.load(getContext(), photoKey, dark);
         if (ph == null) return false;
         float[] g = ThemeStore.realGeo(photoKey, dark);
-        if (g == null) g = new float[]{0.1f, 0.85f, 0.5f};
+        if (g == null) g = new float[]{0.3f, 0.75f, 0.5f};
         float pw = ph.getWidth(), phh = ph.getHeight();
-        // the landmark from near the top of the screen down to the horizon; the sky above the road is short (a fifth to a
-        // third of the screen), so a photo whose landmark fills it is usually narrower than the screen
-        float s0 = w / pw, s1 = (horizon - 0.03f * h) / Math.max(0.05f, (g[1] - g[0]) * phh);
-        float s = Math.max(s0 * 0.3f, Math.min(s1, s0 * 1.5f));
-        float top = horizon - g[1] * phh * s, bottom = top + phh * s, pwS = pw * s;
-        float left = pwS >= w ? RealArt.clamp(roadEndX() - g[2] * pwS, w - pwS, 0)
-                : RealArt.clamp(roadEndX() - g[2] * pwS, 0, w - pwS);
-        int skyC = averageRow(ph, 1);
-        int groundC = averageRow(ph, Math.round(phh) - 2);
-        Paint q = p;
-        q.setShader(null);
-        q.setStyle(Paint.Style.FILL);
-        Paint fp = new Paint(Paint.FILTER_BITMAP_FLAG);
-        if (pwS < w || top > 0) {
-            // beyond the photo: the photo itself, much blurred and spread over the whole width (its sky, haze and land
-            // carry on), under the sky's own colour at the very top
-            q.setColor(skyC);
-            c.drawRect(0, 0, w, horizon + 2, q);
-            Bitmap small = blurred(ph);
-            float sb = Math.max(w / pw, s);
-            float tb = horizon - g[1] * phh * sb, lb = (w - pw * sb) * 0.5f;
-            c.drawBitmap(small, null, new RectF(lb, tb, lb + pw * sb, tb + phh * sb), fp);
-            small.recycle();
+        // exactly as wide as the screen (2.21, the owner: "make sure the background is not blurred at all"): the photos are
+        // made 1280 wide, so on the unit every pixel is the photo's own. The landmark's base stands on the horizon; one too
+        // tall for the sky above the road sinks a little behind it (a quarter at most) before its top would be cut.
+        float s = w / pw;
+        float lmTop = g[0] * phh * s, lmBase = g[1] * phh * s, lmH = lmBase - lmTop;
+        float top = horizon - lmBase, minTop = 0.02f * h;
+        if (top + lmTop < minTop) {
+            top = minTop - lmTop;
+            if (top + lmBase - horizon > 0.25f * lmH) top = horizon + 0.25f * lmH - lmBase;
         }
-        if (pwS < w) {
-            // the sharp photo, its sides fading into the blur
-            Bitmap layer = Bitmap.createBitmap(Math.round(pwS), Math.round(phh * s), Bitmap.Config.ARGB_8888);
-            Canvas lc = new Canvas(layer);
-            lc.drawBitmap(ph, null, new RectF(0, 0, layer.getWidth(), layer.getHeight()), fp);
-            Paint mask = new Paint();
-            mask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
-            float fw = layer.getWidth() * 0.16f;
-            mask.setShader(new LinearGradient(0, 0, layer.getWidth(), 0, new int[]{0, 0xFF000000, 0xFF000000, 0},
-                    new float[]{0f, fw / layer.getWidth(), 1f - fw / layer.getWidth(), 1f}, Shader.TileMode.CLAMP));
-            lc.drawRect(0, 0, layer.getWidth(), layer.getHeight(), mask);
-            c.drawBitmap(layer, left, top, null);
-            layer.recycle();
-        } else {
-            c.drawBitmap(ph, null, new RectF(left, top, left + pwS, bottom), fp);
-        }
+        if (top > 0) top = 0;                                       // the photo always reaches the top of the screen
+        if (top + phh * s < horizon + 2) s = (horizon + 2 - top) / phh;   // a photo too short for that: taller
+        float bottom = top + phh * s, left = (w - pw * s) / 2f;
+        c.drawBitmap(ph, null, new RectF(left, top, left + pw * s, bottom), new Paint(Paint.FILTER_BITMAP_FLAG));
+        // the drawn ground takes over at the horizon, in the colour of the photo's own ground there
+        int hy = Math.round(Math.min(phh - 2, Math.max(1, (horizon - top) / s)));
+        int groundC = averageRow(ph, hy);
+        skyBot = averageRow(ph, Math.max(1, Math.round(hy - 0.04f * phh)));
         ph.recycle();
-        // below the photo the ground takes its colour, a little darker nearer the car, so the drawn road carries on from it
         groundFar = groundC;
         groundNear = blend(groundC, 0xFF000000, dark ? 0.35f : 0.22f);
-        float fade = Math.max(horizon, bottom - 0.12f * h);
+        Paint q = p;
+        q.setStyle(Paint.Style.FILL);
         q.setColor(0xFFFFFFFF);
-        q.setShader(new LinearGradient(0, fade, 0, bottom, groundC & 0x00FFFFFF, groundC, Shader.TileMode.CLAMP));
-        c.drawRect(0, fade, w, bottom, q);
-        q.setShader(new LinearGradient(0, bottom, 0, h, groundFar, groundNear, Shader.TileMode.CLAMP));
-        c.drawRect(0, bottom - 1, w, h, q);
+        float soft = Math.max(3f, 0.008f * h);                      // a few pixels of blend, not a hard cut
+        q.setShader(new LinearGradient(0, horizon - soft, 0, horizon + soft, groundC & 0x00FFFFFF, groundC, Shader.TileMode.CLAMP));
+        c.drawRect(0, horizon - soft, w, horizon + soft, q);
+        q.setShader(new LinearGradient(0, horizon + soft, 0, h, groundFar, groundNear, Shader.TileMode.CLAMP));
+        c.drawRect(0, horizon + soft - 1, w, h, q);
         q.setShader(null);
-        skyBot = skyC;
         return true;
-    }
-
-    /** A small, softly blurred copy of a picture (an eighth of its size, three box blurs each way): no blocks when spread. */
-    private static Bitmap blurred(Bitmap src) {
-        int sw = Math.max(4, src.getWidth() / 8), sh = Math.max(4, src.getHeight() / 8);
-        Bitmap small = Bitmap.createScaledBitmap(src, sw, sh, true).copy(Bitmap.Config.ARGB_8888, true);
-        int[] a = new int[sw * sh], b = new int[sw * sh];
-        small.getPixels(a, 0, sw, 0, 0, sw, sh);
-        for (int pass = 0; pass < 3; pass++) {
-            box(a, b, sw, sh, 1, sw, 5);
-            box(b, a, sh, sw, sw, 1, 5);
-        }
-        small.setPixels(a, 0, sw, 0, 0, sw, sh);
-        return small;
-    }
-
-    /** One box blur along lines: n lines of len pixels, step between pixels, lineStep between lines, radius r. */
-    private static void box(int[] in, int[] out, int len, int n, int step, int lineStep, int r) {
-        for (int l = 0; l < n; l++) {
-            int base = l * lineStep;
-            int sr = 0, sg = 0, sb = 0;
-            for (int i = -r; i <= r; i++) {
-                int px = in[base + Math.max(0, Math.min(len - 1, i)) * step];
-                sr += (px >> 16) & 255; sg += (px >> 8) & 255; sb += px & 255;
-            }
-            int d = 2 * r + 1;
-            for (int i = 0; i < len; i++) {
-                out[base + i * step] = 0xFF000000 | ((sr / d) << 16) | ((sg / d) << 8) | (sb / d);
-                int add = in[base + Math.min(len - 1, i + r + 1) * step], sub = in[base + Math.max(0, i - r) * step];
-                sr += ((add >> 16) & 255) - ((sub >> 16) & 255);
-                sg += ((add >> 8) & 255) - ((sub >> 8) & 255);
-                sb += (add & 255) - (sub & 255);
-            }
-        }
     }
 
     private static int averageRow(Bitmap b, int y) {
@@ -1648,14 +1599,18 @@ public class SceneView extends View {
         }
         drawScrims(c);
         drawBadge(c);
+        drawn = true;
         if (frontView != null) frontView.invalidate();
 
         boolean moving = Math.abs(vel) > 0.05f || Math.abs(targetVel) > 0.05f;
         // a slow unit gets fewer frames rather than a sluggish screen: keep drawing to under half the time
         float took = (System.nanoTime() - now) / 1e6f;
         drawMs += (took - drawMs) * 0.1f;
-        long delay = Math.max(moving || ptN > 0 || flash > 0 ? 33 : 66, Math.round(drawMs * 2f));
-        if (getWindowVisibility() == VISIBLE) postDelayed(tick, delay);
+        // the interval is from one frame's start to the next (2.20 waited the whole interval after drawing, so 30 a second
+        // came out as about 20), and the next frame is lined up with the screen's refresh so the motion does not judder
+        long interval = Math.max(moving || ptN > 0 || flash > 0 ? 33 : 66, Math.round(drawMs * 2f));
+        long delay = Math.max(0, interval - Math.round(took) - 8);
+        if (getWindowVisibility() == VISIBLE) postOnAnimationDelayed(tick, delay);
     }
 
     private float drawMs = 8f;
@@ -1939,7 +1894,7 @@ public class SceneView extends View {
 
     /** The verges: tufts of grass, stones, flowers, petals or paving joints, close enough to rush past. */
     private void drawVerge(Canvas c) {
-        if (world == NEON) return;
+        if (world == NEON || photoKey != null) return;   // drawn tufts look cartoonish beside a real photo (2.21)
         float den = getResources().getDisplayMetrics().density;
         int blade, blade2, stone, bloom;
         float tufts, stones;                                               // shares of each kind; the rest are blooms
@@ -2320,6 +2275,7 @@ public class SceneView extends View {
                     int t = oKey[i]; float vz = (float) (tA[t] - dist), fa = trafficFade(t, vz);
                     vSame = tSame[t];
                     if (fa <= 0f) break;
+                    if (tKind[t] >= PHOTO_KIND) { photoVehicle(c, tLane[t], vz, tKind[t] - PHOTO_KIND, fa); break; }
                     int sv = fa < 1f ? c.saveLayerAlpha(null, Math.round(255 * fa)) : -1;
                     vehicle(c, tLane[t], vz, tKind[t], tSeed[t]);
                     if (sv >= 0) c.restoreToCount(sv);
@@ -2890,6 +2846,14 @@ public class SceneView extends View {
                     : traffic == 3 ? (roll < 0.4 ? 2 : roll < 0.55 ? 3 : 0)                       // the city: rickshaws, buses, cars
                     : (roll < 0.25 ? 1 : roll < 0.33 ? 3 : 0);                                     // the highways: cars, trucks, coaches
             if (same && tKind[i] != 3) tKind[i] = 0;                 // trucks and rickshaws only come towards us
+            if (Vehicles.ID.length > 0) {
+                // 2.21: real photos of Pakistani trucks and luxury cars (the owner: "the actual cars should be moving")
+                boolean truck = Math.random() < (traffic == 2 ? 0.55 : 0.3);
+                int n = Vehicles.ID.length, pick = (int) (Math.random() * n);
+                for (int k = 0; k < n && Vehicles.TRUCK[(pick + k) % n] != truck; k++) if (k == n - 1) truck = !truck;
+                for (int k = 0; k < n; k++) if (Vehicles.TRUCK[(pick + k) % n] == truck) { pick = (pick + k) % n; break; }
+                tKind[i] = PHOTO_KIND + pick;
+            }
             tSeed[i] = (int) (Math.random() * 100000);
             nextCar = (Math.abs(vel) > 1 ? 3f : 7f) + (float) Math.random() * 6f;
         }
@@ -2902,6 +2866,91 @@ public class SceneView extends View {
                 i--;
             }
         }
+    }
+
+    // ---------- the traffic as real photos (2.21, Vehicles: generated by tools/gen/vehicles.py) ----------
+
+    private static final int PHOTO_KIND = 100;          // tKind from here up: the photo Vehicles.ID[tKind - PHOTO_KIND]
+    private Bitmap[][] vehBm;
+    private Paint vehP, vehShadow;
+
+    private Bitmap vehicleBitmap(int i, int end) {
+        if (vehBm == null) vehBm = new Bitmap[Vehicles.ID.length][2];
+        if (vehBm[i][end] == null) {
+            int id = getResources().getIdentifier("veh_" + Vehicles.ID[i] + (end == 0 ? "_front" : "_rear"), "drawable", getContext().getPackageName());
+            if (id == 0) return null;
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inScaled = false;
+            try { vehBm[i][end] = android.graphics.BitmapFactory.decodeResource(getResources(), id, o); }
+            catch (OutOfMemoryError e) { return null; }
+        }
+        return vehBm[i][end];
+    }
+
+    /**
+     * A vehicle from a photo of its front or its back, whichever end faces the camera, scaled to its real height at its
+     * distance and stood on the road: a soft shadow under it, darker at night with its own lamps lit. The photos are
+     * taken a little from one side; one that shows the side the camera cannot see here is mirrored.
+     */
+    private void photoVehicle(Canvas c, float lane, float z, int idx, float alpha) {
+        boolean truck = Vehicles.TRUCK[idx];
+        float wm = Vehicles.W[idx], hm = Vehicles.H[idx], len = truck ? 8f : 4.8f;
+        float z0 = z - len / 2, z1 = z + len / 2;
+        boolean endZ1 = CZ > z1;
+        if (!endZ1 && CZ >= z0) return;                 // beside the camera: out of the picture
+        float ez = endZ1 ? z1 : z0;
+        boolean tail = vSame != endZ1;
+        int end = tail ? 1 : 0;
+        float[] meta = tail ? Vehicles.REAR[idx] : Vehicles.FRONT[idx];
+        if (meta == null) { end = 1 - end; meta = end == 1 ? Vehicles.REAR[idx] : Vehicles.FRONT[idx]; }
+        if (meta == null) return;
+        Bitmap bm = vehicleBitmap(idx, end);
+        if (bm == null) return;
+        if (!pt(lane - wm / 2, 0, ez)) return;
+        float ax = psx, gy = psy;
+        if (!pt(lane + wm / 2, 0, ez)) return;
+        float bx = psx;
+        gy = Math.max(gy, psy);
+        if (!pt(lane, hm, ez)) return;
+        float hpx = gy - psy;
+        if (hpx < 2f) return;
+        float sc = hpx / (meta[4] * bm.getHeight());
+        float dw = bm.getWidth() * sc, dh = bm.getHeight() * sc, cx = (ax + bx) / 2f, top = gy - meta[4] * dh;
+        if (cx + dw < 0 || cx - dw > w) return;
+        // the flank the camera sees is the one towards the middle of the picture
+        boolean flankRight = cx < roadEndX();
+        boolean photoRight = meta[5] != 0 && ((meta[5] < 0) != tail);   // "from its left": a front photo shows it at the right
+        boolean mirror = meta[5] != 0 && photoRight != flankRight;
+        if (vehShadow == null) { vehShadow = new Paint(Paint.ANTI_ALIAS_FLAG); vehP = new Paint(Paint.FILTER_BITMAP_FLAG); }
+        vehShadow.setColor(Color.argb(Math.round((dark ? 70 : 60) * alpha), 0, 0, 0));
+        if (groundQuad(lane - wm * 0.56f, lane + wm * 0.56f, z0 - 0.3f, z1 + 0.3f)) c.drawPath(path, vehShadow);
+        vehP.setAlpha(Math.round(255 * alpha));
+        vehP.setColorFilter(dark ? nightVehicle() : null);
+        rf.set(cx - dw / 2, top, cx + dw / 2, top + dh);
+        if (mirror) { c.save(); c.scale(-1f, 1f, cx, 0); }
+        c.drawBitmap(bm, null, rf, vehP);
+        if (mirror) c.restore();
+        if (!dark && !tail) return;                     // by day only the tail lamps glow a little
+        float r = Math.max(2.5f, dw * (dark ? 0.16f : 0.06f));
+        glowP.setColorFilter(tint(tail ? 0xFFFF3020 : 0xFFFFF2CC));
+        glowP.setAlpha(Math.round((dark ? 235 : 110) * alpha));
+        for (int k = 0; k < 2; k++) {
+            float lx = meta[k * 2], ly = meta[k * 2 + 1];
+            if (mirror) lx = 1f - lx;
+            float x = rf.left + lx * dw, y = rf.top + ly * dh;
+            rf2.set(x - r, y - r, x + r, y + r);
+            c.drawBitmap(glow, null, rf2, glowP);
+        }
+    }
+
+    private android.graphics.ColorFilter nightFilter;
+    private final RectF rf2 = new RectF();
+
+    /** A vehicle at night: darker and bluer, as the road around it. */
+    private android.graphics.ColorFilter nightVehicle() {
+        if (nightFilter == null) nightFilter = new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(new float[]{
+                0.42f, 0, 0, 0, 0, 0, 0.45f, 0, 0, 0, 0, 0, 0.56f, 0, 0, 0, 0, 0, 1, 0}));
+        return nightFilter;
     }
 
     private static final int[] CAR_COLOURS = {0xFFC62828, 0xFF1565C0, 0xFFF5F5F5, 0xFF263238, 0xFF9E9E9E, 0xFF2E7D32, 0xFFF9A825};
@@ -3020,7 +3069,13 @@ public class SceneView extends View {
 
     private void drawCarLights(Canvas c) {
         boolean rev = isReversingShown();
-        if ((dark || world == MONSOON) && !rev && headPath != null) c.drawPath(headPath, headPaint);
+        // the beam on the road only while the car's headlamps are on (2.21: it used to follow the dark theme, so it stayed
+        // on the road when the lamps were tapped off), and as bright as they are while they fade
+        float lit = carView != null ? carView.lights() : dark ? 1f : 0f;
+        if (lit > 0.02f && !rev && headPath != null) {
+            headPaint.setAlpha(Math.round(255 * lit));
+            c.drawPath(headPath, headPaint);
+        }
         if (!rev || revPath == null) return;
         c.drawPath(revPath, revPaint);
         // the guide lines of a reversing camera, on the road behind the car: red near, then yellow, then green
@@ -3185,11 +3240,10 @@ public class SceneView extends View {
 
     // ---------- the Themes page preview ----------
 
-    /** A still picture of a Drive theme with the car on its road, for the theme's card. */
     /**
      * A still picture of a world: the Themes page previews (with the car from the given side and a sketch of the
      * layout's glass), and since 2.19 the scenery behind a static theme (no car, no sketch, seen from behind the car).
-     * arrangement: "glass", "vista" or null.
+     * arrangement: "glass" (the sketch of the Glass layout's panels) or null.
      */
     static Bitmap preview(Context c, String worldKey, String pose, String arrangement, boolean dark, int pw, int ph, boolean withCar) {
         SceneView v = new SceneView(c, null, worldKey, pose, dark);
@@ -3239,14 +3293,8 @@ public class SceneView extends View {
         g.setColor(dark ? 0xA00E1420 : 0xB8FFFFFF);
         RectF r = new RectF();
         float pad = 18 * s, top = 0;
-        if ("vista".equals(arrangement)) {
-            r.set(pad, top + 110 * s, pad + 300 * s, top + 400 * s); cv.drawRoundRect(r, 22 * s, 22 * s, g);              // player
-            r.set(1280 * s - pad - 250 * s, top + 96 * s, 1280 * s - pad, top + 430 * s); cv.drawRoundRect(r, 22 * s, 22 * s, g);   // apps
-            r.set(320 * s, top + 560 * s, 960 * s, top + 640 * s); cv.drawRoundRect(r, 30 * s, 30 * s, g);                  // the bar
-        } else {
-            r.set(1280 * s - pad - 356 * s, top + pad, 1280 * s - pad, top + pad + 64 * s); cv.drawRoundRect(r, 32 * s, 32 * s, g);
-            r.set(1280 * s - pad - 230 * s, top + 94 * s, 1280 * s - pad, top + 158 * s); cv.drawRoundRect(r, 32 * s, 32 * s, g);
-            r.set(pad, top + 648 * s - pad - 96 * s, 1280 * s - pad, top + 648 * s - pad); cv.drawRoundRect(r, 24 * s, 24 * s, g);
-        }
+        r.set(1280 * s - pad - 356 * s, top + pad, 1280 * s - pad, top + pad + 64 * s); cv.drawRoundRect(r, 32 * s, 32 * s, g);
+        r.set(1280 * s - pad - 230 * s, top + 94 * s, 1280 * s - pad, top + 158 * s); cv.drawRoundRect(r, 32 * s, 32 * s, g);
+        r.set(pad, top + 648 * s - pad - 96 * s, 1280 * s - pad, top + 648 * s - pad); cv.drawRoundRect(r, 24 * s, 24 * s, g);
     }
 }

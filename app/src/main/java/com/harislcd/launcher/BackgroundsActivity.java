@@ -43,7 +43,9 @@ public class BackgroundsActivity extends AppCompatActivity {
         dynamic = ThemeStore.isDrive(key);
         dark = SceneView.isNight(this);
         chosen = ThemeStore.background(this, key);
-        real = savedInstanceState != null ? savedInstanceState.getBoolean("real") : ThemeStore.isReal(chosen);
+        // the Real photos come first (2.21, the owner: "real should be by default"), unless an animated one is in use
+        real = savedInstanceState != null ? savedInstanceState.getBoolean("real")
+                : !ThemeStore.realWorlds(this).isEmpty() && (chosen == null || ThemeStore.isReal(chosen));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -60,8 +62,8 @@ public class BackgroundsActivity extends AppCompatActivity {
         tabs.setPadding(dp(6), dp(12), 0, dp(2));
         tabAnimated = Ui.pill(this, "Animated", !real);
         tabReal = Ui.pill(this, "Real", real);
-        tabs.addView(tabAnimated, Ui.pillParams(this, 0));
-        tabs.addView(tabReal, Ui.pillParams(this, 12));
+        tabs.addView(tabReal, Ui.pillParams(this, 0));
+        tabs.addView(tabAnimated, Ui.pillParams(this, 12));
         TextView hint = Ui.text(this, "", 15, R.attr.cMuted);
         hint.setPadding(dp(20), 0, 0, 0);
         tabs.addView(hint, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));

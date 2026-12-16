@@ -161,7 +161,28 @@ final class HomeExtras {
         iv.setImageBitmap(b);
         iv.setScaleType(ImageView.ScaleType.FIT_XY);
         content.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        iv.animate().alpha(0f).setStartDelay(80).setDuration(420).withEndAction(() -> { content.removeView(iv); b.recycle(); }).start();
+        // the old screen stays until the new one has really drawn (a moving scene builds its picture first, which takes
+        // a moment on the unit), then fades out on an eased curve: no half-built frame, no jump (2.21)
+        final SceneView scene = findScene(content);
+        final long start = android.os.SystemClock.uptimeMillis();
+        iv.postDelayed(new Runnable() {
+            @Override public void run() {
+                boolean ready = scene == null || scene.hasDrawn();
+                if (!ready && android.os.SystemClock.uptimeMillis() - start < 2500) { iv.postDelayed(this, 40); return; }
+                // an even ease in and out: a decelerating curve did most of the change in the first fifth of a second
+                iv.animate().alpha(0f).setDuration(900).setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+                        .withEndAction(() -> { content.removeView(iv); b.recycle(); }).start();
+            }
+        }, 50);
+    }
+
+    private static SceneView findScene(View v) {
+        if (v instanceof SceneView && !((SceneView) v).isFront()) return (SceneView) v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) { SceneView s = findScene(g.getChildAt(i)); if (s != null) return s; }
+        }
+        return null;
     }
 
     // ---------- album art ----------

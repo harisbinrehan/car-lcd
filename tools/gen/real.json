@@ -7,66 +7,42 @@
    "base": "islamabad",
    "src": "faisal_day.jpg",
    "crop": [
-    0,
-    0,
+    0.333,
+    0.3,
     1,
-    0.85
+    0.95
    ],
    "lm": [
-    0.03,
-    0.75,
-    0.5
+    0.52,
+    0.71,
+    0.74
    ],
    "credit": {
-    "title": "Ali Mujtaba WLM2015 FAISAL MOSQUE m 10.jpg",
-    "author": "Ali Mujtaba",
-    "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Ali_Mujtaba_WLM2015_FAISAL_MOSQUE_m_10.jpg"
+    "title": "Faisal Mosque 2008 MAN1210.jpg",
+    "author": "Usman.pg",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Faisal_Mosque_2008_MAN1210.jpg"
    },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Faisal_Mosque_2008_MAN1210.jpg/1920px-Faisal_Mosque_2008_MAN1210.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
    "night": "faisal_night.jpg",
    "ncrop": [
     0,
-    0,
+    0.1,
     1,
-    1
+    0.88
    ],
    "nlm": [
-    0.04,
-    0.86,
-    0.5
+    0.43,
+    0.75,
+    0.51
    ],
    "ncredit": {
-    "title": "Faisal Mosque islamabad 17.jpg",
-    "author": "Fawad4real",
+    "title": "Faisal Mosque at Night 007.jpg",
+    "author": "Aliqureshi777",
     "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Faisal_Mosque_islamabad_17.jpg"
+    "url": "https://commons.wikimedia.org/wiki/File:Faisal_Mosque_at_Night_007.jpg"
    },
-   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Ali_Mujtaba_WLM2015_FAISAL_MOSQUE_m_10.jpg/1920px-Ali_Mujtaba_WLM2015_FAISAL_MOSQUE_m_10.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Faisal_Mosque_islamabad_17.jpg/1920px-Faisal_Mosque_islamabad_17.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
-  },
-  {
-   "key": "badshahi",
-   "label": "Badshahi Mosque",
-   "base": "badshahi",
-   "src": "badshahi_day.jpg",
-   "crop": [
-    0,
-    0.15,
-    1,
-    0.97
-   ],
-   "lm": [
-    0.34,
-    0.87,
-    0.53
-   ],
-   "credit": {
-    "title": "Badshahi Mosque front picture.jpg",
-    "author": "Romero Maia",
-    "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Badshahi_Mosque_front_picture.jpg"
-   },
-   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Badshahi_Mosque_front_picture.jpg/1920px-Badshahi_Mosque_front_picture.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Faisal_Mosque_at_Night_007.jpg/1920px-Faisal_Mosque_at_Night_007.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
   },
   {
    "key": "monument",
@@ -75,44 +51,108 @@
    "src": "monument_day.jpg",
    "crop": [
     0,
-    0,
-    1,
-    0.8
+    0.08,
+    0.75,
+    0.86
    ],
    "lm": [
-    0.12,
-    0.52,
-    0.5
+    0.445,
+    0.72,
+    0.35
    ],
-   "grade": {
-    "bright": 1.08
-   },
    "credit": {
-    "title": "Blue Hour at Pakistan Monument.jpg",
-    "author": "Muhammad Ashar",
+    "title": "Pakistan Islamabad monument 09.jpg",
+    "author": "Fawad4real",
     "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Blue_Hour_at_Pakistan_Monument.jpg"
+    "url": "https://commons.wikimedia.org/wiki/File:Pakistan_Islamabad_monument_09.jpg"
    },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Pakistan_Islamabad_monument_09.jpg/1920px-Pakistan_Islamabad_monument_09.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
    "night": "monument_night.jpg",
    "ncrop": [
+    0.16,
     0,
-    0,
-    1,
-    1
+    0.827,
+    0.6
    ],
    "nlm": [
-    0.15,
-    0.78,
-    0.48
+    0.3,
+    0.48,
+    0.49
    ],
    "ncredit": {
-    "title": "Pakistan Monument Islamabadd.jpg",
-    "author": "King Eliot",
-    "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Pakistan_Monument_Islamabadd.jpg"
+    "title": "Pakistan Monument night view.jpg",
+    "author": "Mrfaisal007",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Pakistan_Monument_night_view.jpg"
    },
-   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Blue_Hour_at_Pakistan_Monument.jpg/1920px-Blue_Hour_at_Pakistan_Monument.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Pakistan_Monument_Islamabadd.jpg/1920px-Pakistan_Monument_Islamabadd.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Pakistan_Monument_night_view.jpg/1920px-Pakistan_Monument_night_view.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "badshahi",
+   "label": "Badshahi Mosque",
+   "base": "badshahi",
+   "src": "badshahi_day.jpg",
+   "crop": [
+    0,
+    0.04,
+    1,
+    0.76
+   ],
+   "lm": [
+    0.27,
+    0.56,
+    0.6
+   ],
+   "credit": {
+    "title": "From Lahore Fort To Badshahi Mosque.jpg",
+    "author": "Faizan Sabri",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:From_Lahore_Fort_To_Badshahi_Mosque.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/From_Lahore_Fort_To_Badshahi_Mosque.jpg/1920px-From_Lahore_Fort_To_Badshahi_Mosque.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "night": "badshahi_night.jpg",
+   "ncrop": [
+    0,
+    0.11,
+    1,
+    0.88
+   ],
+   "nlm": [
+    0.43,
+    0.7,
+    0.5
+   ],
+   "ncredit": {
+    "title": "Badshahi mosque lahore Night view.jpg",
+    "author": "Mubeenakram",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Badshahi_mosque_lahore_Night_view.jpg"
+   },
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Badshahi_mosque_lahore_Night_view.jpg/1920px-Badshahi_mosque_lahore_Night_view.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "minar",
+   "label": "Minar-e-Pakistan",
+   "base": "minar",
+   "src": "minar_day.jpg",
+   "crop": [
+    0,
+    0.05,
+    1,
+    0.82
+   ],
+   "lm": [
+    0.265,
+    0.592,
+    0.5
+   ],
+   "credit": {
+    "title": "Minar-e-Pakistan from Naulakha Pavalion.jpg",
+    "author": "Rmuhammad142",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Minar-e-Pakistan_from_Naulakha_Pavalion.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Minar-e-Pakistan_from_Naulakha_Pavalion.jpg/1920px-Minar-e-Pakistan_from_Naulakha_Pavalion.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
   },
   {
    "key": "mazar",
@@ -123,49 +163,69 @@
     0,
     0,
     1,
-    0.9
+    0.8
    ],
    "lm": [
-    0.11,
-    0.62,
-    0.5
+    0.19,
+    0.47,
+    0.465
    ],
-   "grade": {
-    "contrast": 1.14,
-    "sat": 1.1
-   },
    "credit": {
-    "title": "Mausoleum of the Quaid-e-Azam Muhammad Ali Jinnah medium View.JPG",
-    "author": "MunawarAhmed7",
-    "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Mausoleum_of_the_Quaid-e-Azam_Muhammad_Ali_Jinnah_medium_View.JPG"
+    "title": "Mausoleum of Quaid-e-Azam Muhammad Ali Jinnah.JPG",
+    "author": "Viseguy",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Mausoleum_of_Quaid-e-Azam_Muhammad_Ali_Jinnah.JPG"
    },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Mausoleum_of_Quaid-e-Azam_Muhammad_Ali_Jinnah.JPG/1920px-Mausoleum_of_Quaid-e-Azam_Muhammad_Ali_Jinnah.JPG?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
    "night": "mazar_night.jpg",
    "ncrop": [
     0,
-    0.1,
+    0.09,
     1,
-    1
+    0.86
    ],
    "nlm": [
-    0.23,
-    0.72,
-    0.71
+    0.47,
+    0.79,
+    0.505
    ],
    "ncredit": {
-    "title": "Mazar View at night.JPG",
-    "author": "Besal1966",
+    "title": "Mazar-e-Quaid at sunset.jpg",
+    "author": "Sheema Hussain",
     "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Mazar_View_at_night.JPG"
+    "url": "https://commons.wikimedia.org/wiki/File:Mazar-e-Quaid_at_sunset.jpg"
    },
-   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Mausoleum_of_the_Quaid-e-Azam_Muhammad_Ali_Jinnah_medium_View.JPG/1920px-Mausoleum_of_the_Quaid-e-Azam_Muhammad_Ali_Jinnah_medium_View.JPG?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Mazar_View_at_night.JPG/1920px-Mazar_View_at_night.JPG?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Mazar-e-Quaid_at_sunset.jpg/1920px-Mazar-e-Quaid_at_sunset.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
   },
   {
-   "key": "minar",
-   "label": "Minar-e-Pakistan",
-   "base": "minar",
-   "src": "minar_day.jpg",
+   "key": "bahawalpur",
+   "label": "Noor Mahal, Bahawalpur",
+   "base": "dunes",
+   "src": "bahawalpur_day.jpg",
+   "crop": [
+    0,
+    0.1,
+    1,
+    0.86
+   ],
+   "lm": [
+    0.385,
+    0.7,
+    0.535
+   ],
+   "credit": {
+    "title": "Front view of Noor Mahal Bahawalpur.jpg",
+    "author": "Usamashahid433",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Front_view_of_Noor_Mahal_Bahawalpur.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Front_view_of_Noor_Mahal_Bahawalpur.jpg/1920px-Front_view_of_Noor_Mahal_Bahawalpur.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "rahimyarkhan",
+   "label": "Bhong, Rahim Yar Khan",
+   "base": "dunes",
+   "src": "rahimyarkhan_day.jpg",
    "crop": [
     0,
     0,
@@ -173,36 +233,84 @@
     1
    ],
    "lm": [
-    0.16,
-    0.78,
-    0.52
+    0.26,
+    0.7,
+    0.51
    ],
    "credit": {
-    "title": "Minar-e-Pakistan Damn cruze DSC 0127a.jpg",
-    "author": "Shahzaib Damn Cruze",
+    "title": "BHONG MOSQUE.jpg",
+    "author": "Tanzeel Uz Zaman Babar",
     "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Minar-e-Pakistan_Damn_cruze_DSC_0127a.jpg"
+    "url": "https://commons.wikimedia.org/wiki/File:BHONG_MOSQUE.jpg"
    },
-   "night": "minar_night.jpg",
-   "ncrop": [
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/BHONG_MOSQUE.jpg/1920px-BHONG_MOSQUE.jpg"
+  },
+  {
+   "key": "multan",
+   "label": "Rukn-e-Alam, Multan",
+   "base": "minar",
+   "src": "multan_day.jpg",
+   "crop": [
     0,
+    0.15,
+    0.667,
+    0.72
+   ],
+   "lm": [
+    0.37,
+    0.52,
+    0.27
+   ],
+   "credit": {
+    "title": "Tomb of Shah Rukn-e-Alam, Qasim Gate (distant view) Multan.jpg",
+    "author": "Alhabib7",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Tomb_of_Shah_Rukn-e-Alam,_Qasim_Gate_(distant_view)_Multan.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Tomb_of_Shah_Rukn-e-Alam%2C_Qasim_Gate_%28distant_view%29_Multan.jpg/1920px-Tomb_of_Shah_Rukn-e-Alam%2C_Qasim_Gate_%28distant_view%29_Multan.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "derawar",
+   "label": "Derawar Fort",
+   "base": "dunes",
+   "src": "derawar_day.jpg",
+   "crop": [
     0,
+    0.12,
     1,
+    0.95
+   ],
+   "lm": [
+    0.41,
+    0.7,
+    0.47
+   ],
+   "credit": {
+    "title": "Derawar Fort, Bahawalpur I.jpg",
+    "author": "Fassifarooq",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Derawar_Fort,_Bahawalpur_I.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Derawar_Fort%2C_Bahawalpur_I.jpg/1920px-Derawar_Fort%2C_Bahawalpur_I.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "night": "derawar_night.jpg",
+   "ncrop": [
+    0.01,
+    0,
+    0.99,
     1
    ],
    "nlm": [
-    0.1,
-    0.95,
-    0.49
+    0.345,
+    0.75,
+    0.47
    ],
    "ncredit": {
-    "title": "The Minar-e-Pakistan.jpg",
-    "author": "Ammar Ejaz",
+    "title": "Derawar Fort at Blue Hour by M Ali Mir 03.jpg",
+    "author": "Thealimir",
     "license": "CC BY-SA 3.0",
-    "url": "https://commons.wikimedia.org/wiki/File:The_Minar-e-Pakistan.jpg"
+    "url": "https://commons.wikimedia.org/wiki/File:Derawar_Fort_at_Blue_Hour_by_M_Ali_Mir_03.jpg"
    },
-   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Minar-e-Pakistan_Damn_cruze_DSC_0127a.jpg/1920px-Minar-e-Pakistan_Damn_cruze_DSC_0127a.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/The_Minar-e-Pakistan.jpg/1920px-The_Minar-e-Pakistan.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Derawar_Fort_at_Blue_Hour_by_M_Ali_Mir_03.jpg/1920px-Derawar_Fort_at_Blue_Hour_by_M_Ali_Mir_03.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
   },
   {
    "key": "swat",
@@ -229,116 +337,6 @@
    "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Kalam%2C_Swat_%28Pakistan%29.jpg/1920px-Kalam%2C_Swat_%28Pakistan%29.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
   },
   {
-   "key": "bosphorus",
-   "label": "Bosphorus",
-   "base": "bosphorus",
-   "src": "bosphorus_day.jpg",
-   "crop": [
-    0,
-    0.1,
-    1,
-    1
-   ],
-   "lm": [
-    0.32,
-    0.75,
-    0.52
-   ],
-   "credit": {
-    "title": "The First Bosphorus Bridge (1973) in Istanbul.jpg",
-    "author": "Huseyinakbas63",
-    "license": "CC BY 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:The_First_Bosphorus_Bridge_(1973)_in_Istanbul.jpg"
-   },
-   "night": "bosphorus_night.jpg",
-   "ncrop": [
-    0,
-    0,
-    1,
-    0.85
-   ],
-   "nlm": [
-    0.24,
-    0.6,
-    0.52
-   ],
-   "ncredit": {
-    "title": "Bosphorus Bridge (1973) in Istanbul.jpg",
-    "author": "Huseyinakbas63",
-    "license": "CC BY 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Bosphorus_Bridge_(1973)_in_Istanbul.jpg"
-   },
-   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/The_First_Bosphorus_Bridge_%281973%29_in_Istanbul.jpg/1920px-The_First_Bosphorus_Bridge_%281973%29_in_Istanbul.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Bosphorus_Bridge_%281973%29_in_Istanbul.jpg/1920px-Bosphorus_Bridge_%281973%29_in_Istanbul.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
-  },
-  {
-   "key": "bluemosque",
-   "label": "Blue Mosque",
-   "base": "bluemosque",
-   "src": "bluemosque_day.jpg",
-   "crop": [
-    0,
-    0,
-    1,
-    0.9
-   ],
-   "lm": [
-    0.03,
-    0.86,
-    0.43
-   ],
-   "credit": {
-    "title": "Exterior of Sultan Ahmed I Mosque, (old name P1020390.jpg).jpg",
-    "author": "Bigdaddy1204 at English Wikipedia",
-    "license": "Public domain",
-    "url": "https://commons.wikimedia.org/wiki/File:Exterior_of_Sultan_Ahmed_I_Mosque,_(old_name_P1020390.jpg).jpg"
-   },
-   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Exterior_of_Sultan_Ahmed_I_Mosque%2C_%28old_name_P1020390.jpg%29.jpg/1920px-Exterior_of_Sultan_Ahmed_I_Mosque%2C_%28old_name_P1020390.jpg%29.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
-  },
-  {
-   "key": "derawar",
-   "label": "Derawar Fort",
-   "base": "dunes",
-   "src": "derawar_day.jpg",
-   "crop": [
-    0,
-    0.12,
-    1,
-    0.95
-   ],
-   "lm": [
-    0.41,
-    0.7,
-    0.47
-   ],
-   "credit": {
-    "title": "Derawar Fort, Bahawalpur I.jpg",
-    "author": "Fassifarooq",
-    "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Derawar_Fort,_Bahawalpur_I.jpg"
-   },
-   "night": "derawar_night.jpg",
-   "ncrop": [
-    0,
-    0.1,
-    1,
-    1
-   ],
-   "nlm": [
-    0.33,
-    0.8,
-    0.45
-   ],
-   "ncredit": {
-    "title": "Derawar Fort at Blue Hour by M Ali Mir 03.jpg",
-    "author": "Thealimir",
-    "license": "CC BY-SA 3.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Derawar_Fort_at_Blue_Hour_by_M_Ali_Mir_03.jpg"
-   },
-   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Derawar_Fort%2C_Bahawalpur_I.jpg/1920px-Derawar_Fort%2C_Bahawalpur_I.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Derawar_Fort_at_Blue_Hour_by_M_Ali_Mir_03.jpg/1920px-Derawar_Fort_at_Blue_Hour_by_M_Ali_Mir_03.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
-  },
-  {
    "key": "hunza",
    "label": "Hunza",
    "base": "sakura",
@@ -363,30 +361,6 @@
    "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Hunza_Valley_HDR.jpg/1920px-Hunza_Valley_HDR.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
   },
   {
-   "key": "saiful",
-   "label": "Lake Saiful Muluk",
-   "base": "alpine",
-   "src": "saiful_day.jpg",
-   "crop": [
-    0,
-    0,
-    1,
-    1
-   ],
-   "lm": [
-    0.0,
-    0.5,
-    0.5
-   ],
-   "credit": {
-    "title": "Lake-Saiful-Malook.jpg",
-    "author": "Syednaveedanjum",
-    "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Lake-Saiful-Malook.jpg"
-   },
-   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Lake-Saiful-Malook.jpg/1920px-Lake-Saiful-Malook.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
-  },
-  {
    "key": "attabad",
    "label": "Attabad Lake",
    "base": "karakoram",
@@ -395,10 +369,10 @@
     0,
     0,
     1,
-    0.84
+    0.91
    ],
    "lm": [
-    0.0,
+    0.22,
     0.6,
     0.47
    ],
@@ -411,28 +385,28 @@
    "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Attabad_Lake_In_autumn.png/1920px-Attabad_Lake_In_autumn.png?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
   },
   {
-   "key": "makran",
-   "label": "Princess of Hope",
-   "base": "coast",
-   "src": "makran_day.jpg",
+   "key": "saiful",
+   "label": "Lake Saiful Muluk",
+   "base": "alpine",
+   "src": "saiful_day.jpg",
    "crop": [
+    0.15,
     0,
-    0,
-    1,
+    0.84,
     1
    ],
    "lm": [
-    0.15,
-    0.88,
-    0.75
+    0.06,
+    0.48,
+    0.47
    ],
    "credit": {
-    "title": "Princes of Hope, Hingol National Park, Pakistan.jpg",
-    "author": "Furqanlw",
+    "title": "Lake-Saiful-Malook.jpg",
+    "author": "Syednaveedanjum",
     "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Princes_of_Hope,_Hingol_National_Park,_Pakistan.jpg"
+    "url": "https://commons.wikimedia.org/wiki/File:Lake-Saiful-Malook.jpg"
    },
-   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Princes_of_Hope%2C_Hingol_National_Park%2C_Pakistan.jpg/1920px-Princes_of_Hope%2C_Hingol_National_Park%2C_Pakistan.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Lake-Saiful-Malook.jpg/1920px-Lake-Saiful-Malook.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
   },
   {
    "key": "saltrange",
@@ -443,16 +417,13 @@
     0,
     0,
     1,
-    0.68
+    0.76
    ],
    "lm": [
     0.2,
     0.5,
     0.5
    ],
-   "grade": {
-    "sat": 1.0
-   },
    "credit": {
     "title": "M2-Motorway.jpg",
     "author": "Fazeela Jamil",
@@ -460,6 +431,398 @@
     "url": "https://commons.wikimedia.org/wiki/File:M2-Motorway.jpg"
    },
    "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/M2-Motorway.jpg/1920px-M2-Motorway.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "makran",
+   "label": "Princess of Hope",
+   "base": "coast",
+   "src": "makran_day.jpg",
+   "crop": [
+    0.155,
+    0.3,
+    0.825,
+    0.85
+   ],
+   "lm": [
+    0.48,
+    0.66,
+    0.49
+   ],
+   "credit": {
+    "title": "Buzi Pass.jpg",
+    "author": "Bilal Mirza",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Buzi_Pass.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Buzi_Pass.jpg/1920px-Buzi_Pass.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "night": "makran_night.jpg",
+   "ncrop": [
+    0,
+    0.15,
+    1,
+    0.91
+   ],
+   "nlm": [
+    0.525,
+    0.83,
+    0.495
+   ],
+   "ncredit": {
+    "title": "Princess of hope.jpg",
+    "author": "Shayhaq Baloch",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Princess_of_hope.jpg"
+   },
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Princess_of_hope.jpg/1920px-Princess_of_hope.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "bosphorus",
+   "label": "Bosphorus",
+   "base": "bosphorus",
+   "src": "bosphorus_day.jpg",
+   "crop": [
+    0,
+    0.15,
+    1,
+    1
+   ],
+   "lm": [
+    0.515,
+    0.815,
+    0.46
+   ],
+   "credit": {
+    "title": "Bosphorus Bridge(15 July Martyrs Bridge), Istanbul, Turkey (Ank Kumar) 10.jpg",
+    "author": "Ank Kumar",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Bosphorus_Bridge(15_July_Martyrs_Bridge),_Istanbul,_Turkey_(Ank_Kumar)_10.jpg"
+   },
+   "night": "bosphorus_night.jpg",
+   "ncrop": [
+    0.05,
+    0.1,
+    1,
+    0.95
+   ],
+   "nlm": [
+    0.5,
+    0.73,
+    0.6
+   ],
+   "ncredit": {
+    "title": "Night elegance in Bosphorus.jpg",
+    "author": "Sammallah49",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Night_elegance_in_Bosphorus.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Bosphorus_Bridge%2815_July_Martyrs_Bridge%29%2C_Istanbul%2C_Turkey_%28Ank_Kumar%29_10.jpg/1920px-Bosphorus_Bridge%2815_July_Martyrs_Bridge%29%2C_Istanbul%2C_Turkey_%28Ank_Kumar%29_10.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Night_elegance_in_Bosphorus.jpg/1920px-Night_elegance_in_Bosphorus.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "bluemosque",
+   "label": "Blue Mosque",
+   "base": "bluemosque",
+   "src": "bluemosque_day.jpg",
+   "crop": [
+    0,
+    0.04,
+    1,
+    0.94
+   ],
+   "lm": [
+    0.165,
+    0.46,
+    0.5
+   ],
+   "credit": {
+    "title": "Istanbul Hagia Sophia Sultanahmed.JPG",
+    "author": "Julian Nyča",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Istanbul_Hagia_Sophia_Sultanahmed.JPG"
+   },
+   "night": "bluemosque_night.jpg",
+   "ncrop": [
+    0.25,
+    0,
+    0.92,
+    0.67
+   ],
+   "nlm": [
+    0.19,
+    0.275,
+    0.6
+   ],
+   "ncredit": {
+    "title": "Tarihi Yarımada İstanbul.jpg",
+    "author": "Umit Yurduseven",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Tarihi_Yar%C4%B1mada_%C4%B0stanbul.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Istanbul_Hagia_Sophia_Sultanahmed.JPG/1920px-Istanbul_Hagia_Sophia_Sultanahmed.JPG?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Tarihi_Yar%C4%B1mada_%C4%B0stanbul.jpg/1920px-Tarihi_Yar%C4%B1mada_%C4%B0stanbul.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "hagiasophia",
+   "label": "Hagia Sophia",
+   "base": "bluemosque",
+   "src": "hagiasophia_day.jpg",
+   "crop": [
+    0,
+    0.02,
+    0.9,
+    0.82
+   ],
+   "lm": [
+    0.205,
+    0.47,
+    0.42
+   ],
+   "credit": {
+    "title": "HagiaSophiaBosphorus81msu.jpg",
+    "author": "Matthias Süßen",
+    "license": "CC BY 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:HagiaSophiaBosphorus81msu.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/HagiaSophiaBosphorus81msu.jpg/1920px-HagiaSophiaBosphorus81msu.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "cappadocia",
+   "label": "Cappadocia",
+   "base": "dunes",
+   "src": "cappadocia_day.jpg",
+   "crop": [
+    0,
+    0,
+    1,
+    0.85
+   ],
+   "lm": [
+    0.17,
+    0.44,
+    0.5
+   ],
+   "credit": {
+    "title": "Sunrise at Goreme Valley.jpg",
+    "author": "Emrahuygun",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Sunrise_at_Goreme_Valley.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Sunrise_at_Goreme_Valley.jpg/1920px-Sunrise_at_Goreme_Valley.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "eiffel",
+   "label": "Eiffel Tower",
+   "base": "bosphorus",
+   "src": "eiffel_day.jpg",
+   "crop": [
+    0,
+    0.08,
+    0.84,
+    0.82
+   ],
+   "lm": [
+    0.2,
+    0.43,
+    0.48
+   ],
+   "credit": {
+    "title": "Skyline of Paris with the Eiffel Tower 2.jpg",
+    "author": "DiscoA340",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Skyline_of_Paris_with_the_Eiffel_Tower_2.jpg"
+   },
+   "night": "eiffel_night.jpg",
+   "ncrop": [
+    0.1,
+    0,
+    1,
+    0.99
+   ],
+   "nlm": [
+    0.32,
+    0.62,
+    0.65
+   ],
+   "ncredit": {
+    "title": "Torre Eiffel, París, Francia, 2026-04-06, DD 57-59 HDR.jpg",
+    "author": "Diego Delso",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Torre_Eiffel,_Par%C3%ADs,_Francia,_2026-04-06,_DD_57-59_HDR.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Skyline_of_Paris_with_the_Eiffel_Tower_2.jpg/1920px-Skyline_of_Paris_with_the_Eiffel_Tower_2.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Torre_Eiffel%2C_Par%C3%ADs%2C_Francia%2C_2026-04-06%2C_DD_57-59_HDR.jpg/1920px-Torre_Eiffel%2C_Par%C3%ADs%2C_Francia%2C_2026-04-06%2C_DD_57-59_HDR.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "arc",
+   "label": "Arc de Triomphe",
+   "base": "islamabad",
+   "src": "arc_day.jpg",
+   "crop": [
+    0.105,
+    0.25,
+    0.775,
+    0.85
+   ],
+   "lm": [
+    0.55,
+    0.71,
+    0.44
+   ],
+   "credit": {
+    "title": "Arc de Triomphe, Avenue des Champs-Élysées, Paris, France ( Ank Kumar , Infosys Limited ) 03.jpg",
+    "author": "Ank Kumar",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe,_Avenue_des_Champs-%C3%89lys%C3%A9es,_Paris,_France_(_Ank_Kumar_,_Infosys_Limited_)_03.jpg"
+   },
+   "night": "arc_night.jpg",
+   "ncrop": [
+    0,
+    0.04,
+    1,
+    0.96
+   ],
+   "nlm": [
+    0.295,
+    0.6,
+    0.51
+   ],
+   "ncredit": {
+    "title": "The Avenue des Champs-Élysées and the Arc de Triomphe, Paris 27 December 2021.jpg",
+    "author": "Pierre Blaché from Paris, France",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:The_Avenue_des_Champs-%C3%89lys%C3%A9es_and_the_Arc_de_Triomphe,_Paris_27_December_2021.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Arc_de_Triomphe%2C_Avenue_des_Champs-%C3%89lys%C3%A9es%2C_Paris%2C_France_%28_Ank_Kumar_%2C_Infosys_Limited_%29_03.jpg/1920px-Arc_de_Triomphe%2C_Avenue_des_Champs-%C3%89lys%C3%A9es%2C_Paris%2C_France_%28_Ank_Kumar_%2C_Infosys_Limited_%29_03.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/The_Avenue_des_Champs-%C3%89lys%C3%A9es_and_the_Arc_de_Triomphe%2C_Paris_27_December_2021.jpg/1920px-The_Avenue_des_Champs-%C3%89lys%C3%A9es_and_the_Arc_de_Triomphe%2C_Paris_27_December_2021.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "newyork",
+   "label": "New York",
+   "base": "bosphorus",
+   "src": "newyork_day.jpg",
+   "crop": [
+    0,
+    0.02,
+    1,
+    0.98
+   ],
+   "lm": [
+    0.295,
+    0.69,
+    0.45
+   ],
+   "credit": {
+    "title": "Manhattan New York skyline by Don Ramey Logan.jpg",
+    "author": "Don Ramey Logan",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Manhattan_New_York_skyline_by_Don_Ramey_Logan.jpg"
+   },
+   "night": "newyork_night.jpg",
+   "ncrop": [
+    0,
+    0.08,
+    1,
+    0.84
+   ],
+   "nlm": [
+    0.25,
+    0.57,
+    0.5
+   ],
+   "ncredit": {
+    "title": "Manhattan Skyline by Night at Hunter's Point, Long Island, New York, USA (51230815635).jpg",
+    "author": "Domenico Convertini from Zurich, Schweiz",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Manhattan_Skyline_by_Night_at_Hunter%27s_Point,_Long_Island,_New_York,_USA_(51230815635).jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Manhattan_New_York_skyline_by_Don_Ramey_Logan.jpg/1920px-Manhattan_New_York_skyline_by_Don_Ramey_Logan.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Manhattan_Skyline_by_Night_at_Hunter%27s_Point%2C_Long_Island%2C_New_York%2C_USA_%2851230815635%29.jpg/1920px-Manhattan_Skyline_by_Night_at_Hunter%27s_Point%2C_Long_Island%2C_New_York%2C_USA_%2851230815635%29.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "dallas",
+   "label": "Dallas",
+   "base": "karachi",
+   "src": "dallas_day.jpg",
+   "crop": [
+    0,
+    0,
+    1,
+    0.98
+   ],
+   "lm": [
+    0.37,
+    0.66,
+    0.5
+   ],
+   "credit": {
+    "title": "Xvixionx 29 April 2006 Dallas Skyline.jpg",
+    "author": "Drumguy8800 at English Wikipedia",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Xvixionx_29_April_2006_Dallas_Skyline.jpg"
+   },
+   "night": "dallas_night.jpg",
+   "ncrop": [
+    0,
+    0.05,
+    1,
+    0.97
+   ],
+   "nlm": [
+    0.33,
+    0.66,
+    0.52
+   ],
+   "ncredit": {
+    "title": "Dallas Skyline (52291785505).jpg",
+    "author": "Shiva Shenoy from Flower Mound, United States",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Dallas_Skyline_(52291785505).jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Xvixionx_29_April_2006_Dallas_Skyline.jpg/1920px-Xvixionx_29_April_2006_Dallas_Skyline.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Dallas_Skyline_%2852291785505%29.jpg/1920px-Dallas_Skyline_%2852291785505%29.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "miami",
+   "label": "Miami, Florida",
+   "base": "karachi",
+   "src": "miami_day.jpg",
+   "crop": [
+    0,
+    0.05,
+    1,
+    0.75
+   ],
+   "lm": [
+    0.355,
+    0.545,
+    0.47
+   ],
+   "credit": {
+    "title": "Miami skyline 20080517.jpg",
+    "author": "Averette",
+    "license": "CC BY 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Miami_skyline_20080517.jpg"
+   },
+   "night": "miami_night.jpg",
+   "ncrop": [
+    0,
+    0.04,
+    1,
+    0.96
+   ],
+   "nlm": [
+    0.42,
+    0.7,
+    0.5
+   ],
+   "ncredit": {
+    "title": "Miami Sunset (45863661094).jpg",
+    "author": "Joe deSousa",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Miami_Sunset_(45863661094).jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Miami_skyline_20080517.jpg/1920px-Miami_skyline_20080517.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Miami_Sunset_%2845863661094%29.jpg/1920px-Miami_Sunset_%2845863661094%29.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
   }
  ]
 }

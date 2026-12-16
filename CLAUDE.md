@@ -67,7 +67,7 @@ Developer options on the unit: long-press **Settings** in this launcher.
   blip doesn't flip the theme). GPS speed is smoothed (`steadySpeed`) to stop 0/1 flicker.
   Weather from Open-Meteo (`WeatherClient`, no API key). Now Playing via
   `MediaSessionManager.getActiveSessions` + `MediaListener` (a NotificationListenerService).
-- `ThemeStore` — 37 static themes + 10 dynamic layouts (2.19), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
+- `ThemeStore` — 37 static themes + 2 dynamic layouts (2.21; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `bg_<theme>` = the background chosen for a theme or layout, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature
   switches `f_dim` `f_focus` `f_fade` `f_glow` `f_chime`, `speed_limit`); maps theme to style and layout.
@@ -201,7 +201,7 @@ Developer options on the unit: long-press **Settings** in this launcher.
     which every page now calls). The 37 other themes are the **static** ones; since 2.19 a static theme can also have a
     world behind it as a still picture (`MainActivity.addScenery`: the world drawn once by `Previews.still`, under a veil
     of the theme's `cScreenTop`; its own background and `BackdropView` pattern make way).
-  - **Vista** (`activity_main_vista.xml`, the `VISTA` block of `layouts.py`): clock and date top left, a glass player
+  - **Vista** (removed in 2.21; was `activity_main_vista.xml`, the `VISTA` block of `layouts.py`): clock and date top left, a glass player
     card under it, a glass list of the apps on the right (Android Auto, Bluetooth, Radio, YouTube, Equalizer, Apps), and
     one glass bar at the bottom middle (Music, Themes, speed, compass icon, heading, Settings).
   - **Themes page**: two sections, Static themes and Dynamic themes (pills). Each card has a picture button that opens
@@ -228,8 +228,8 @@ Developer options on the unit: long-press **Settings** in this launcher.
     `SceneView.worldOf` and `ThemeStore.style` use that world).
   - In `SceneView` a photo replaces the sky, far landscape and landmark (`drawPhoto`): sized so the landmark runs from
     near the top of the screen to the horizon (`RealPhotos.GEO`: its top, base and centre, by day and by night), placed
-    at the end of the road; where that is narrower than the screen a blurred copy (`blurred`: an eighth of the size,
-    box-blurred) fills the sides and the photo's edges fade into it; below, the ground takes the photo's colour. Over a
+    at the end of the road; (2.20 filled the sides with a blurred copy; since 2.21 the photo is
+    always as wide as the screen, see below); below, the ground takes the photo's colour. Over a
     photo the scene drops clouds, sun, stars, falling snow or petals, trees, stones, buildings and anything beyond 170 m
     (`setupWorld`), so only the road, lamps, posts, bushes and traffic move. A static theme shows `RealArt.still`.
   - Photos: freely licensed only (CC BY, CC BY-SA, CC0, public domain; never NC/ND; `real.py` refuses others), each
@@ -237,9 +237,49 @@ Developer options on the unit: long-press **Settings** in this launcher.
     colour grading only, nothing painted in; a night photo is used where Commons has a good one (Faisal Mosque,
     Monument, Mazar, Minar, Bosphorus, Derawar), else night is made from the day photo (`make_night`: dark, cool, a
     soft-blended deep sky with stars, a warm floodlight on the landmark). 1024 px wide, each under 95 KB (day) / 65 KB
-    (night): 1.6 MB for all 28. commons.wikimedia.org does not resolve on this Mac; `en.wikipedia.org`'s API (the
+    (night): 1.6 MB for all 28 (1280 px since 2.21). commons.wikimedia.org does not resolve on this Mac; `en.wikipedia.org`'s API (the
     photos used on each place's article) and `upload.wikimedia.org` do.
   - `Previews` keeps its pictures until the app is installed again (`lastUpdateTime`), not just until a new version.
+  **2.21, the owner on 2026-12-16** (a photo of the unit: "the sides of the background ... blurred", the headlight beam
+  "should be visible only ... when the lights are on", the other layouts "not that much good", the traffic "animated ...
+  should be the Pakistani trucks and the luxury cars"; then "just keep the Glass Front and Glass behind layouts", a tap
+  on a layout opens its backgrounds, "real should be by default", more cities in HD, smooth light / dark switching, an
+  "annotate" pen like Google Meet's and a whiteboard):
+  - **Two dynamic layouts:** `dyn_glass_front` (Glass · Front) and `dyn_glass_back` (Glass · Behind). Every other `dyn_`
+    key (the Vista arrangement and the front2 / side / rear views) turns into the nearer of the two (`nearestLayout`) and
+    keeps its background; the 2.18 Drive keys go to back for Karakoram, Monsoon, Neon and Sunset, else front. The Vista
+    layout and its `layouts.py` block are gone. On the Themes page a dynamic card is big (two a row) and a tap on it opens
+    its backgrounds; static cards keep the picture button. `BackgroundsActivity` shows Real first, and a layout with no
+    choice yet has a real photo (`defaultWorld`: Faisal Mosque in front, Pakistan Monument behind).
+  - **Photos never blurred:** `drawPhoto` scales the photo to the screen's width (no blurred copy at the sides any
+    more), the landmark's base on the horizon, sunk up to a quarter of its height if it is too tall, top never below the
+    screen's top; the ground from the horizon down takes the photo's colour there. So a photo must satisfy: crop at
+    least 1280 px wide, aspect 1.5 to 1.975, landmark height at most 0.219 of the crop's width (best 0.13 to 0.20),
+    landmark centre 0.45 to 0.62. 24 places: 15 in Pakistan (with Noor Mahal Bahawalpur, Bhong Mosque Rahim Yar Khan and
+    Shah Rukn-e-Alam Multan), Bosphorus, Blue Mosque, Hagia Sophia, Cappadocia, Eiffel Tower, Arc de Triomphe, New York,
+    Dallas, Miami. `real.py` writes 1280 px (day under 210 KB, night under 160 KB): about 7 MB, the APK about 15 MB.
+    Over a photo: no drawn bushes or verge tufts, and the roadside sign just says SLOW (no "LAHORE 180 km" in Paris).
+  - **Headlight beam** on the road only while the car's lamps are lit (`CarView.lights()`), faded with them.
+  - **Traffic as photos:** `vehicles.py <res> <javaDir> <spriteDir>` makes `veh_<id>_front/_rear.webp` and `Vehicles.java`
+    from cut-outs (macOS Vision subject masks, number plates blanked) of Commons photos: three decorated Pakistani trucks
+    (Bedford "rocket", Hino) and Land Cruiser, Lexus LX, S-Class, Range Rover, BMW 7, Fortuner, Civic, Corolla. The
+    cut-outs are kept outside the repo. `SceneView.photoVehicle` draws the end facing the camera at its real height,
+    mirrored when the flank the photo shows is on the wrong side, with a shadow; at night darkened with its lamps lit.
+    Credits in Car LCD settings › Photo credits and the README.
+  - **Light / dark without a black frame:** `MainActivity` handles `uiMode` itself (manifest `configChanges`): AppCompat
+    switches the resources and theme in place, `onConfigurationChanged` lays the screen out again (`buildScreen`), puts
+    back the weather, speed, heading and Now Playing, applies the window's bar colours (`windowFromTheme`), and the
+    picture of the old screen fades out over 0.9 s (eased in and out) once the new scene has drawn. Before, Android
+    closed and reopened the screen, with a black frame between (measured on the emulator).
+  - **Smoother:** `SceneView` times its frames from one frame's start to the next on the display's refresh
+    (`postOnAnimationDelayed`): 30 a second instead of about 20. Now Playing listens to the players
+    (`MediaController.Callback`, active-session changes) and only polls every 3 s as a fallback.
+  - **Annotate** (`Annotate`, `AnnotateView`): a round pen button on the home screen in every theme, draggable
+    (`ann_x`/`ann_y`); a tap opens drawing over the screen: Pen, Marker, Magic pencil (glowing ink that fades away),
+    Neon, Rainbow, Eraser, 8 colours, 3 thicknesses, Whiteboard, Undo, Clear, Done (or Back). Whiteboard (also: hold the
+    pen): a plain board in white, black, chalkboard, navy or cream (`ann_board`) on which nothing fades until Clear;
+    ink that would not show on the board turns black or white. Car LCD settings › Annotate: the button on / off
+    (`f_annotate`), the starting pen, colour, thickness and board colour.
 - `Reverse` — is the car reversing: the unit's own reverse setting if it has one (every setting with a reverse-like name
   is listed in the diary at start; one is followed only after it has been seen to change), else GPS (the direction the car
   faces is learnt while driving forward; moving off the opposite way after a stop, at 2–15 km/h, is reversing). Only the
@@ -361,6 +401,7 @@ overlays and theme previews live in `drawable-nodpi/` (dark previews in `drawabl
 - `parts.py <res> <javaDir>` → `wheel_f/r`, `mirror`, `mirrorlit`, `mirrorbg`, `blink` overlays + `CarParts.java`.
   Indicators are the lamp's own pixels turned amber, not painted blobs; the fog lamps do not flash.
 - `poses.py <res> <javaDir>` → the Drive themes' other views of the car from the owner's photos (see 2.17 above) and `CarPoses.java`.
+- `vehicles.py <res> <javaDir> <spriteDir>` → the traffic photos (2.21) and `Vehicles.java`, from `<spriteDir>/vehicles.json`.
 - `real.py <res> <javaDir> <photoDir>` → the Real backgrounds (2.20) from `real.json`: `real_<place>.webp` / `_n.webp`,
   `RealPhotos.java` and the README's credits. `real_fetch.py <photoDir>` downloads the photos first (kept outside the repo).
 - `layouts.py <res>` → `activity_main_<theme>.xml` for 36 themes and the stage block of the classic `activity_main.xml`.
@@ -381,7 +422,7 @@ cars/parts/palettes/layouts, then previews.
   (car parts in every theme; an odd single-theme failure is usually timing, rerun that theme),
   `dpadwalk.py` (remote reachability), `unit.sh` (flaky-link adb).
   They use `$ADB` (default `adb`) and write screenshots to `$CARLCD_WORK` (default `/tmp/carlcd`).
-- Check every change in **all 37 static themes and 10 dynamic layouts x light and dark** (with a few backgrounds) for clipping, and with a remote (D-pad):
+- Check every change in **all 37 static themes and both dynamic layouts x light and dark** (with a few backgrounds) for clipping, and with a remote (D-pad):
   every control must be reachable and show a focus ring.
 - Things only the real unit can prove: radio/Android Auto/Bluetooth playback and station
   switching, the parking-light signal, GPS speed/heading, the physical Home button, remote hold.

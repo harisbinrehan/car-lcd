@@ -13,8 +13,8 @@ def focused():
 WANT={"item_music","item_apps","item_theme","item_settings","tile_radio","tile_bt","tile_auto","tile_eq","tile_youtube","np_prev","np_play","np_next","car_view","btn_compass"}
 # themes without the car (2.12: velocity, chrono, dot, pilot) are the ones CarParts.java has no line for
 # the Drive themes of 2.15 borrow Nordic's car pictures, so CarParts.java has no line for them either
-# since 2.19 they are the dynamic layouts, "dyn_<glass|vista>_<side of the car>" (an old Drive key still works: it is
-# turned into its layout); a third word after the theme sets its background, e.g. dyn_vista_back:islamabad
+# since 2.19 they are the dynamic layouts; since 2.21 only dyn_glass_front and dyn_glass_back (an old Drive or 2.19 key
+# still works: it is turned into one of those); a word after the theme sets its background, e.g. dyn_glass_back:real_faisal
 DRIVE={"highway","metro","coast","dunes","alpine","karakoram","monsoon","sakura","neon","sunset"}
 CARS=set(re.findall(r'case "(\w+)"',open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"../../app/src/main/java/com/harislcd/launcher/CarParts.java")).read()))
 random.seed(7); allok=True

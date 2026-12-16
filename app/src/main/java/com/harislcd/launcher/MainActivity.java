@@ -70,14 +70,20 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private TextView txtTemp, txtCond, txtHigh, txtLow;
     private CompassView compass;
     private HomeExtras extras;
+    private Annotate annotate;
     private SceneView scene;                  // the moving world of the Drive themes, null in the others
     private final Reverse reverse = new Reverse();
     private boolean reverseShown = false;
 
+    private int ticks;
+
     private final Runnable clockTick = new Runnable() {
         @Override public void run() {
             updateClock();
-            refreshNowPlaying();
+            // Now Playing follows the players' own change notices (watchSessions); this slow look is only a safety net
+            // for a player that sends none. 2.20 and earlier asked every second, which fetched the whole song data,
+            // album art included, across processes each time: steady work the unit's slow chip felt (2.21).
+            if (ticks++ % 3 == 0) refreshNowPlaying();
             if (extras != null) extras.tick();
             updateGear();
             ui.postDelayed(this, 1000);
@@ -98,6 +104,22 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         ThemeStore.applyNight(this);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        buildScreen();
+        builtNight = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+
+        sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
+        if (sensorManager != null) rotation = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
+
+        ensureLocationPermission();
+        updateClock();
+        fetchWeather();
+    }
+
+    private boolean probed;
+
+    /** Lays out the home screen and wires every control (from onCreate, and again in place on a light / dark change). */
+    private void buildScreen() {
         setContentView(ThemeStore.layout(appliedMode));
         appliedBg = ThemeStore.background(this, appliedMode);
         if (!ThemeStore.isDrive(appliedMode) && appliedBg != null) addScenery(appliedBg);
@@ -135,8 +157,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
         setupNowPlaying();
         extras = new HomeExtras(this);
+        annotate = new Annotate(this, findViewById(android.R.id.content));   // the pen button: draw on the screen
         scene = findViewById(R.id.scene_view);
-        if (scene != null) reverse.probe(this);
+        if (scene != null && !probed) { probed = true; reverse.probe(this); }
         // a tap on the speed opens the trip computer
         if (txtSpeed != null) {
             txtSpeed.setOnClickListener(v -> startActivity(new Intent(this, DriveActivity.class)));
@@ -185,15 +208,66 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         componentOn(R.id.tile_auto, PKG_AUTO, PKG_AUTO + ".AndroidAuto");
         componentOn(R.id.tile_eq, PKG_EQ, PKG_EQ + ".MainActivity");
         launchOn(R.id.tile_youtube, PKG_YOUTUBE);
-
-        sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
-        if (sensorManager != null) rotation = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-        locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
-
-        ensureLocationPermission();
-        updateClock();
-        fetchWeather();
     }
+
+    /**
+     * Light / dark (2.21): the manifest lets this screen handle uiMode itself, so a change of the car lights no longer
+     * makes Android close the screen and open it again, which left a black frame between the two. AppCompat has already
+     * switched the resources and applied the theme again; the screen is laid out anew in the same window, what it was
+     * showing is put back, and the picture of the old screen fades out over it.
+     */
+    @Override
+    public void onConfigurationChanged(@NonNull android.content.res.Configuration conf) {
+        super.onConfigurationChanged(conf);
+        int night = conf.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        if (night == builtNight) return;
+        builtNight = night;
+        Diag.log("home", "rebuilt for " + (night == android.content.res.Configuration.UI_MODE_NIGHT_YES ? "dark" : "light"));
+        getTheme().applyStyle(ThemeStore.style(this, appliedMode), true);
+        windowFromTheme();
+        if (extras != null) extras.release();
+        buildScreen();
+        // what the screen was showing
+        if (wTemp != null) {
+            set(txtTemp, wTemp); set(txtCond, wCond); set(txtHigh, wHigh); set(txtLow, wLow);
+        }
+        set(txtSpeed, String.valueOf(shownSpeed));
+        if (extras != null) extras.setSpeed(shownSpeed);
+        GaugeView gauge = findViewById(R.id.gauge_view);
+        if (gauge != null) gauge.setSpeed(shownSpeed);
+        CarView car = findViewById(R.id.car_view);
+        if (scene == null && car != null) car.setSpeed(shownSpeed);
+        if (headingKnown) showHeading(shownHeading);
+        npShown = null;
+        refreshNowPlaying();
+        updateClock();
+        updateGear();
+    }
+
+    /** The window's own parts follow the theme too: the status and navigation bars and the window background. */
+    private void windowFromTheme() {
+        android.content.res.TypedArray t = getTheme().obtainStyledAttributes(new int[]{
+                android.R.attr.statusBarColor, android.R.attr.navigationBarColor, android.R.attr.windowLightStatusBar,
+                android.R.attr.windowBackground, android.R.attr.windowLightNavigationBar});
+        try {
+            android.view.Window w = getWindow();
+            w.setStatusBarColor(t.getColor(0, w.getStatusBarColor()));
+            w.setNavigationBarColor(t.getColor(1, w.getNavigationBarColor()));
+            android.graphics.drawable.Drawable bg = t.getDrawable(3);
+            if (bg != null) w.setBackgroundDrawable(bg);
+            View d = w.getDecorView();
+            int f = d.getSystemUiVisibility();
+            f = t.getBoolean(2, false) ? f | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : f & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (android.os.Build.VERSION.SDK_INT >= 26)
+                f = t.getBoolean(4, false) ? f | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : f & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            d.setSystemUiVisibility(f);
+        } catch (Exception e) {
+            Diag.err("home", "window colours", e);
+        } finally { t.recycle(); }
+    }
+
+    private int builtNight = -1;
+    private String wTemp, wCond, wHigh, wLow;      // the weather last shown, for a rebuilt screen
 
     // ---------- themes ----------
 
@@ -343,6 +417,46 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         npTitle.setText(title);
         set(npSub, sub);
         if (npPlay != null) npPlay.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
+    }
+
+    // ---------- Now Playing change notices ----------
+
+    private final java.util.List<MediaController> watched = new java.util.ArrayList<>();
+    private final Runnable npNow = this::refreshNowPlaying;
+
+    private void npSoon() {
+        ui.removeCallbacks(npNow);
+        ui.postDelayed(npNow, 150);                 // a burst of notices (a new song: state, then data) is one refresh
+    }
+
+    private final MediaController.Callback npCallback = new MediaController.Callback() {
+        @Override public void onPlaybackStateChanged(@Nullable PlaybackState state) { npSoon(); }
+        @Override public void onMetadataChanged(@Nullable MediaMetadata metadata) { npSoon(); }
+        @Override public void onSessionDestroyed() { npSoon(); }
+    };
+
+    private final MediaSessionManager.OnActiveSessionsChangedListener sessionsChanged = list -> { watch(list); npSoon(); };
+
+    private void watch(@Nullable java.util.List<MediaController> list) {
+        for (MediaController c : watched) { try { c.unregisterCallback(npCallback); } catch (Exception ignored) {} }
+        watched.clear();
+        if (list == null) return;
+        for (MediaController c : list) {
+            try { c.registerCallback(npCallback, ui); watched.add(c); } catch (Exception ignored) {}
+        }
+    }
+
+    private void watchSessions(boolean on) {
+        if (sessions == null) return;
+        try {
+            if (on) {
+                sessions.addOnActiveSessionsChangedListener(sessionsChanged, listenerName, ui);
+                watch(sessions.getActiveSessions(listenerName));
+            } else {
+                sessions.removeOnActiveSessionsChangedListener(sessionsChanged);
+                watch(null);
+            }
+        } catch (SecurityException e) { /* no notification access yet: the slow look reports it */ }
     }
 
     /** The artwork of what is playing, if the app gives one. */
@@ -577,10 +691,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             public void onWeather(int tempC, int highC, int lowC, String condition, int weatherCode) {
                 weatherLoaded = true;
                 Diag.logChange("weather", "loaded");
-                set(txtTemp, tempC + "°");
-                set(txtCond, condition);
-                set(txtHigh, highC + "°");
-                set(txtLow, lowC + "°");
+                wTemp = tempC + "°"; wCond = condition; wHigh = highC + "°"; wLow = lowC + "°";
+                set(txtTemp, wTemp);
+                set(txtCond, wCond);
+                set(txtHigh, wHigh);
+                set(txtLow, wLow);
             }
             @Override public void onError() {
                 Diag.logChange("weather", "not loaded, will keep trying");
@@ -605,6 +720,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         getContentResolver().registerContentObserver(
                 Settings.System.getUriFor(ThemeStore.LIGHTS_SETTING), false, lightsObserver);
         ui.post(clockTick);
+        watchSessions(true);
         Updater.maybeOffer(this);   // looks for a newer release every few hours
         ui.postDelayed(() -> { if (!isFinishing() && hasWindowFocus()) TrialApps.offerOnce(this); }, 5000);
         if (sensorManager != null && rotation != null) {
@@ -618,6 +734,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         Diag.log("home", "left");
         getContentResolver().unregisterContentObserver(lightsObserver);
         ui.removeCallbacks(clockTick);
+        watchSessions(false);
         if (sensorManager != null) sensorManager.unregisterListener(this);
     }
 
@@ -632,7 +749,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
     }
 
-    // A home screen ignores Back.
+    // A home screen ignores Back (it only closes the drawing of Annotate).
     @Override
-    public void onBackPressed() { }
+    public void onBackPressed() { if (annotate != null) annotate.close(); }
 }
