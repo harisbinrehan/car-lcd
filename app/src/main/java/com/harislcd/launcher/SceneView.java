@@ -9,6 +9,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
+import android.graphics.BitmapShader;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.SystemClock;
@@ -2275,7 +2276,7 @@ public class SceneView extends View {
                     int t = oKey[i]; float vz = (float) (tA[t] - dist), fa = trafficFade(t, vz);
                     vSame = tSame[t];
                     if (fa <= 0f) break;
-                    if (tKind[t] >= PHOTO_KIND) { photoVehicle(c, tLane[t], vz, tKind[t] - PHOTO_KIND, fa); break; }
+                    if (tKind[t] >= PHOTO_KIND) { photoVehicle(c, t, tLane[t], vz, tKind[t] - PHOTO_KIND, fa); break; }
                     int sv = fa < 1f ? c.saveLayerAlpha(null, Math.round(255 * fa)) : -1;
                     vehicle(c, tLane[t], vz, tKind[t], tSeed[t]);
                     if (sv >= 0) c.restoreToCount(sv);
@@ -2833,9 +2834,18 @@ public class SceneView extends View {
                 boolean right = canRight && (!canLeft || Math.random() < 0.5);
                 tLane[i] = right ? (lane2 + roadNear) / 2f : (roadFar + lane) / 2f;
                 boolean moving = vel > 2f;
-                tV[i] = moving ? vel * (0.55f + (float) Math.random() * 0.2f) : 9f + (float) Math.random() * 4f;
-                tA[i] = (float) dist + (moving ? (pose == POSE_FRONT ? 30f : pose == POSE_REAR ? 380f : 110f)
-                        : (pose == POSE_FRONT ? -110f : pose == POSE_REAR ? -24f : -110f));
+                // 2.22: they are faster than us, so they come up and drive on ahead: a car we overtake drifts backwards on
+                // the screen, "like dead on the road", and in the front view it even seems to reverse away from us (we see
+                // its face). Behind, now and then one is slower, far ahead, and we catch it up.
+                boolean faster = moving && (pose == POSE_FRONT || Math.random() < 0.85);
+                if (faster) {
+                    tV[i] = vel * (1.2f + (float) Math.random() * 0.3f);
+                    tA[i] = (float) dist + (pose == POSE_FRONT ? -440f : pose == POSE_REAR ? Math.max(-26f, CZ - 10f) : -110f);
+                } else {
+                    tV[i] = moving ? vel * (0.55f + (float) Math.random() * 0.2f) : 9f + (float) Math.random() * 4f;
+                    tA[i] = (float) dist + (moving ? (pose == POSE_FRONT ? 30f : pose == POSE_REAR ? 380f : 110f)
+                            : (pose == POSE_FRONT ? -110f : pose == POSE_REAR ? -24f : -110f));
+                }
             } else {
                 tLane[i] = oncomingX;
                 tV[i] = -(9f + (float) Math.random() * 5f);
@@ -2851,11 +2861,22 @@ public class SceneView extends View {
                 boolean truck = Math.random() < (traffic == 2 ? 0.55 : 0.3);
                 int n = Vehicles.ID.length, pick = (int) (Math.random() * n);
                 for (int k = 0; k < n && Vehicles.TRUCK[(pick + k) % n] != truck; k++) if (k == n - 1) truck = !truck;
-                for (int k = 0; k < n; k++) if (Vehicles.TRUCK[(pick + k) % n] == truck) { pick = (pick + k) % n; break; }
+                // the front view sees the traffic from the side: there a photo that shows a side is used where one exists
+                boolean tailSeen = same != (pose == POSE_FRONT);
+                boolean wantSide = pose == POSE_FRONT;
+                int best = -1;
+                for (int k = 0; k < n; k++) {
+                    int q = (pick + k) % n;
+                    if (Vehicles.TRUCK[q] != truck) continue;
+                    float[] m = tailSeen ? Vehicles.REAR[q] : Vehicles.FRONT[q];
+                    if (best < 0) best = q;
+                    if (!wantSide || (m != null && m[5] != 0)) { best = q; break; }
+                }
+                if (best >= 0) pick = best;
                 tKind[i] = PHOTO_KIND + pick;
             }
             tSeed[i] = (int) (Math.random() * 100000);
-            nextCar = (Math.abs(vel) > 1 ? 3f : 7f) + (float) Math.random() * 6f;
+            nextCar = (Math.abs(vel) > 1 ? 2f : 6f) + (float) Math.random() * 4f;
         }
         for (int i = 0; i < tN; i++) {
             tA[i] += tV[i] * dt;
@@ -2888,17 +2909,25 @@ public class SceneView extends View {
     }
 
     /**
-     * A vehicle from a photo of its front or its back, whichever end faces the camera, scaled to its real height at its
-     * distance and stood on the road: a soft shadow under it, darker at night with its own lamps lit. The photos are
-     * taken a little from one side; one that shows the side the camera cannot see here is mirrored.
+     * A vehicle from a photo of its front or its back, whichever end faces the camera, laid onto the vehicle's own box on
+     * the road (2.22, the owner: the real cars "do not look like moving on the road ... like dead on the road"): the end
+     * of the photo goes onto the end face of the box and the side it shows onto the side of the box the camera sees, each
+     * with a perspective map, so the vehicle lies along its lane and its side runs away towards the vanishing point as
+     * the road does. The photos are taken a little from one side; one that shows the side the camera cannot see here is
+     * mirrored. It rides on its springs (a small heave that follows the distance it has driven), stands on a soft shadow,
+     * fades into the haze with distance by day and is darker at night with its own lamps lit.
      */
-    private void photoVehicle(Canvas c, float lane, float z, int idx, float alpha) {
+    private void photoVehicle(Canvas c, int t, float lane, float z, int idx, float alpha) {
         boolean truck = Vehicles.TRUCK[idx];
         float wm = Vehicles.W[idx], hm = Vehicles.H[idx], len = truck ? 8f : 4.8f;
         float z0 = z - len / 2, z1 = z + len / 2;
+        // the front view's camera stands just ahead of our car: a vehicle coming up beside our car would pass right by it,
+        // far too close for a photo, so it fades out while our car hides it
+        if (pose == POSE_FRONT && lane * CX < 0) alpha *= Math.max(0f, Math.min(1f, (-2f - z) / 8f));
+        if (alpha <= 0.01f) return;
         boolean endZ1 = CZ > z1;
         if (!endZ1 && CZ >= z0) return;                 // beside the camera: out of the picture
-        float ez = endZ1 ? z1 : z0;
+        float ez = endZ1 ? z1 : z0, fz = endZ1 ? z0 : z1;
         boolean tail = vSame != endZ1;
         int end = tail ? 1 : 0;
         float[] meta = tail ? Vehicles.REAR[idx] : Vehicles.FRONT[idx];
@@ -2906,42 +2935,154 @@ public class SceneView extends View {
         if (meta == null) return;
         Bitmap bm = vehicleBitmap(idx, end);
         if (bm == null) return;
-        if (!pt(lane - wm / 2, 0, ez)) return;
-        float ax = psx, gy = psy;
-        if (!pt(lane + wm / 2, 0, ez)) return;
-        float bx = psx;
-        gy = Math.max(gy, psy);
-        if (!pt(lane, hm, ez)) return;
-        float hpx = gy - psy;
-        if (hpx < 2f) return;
-        float sc = hpx / (meta[4] * bm.getHeight());
-        float dw = bm.getWidth() * sc, dh = bm.getHeight() * sc, cx = (ax + bx) / 2f, top = gy - meta[4] * dh;
-        if (cx + dw < 0 || cx - dw > w) return;
-        // the flank the camera sees is the one towards the middle of the picture
-        boolean flankRight = cx < roadEndX();
-        boolean photoRight = meta[5] != 0 && ((meta[5] < 0) != tail);   // "from its left": a front photo shows it at the right
-        boolean mirror = meta[5] != 0 && photoRight != flankRight;
-        if (vehShadow == null) { vehShadow = new Paint(Paint.ANTI_ALIAS_FLAG); vehP = new Paint(Paint.FILTER_BITMAP_FLAG); }
-        vehShadow.setColor(Color.argb(Math.round((dark ? 70 : 60) * alpha), 0, 0, 0));
-        if (groundQuad(lane - wm * 0.56f, lane + wm * 0.56f, z0 - 0.3f, z1 + 0.3f)) c.drawPath(path, vehShadow);
+        float[] geo = vehicleGeo(idx, end, bm, meta);
+        float W = bm.getWidth(), g = meta[4] * bm.getHeight();
+        // on its springs: the body heaves a little as it drives (the tyres stay on the road)
+        float top = hm + (truck ? 0.05f : 0.03f) * (float) Math.sin(tA[t] * (truck ? 0.8f : 1.3f) + (tSeed[t] % 628) / 100f)
+                + (truck ? 0.02f : 0.012f) * (float) Math.sin(tA[t] * 3.1f + tSeed[t] % 97);
+        float xl = lane - wm / 2, xr = lane + wm / 2;
+        if (!pt(xl, 0, ez)) return;
+        float ax0 = psx, ay0 = psy;
+        pt(xl, top, ez);
+        float ax1 = psx, ay1 = psy;
+        if (!pt(xr, 0, ez)) return;
+        float bx0 = psx, by0 = psy;
+        pt(xr, top, ez);
+        float bx1 = psx, by1 = psy;
+        if (Math.max(ay0 - ay1, by0 - by1) < 2f) return;
+        // the end face, its corners named by where they fall on the screen
+        boolean aLeft = ax0 <= bx0;
+        float lx0 = aLeft ? ax0 : bx0, ly0 = aLeft ? ay0 : by0, lx1 = aLeft ? ax1 : bx1, ly1 = aLeft ? ay1 : by1;
+        float rx0 = aLeft ? bx0 : ax0, ry0 = aLeft ? by0 : ay0, rx1 = aLeft ? bx1 : ax1, ry1 = aLeft ? by1 : ay1;
+        // the side the camera sees, if any
+        float fx = CX < xl ? xl : CX > xr ? xr : Float.NaN;
+        boolean side = !Float.isNaN(fx) && meta[5] != 0, sideRight = false;
+        float sx0 = 0, sy0 = 0, sx1 = 0, sy1 = 0;
+        if (side && pt(fx, 0, fz)) {
+            sx0 = psx; sy0 = psy;
+            pt(fx, top, fz);
+            sx1 = psx; sy1 = psy;
+            // the side runs on from the end face's corner on its own edge of the vehicle
+            sideRight = (fx == xl) != aLeft;
+        } else side = false;
+        float minX = Math.min(lx0, side ? Math.min(sx0, sx1) : lx0), maxX = Math.max(rx0, side ? Math.max(sx0, sx1) : rx0);
+        if (maxX < 0 || minX > w) return;
+        boolean photoRight = geo[2] > 0.5f;
+        if (side) {
+            // a photo shows only a little of the side: seen broadside (passing close by the camera) it would have to be
+            // stretched far beyond what it holds, so the vehicle fades out there instead of smearing
+            float endPx = Math.abs(rx0 - lx0) / Math.max(1f, meta[0] == meta[2] ? W : Math.abs(geo[0] - (photoRight ? 0 : W)));
+            float sidePx = Math.abs(sx0 - (sideRight ? rx0 : lx0)) / Math.max(1f, photoRight ? W - geo[0] : geo[0]);
+            float stretch = sidePx / Math.max(1e-3f, endPx);
+            alpha *= Math.max(0f, Math.min(1f, (3f - stretch) / 0.5f));
+            if (alpha <= 0.01f) return;
+        }
+        boolean mirror = side && meta[5] != 0 && photoRight != sideRight;
+        boolean effRight = meta[5] != 0 && (photoRight != mirror);          // the photo's side, as drawn
+        float split = meta[5] != 0 ? geo[0] : -1f;
+        if (mirror) split = W - split;
+        float e0 = meta[5] == 0 ? 0 : effRight ? 0 : split, e1 = meta[5] == 0 ? W : effRight ? split : W;
+        if (vehShadow == null) {
+            vehShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
+            vehP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        }
+        vehShadow.setColor(Color.argb(Math.round((dark ? 60 : 50) * alpha), 0, 0, 0));
+        if (groundQuad(lane - wm * 0.6f, lane + wm * 0.6f, z0 - 0.35f, z1 + 0.35f)) c.drawPath(path, vehShadow);
+        vehShadow.setColor(Color.argb(Math.round((dark ? 90 : 80) * alpha), 0, 0, 0));
+        if (groundQuad(lane - wm * 0.47f, lane + wm * 0.47f, z0 + 0.25f, z1 - 0.25f)) c.drawPath(path, vehShadow);
         vehP.setAlpha(Math.round(255 * alpha));
-        vehP.setColorFilter(dark ? nightVehicle() : null);
-        rf.set(cx - dw / 2, top, cx + dw / 2, top + dh);
-        if (mirror) { c.save(); c.scale(-1f, 1f, cx, 0); }
-        c.drawBitmap(bm, null, rf, vehP);
-        if (mirror) c.restore();
+        vehP.setColorFilter(dark ? nightVehicle() : hazeVehicle(Math.abs(ez - CZ)));
+        BitmapShader sh = vehicleShader(idx, end, bm);
+        vehP.setShader(sh);
+        // the side first, so the end face covers the seam
+        if (side) {
+            float near = split, far = effRight ? W : 0;
+            float gF = geo[1], hz = g * (1f - (truck ? 1.7f : 1.25f) / hm);     // the photo's own horizon (its camera height)
+            float ratio = Math.max(0.5f, Math.min(1f, (gF - hz) / Math.max(1f, g - hz)));
+            float nx0 = sideRight ? rx0 : lx0, ny0 = sideRight ? ry0 : ly0, nx1 = sideRight ? rx1 : lx1, ny1 = sideRight ? ry1 : ly1;
+            vehMap(mirror, W, near, 0, far, gF - ratio * g, far, gF, near, g, nx1, ny1, sx1, sy1, sx0, sy0, nx0, ny0);
+            sh.setLocalMatrix(vehM);
+            path.rewind(); path.moveTo(nx1, ny1); path.lineTo(sx1, sy1); path.lineTo(sx0, sy0); path.lineTo(nx0, ny0); path.close();
+            c.drawPath(path, vehP);
+        }
+        vehMap(mirror, W, e0, 0, e1, 0, e1, g, e0, g, lx1, ly1, rx1, ry1, rx0, ry0, lx0, ly0);
+        sh.setLocalMatrix(vehM);
+        float gl = side && !sideRight ? 1.2f : 0f, gr = side && sideRight ? 1.2f : 0f;    // overlap the seam
+        path.rewind(); path.moveTo(lx1 - gl, ly1); path.lineTo(rx1 + gr, ry1); path.lineTo(rx0 + gr, ry0); path.lineTo(lx0 - gl, ly0); path.close();
+        c.drawPath(path, vehP);
+        vehP.setShader(null);
         if (!dark && !tail) return;                     // by day only the tail lamps glow a little
-        float r = Math.max(2.5f, dw * (dark ? 0.16f : 0.06f));
+        float r = Math.max(2.5f, (rx0 - lx0) * (dark ? 0.16f : 0.06f));
         glowP.setColorFilter(tint(tail ? 0xFFFF3020 : 0xFFFFF2CC));
         glowP.setAlpha(Math.round((dark ? 235 : 110) * alpha));
         for (int k = 0; k < 2; k++) {
-            float lx = meta[k * 2], ly = meta[k * 2 + 1];
-            if (mirror) lx = 1f - lx;
-            float x = rf.left + lx * dw, y = rf.top + ly * dh;
-            rf2.set(x - r, y - r, x + r, y + r);
+            vehPt[0] = meta[k * 2] * W; vehPt[1] = meta[k * 2 + 1] * bm.getHeight();
+            vehM.mapPoints(vehPt);
+            rf2.set(vehPt[0] - r, vehPt[1] - r, vehPt[0] + r, vehPt[1] + r);
             c.drawBitmap(glow, null, rf2, glowP);
         }
     }
+
+    private final android.graphics.Matrix vehM = new android.graphics.Matrix();
+    private final float[] vehSrc = new float[8], vehDst = new float[8], vehPt = new float[2];
+    private BitmapShader[][] vehSh;
+    private float[][][] vehGeo;
+    private android.graphics.ColorFilter[] hazeFilters;
+
+    /** The perspective map from four points of the photo (x as drawn, mirrored or not) to four points on the screen. */
+    private void vehMap(boolean mirror, float W, float u0, float v0, float u1, float v1, float u2, float v2, float u3, float v3,
+                        float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3) {
+        vehSrc[0] = mirror ? W - u0 : u0; vehSrc[1] = v0; vehSrc[2] = mirror ? W - u1 : u1; vehSrc[3] = v1;
+        vehSrc[4] = mirror ? W - u2 : u2; vehSrc[5] = v2; vehSrc[6] = mirror ? W - u3 : u3; vehSrc[7] = v3;
+        vehDst[0] = x0; vehDst[1] = y0; vehDst[2] = x1; vehDst[3] = y1; vehDst[4] = x2; vehDst[5] = y2; vehDst[6] = x3; vehDst[7] = y3;
+        if (!vehM.setPolyToPoly(vehSrc, 0, vehDst, 0, 4)) vehM.reset();
+    }
+
+    private BitmapShader vehicleShader(int i, int end, Bitmap bm) {
+        if (vehSh == null) vehSh = new BitmapShader[Vehicles.ID.length][2];
+        if (vehSh[i][end] == null) vehSh[i][end] = new BitmapShader(bm, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        return vehSh[i][end];
+    }
+
+    /**
+     * Where a photo's end meets its side (a little beyond the lamp on that side), the lowest point of its far end (its
+     * other wheel or bumper, in the outer 15% of the picture), and which edge of the picture the side is on (1 right).
+     */
+    private float[] vehicleGeo(int i, int end, Bitmap bm, float[] meta) {
+        if (vehGeo == null) vehGeo = new float[Vehicles.ID.length][2][];
+        if (vehGeo[i][end] != null) return vehGeo[i][end];
+        int W = bm.getWidth(), H = bm.getHeight();
+        float g = meta[4] * H, split = W, gF = g;
+        // the side is where the picture reaches beyond its lamps: lamps left of the middle, the side runs off to the right
+        // (read from the picture itself: the "side seen" notes of a few photos named the wrong side)
+        boolean right = meta[5] != 0 && (meta[0] + meta[2]) / 2f < 0.5f;
+        if (meta[5] != 0) {
+            float l = Math.min(meta[0], meta[2]), r = Math.max(meta[0], meta[2]);
+            split = right ? Math.min(W - 2f, (r + 0.05f) * W) : Math.max(2f, (l - 0.05f) * W);
+            int x0 = right ? Math.round(W * 0.85f) : 0, x1 = right ? W : Math.round(W * 0.15f), low = -1;
+            int[] col = new int[H];
+            for (int x = x0; x < x1; x += 2) {
+                bm.getPixels(col, 0, 1, x, 0, 1, H);
+                for (int y = H - 1; y > low; y--) if ((col[y] >>> 24) > 128) { low = y; break; }
+            }
+            if (low > H / 2) gF = Math.min(g, low);
+        }
+        return vehGeo[i][end] = new float[]{split, gF, right ? 1f : 0f};
+    }
+
+    /** By day a vehicle far down the road takes on a little of the sky's colour, as everything far away does. */
+    private android.graphics.ColorFilter hazeVehicle(float d) {
+        int k = Math.max(0, Math.min(7, Math.round((d - 25f) / 45f)));
+        if (k == 0) return null;
+        if (hazeFilters == null || hazeFor2 != skyBot) { hazeFilters = new android.graphics.ColorFilter[8]; hazeFor2 = skyBot; }
+        if (hazeFilters[k] == null) {
+            float f = k * 0.06f, q = 1f - f;
+            hazeFilters[k] = new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(new float[]{
+                    q, 0, 0, 0, f * Color.red(skyBot), 0, q, 0, 0, f * Color.green(skyBot), 0, 0, q, 0, f * Color.blue(skyBot), 0, 0, 0, 1, 0}));
+        }
+        return hazeFilters[k];
+    }
+    private int hazeFor2;
 
     private android.graphics.ColorFilter nightFilter;
     private final RectF rf2 = new RectF();

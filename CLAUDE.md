@@ -266,6 +266,19 @@ Developer options on the unit: long-press **Settings** in this launcher.
     cut-outs are kept outside the repo. `SceneView.photoVehicle` draws the end facing the camera at its real height,
     mirrored when the flank the photo shows is on the wrong side, with a shadow; at night darkened with its lamps lit.
     Credits in Car LCD settings › Photo credits and the README.
+    **2.22, the owner on 2026-12-17** ("the real cars ... do not look like moving on the road, and they do not look real.
+    They are like dead on the road"; "the direction of the cars"): a photo is no longer one flat picture standing on the
+    road. Its end goes onto the end face of the vehicle's box and the side it shows onto the side the camera sees, each
+    with a perspective map (`vehMap`, a `BitmapShader` drawn as a quad), so the vehicle lies along its lane. Where a
+    photo's end meets its side is a little beyond the lamp on that side; which edge the side is on is read from the
+    lamps (lamps left of the middle: the side is on the right), because several `view` notes in `vehicles.json` named the
+    wrong side, which mirrored those cars. Seen broadside (a photo holds only a little of the side) a vehicle fades out
+    instead of smearing; in the front view one that comes up beside our car fades while our car hides it. Vehicles heave
+    on their springs, haze with distance by day, and stand on a soft shadow with a darker core. Traffic going our way is
+    faster than us (always in the front view, 85% behind), so it visibly drives past and away: one we overtake drifts
+    backwards on the screen, and in the front view seemed to reverse away showing its face. A car comes every 2 to 6 s. Every vehicle was
+    checked in both views (ahead, behind, beside, oncoming); the Hino truck's rear photo was washed out and looked like a
+    ghost on the road, so `vehicles.json` can give an end a `grade` (contrast and colour only) and that photo has one.
   - **Light / dark without a black frame:** `MainActivity` handles `uiMode` itself (manifest `configChanges`): AppCompat
     switches the resources and theme in place, `onConfigurationChanged` lays the screen out again (`buildScreen`), puts
     back the weather, speed, heading and Now Playing, applies the window's bar colours (`windowFromTheme`), and the

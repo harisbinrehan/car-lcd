@@ -8,7 +8,9 @@ from behind.
 "front": {"file", "lamps": [[x, y], [x, y]], "ground", "from", "credit": {"title", "author", "license", "url"}},
 "rear": {...}}. Each file is a cut-out WebP (transparent background, number plate already blanked), the vehicle seen
 end-on; lamps and ground are fractions of the picture (the lamp centres, the row where the tyres touch); "from" is the
-side the camera sees a little of: "left", "right" or "straight". Photos: Wikimedia Commons, CC BY / BY-SA / CC0 / PD only.
+side the camera sees a little of: "left", "right" or "straight". An end may carry "grade": [low, high, saturation, gamma]
+for a washed-out photo: its colours are stretched from the low to the high percentile, then saturated and darkened by the
+gamma (colour grading only, nothing painted in). Photos: Wikimedia Commons, CC BY / BY-SA / CC0 / PD only.
 
 Writes drawable-nodpi/veh_<id>_front.webp and _rear.webp, Vehicles.java (the table SceneView draws from) and the credits
 in README.md between <!-- vehicle-credits --> markers. Without a vehicles.json it writes an empty table (the drawn
@@ -18,6 +20,18 @@ import json, os, re, sys
 from PIL import Image
 
 FREE = ("CC BY", "CC0", "Public domain", "PD")
+
+
+def grade(im, lo, hi, sat, gamma):
+    """A washed-out photo made solid: its opaque pixels' colours stretched from the lo to the hi percentile, saturated."""
+    import numpy as np
+    from PIL import ImageEnhance
+    a = np.asarray(im).astype(np.float32)
+    rgb, al = a[..., :3], a[..., 3]
+    p0, p1 = np.percentile(rgb[al > 200], [lo, hi])
+    rgb = np.clip((rgb - p0) / (p1 - p0), 0, 1) ** gamma * 255
+    c = ImageEnhance.Color(Image.fromarray(rgb.astype(np.uint8))).enhance(sat)
+    return Image.merge("RGBA", (*c.split(), Image.fromarray(al.astype(np.uint8))))
 
 
 def main():
@@ -41,6 +55,7 @@ def main():
             im = Image.open(os.path.join(sdir, e["file"])).convert("RGBA")
             th = 300 if v["kind"] == "truck" else 240
             if im.height > th: im = im.resize((round(im.width * th / im.height), th), Image.LANCZOS)
+            if e.get("grade"): im = grade(im, *e["grade"])
             im.save(os.path.join(out, name + ".webp"), "WEBP", quality=86, method=6)
             keep.add(name + ".webp")
             (l1, l2), g = e["lamps"], e.get("ground", 0.98)
