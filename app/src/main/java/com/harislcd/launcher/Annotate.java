@@ -15,12 +15,16 @@ import android.widget.TextView;
 
 /**
  * Annotate (2.21): draw on the home screen with a finger, as in Google Meet. A round pen button floats over the home
- * screen in every theme (drag it anywhere; where it was left is kept, prefs ann_x / ann_y). A tap opens the drawing: a
- * bar at the top with the pens (Pen, Marker, Magic pencil, Neon, Rainbow, Eraser) and Undo / Clear / Done, a bar at the
- * bottom with the colours and the thickness. Done (or Back) closes it and the ink goes. The starting pen, colour and
- * thickness are set in Car LCD settings (ann_tool, ann_colour, ann_size); a choice made while drawing is kept too.
- * The button can be switched off there (f_annotate). Whiteboard (in the top bar, or hold the pen button): a plain board
- * over the screen, its colour chosen in a column at the left (ann_board); nothing fades on it until Clear.
+ * screen in every theme; drag it anywhere, into any corner (press and move at once, or hold it and then move); where it
+ * was left is kept per theme (prefs ann_x_ / ann_y_ + the theme), else it finds a free spot itself.
+ * A tap opens the drawing straight away with no controls on the screen (2.22, the owner: "it is always showing the
+ * controls"): the button stays where it was, showing a controls icon, and a tap on it shows or hides the controls: a
+ * bar at the top with the pens (Pen, Marker, Magic pencil, Neon, Rainbow, Eraser), Whiteboard, Undo / Clear / Done, a
+ * bar at the bottom with the colours and the thickness. Done (or Back) closes the drawing and the ink goes. The bars
+ * step aside from the button. The starting pen, colour and thickness are set in Car LCD settings (ann_tool, ann_colour,
+ * ann_size); a choice made while drawing is kept too. The button can be switched off there (f_annotate). Whiteboard:
+ * a plain board over the screen, its colour chosen in a column at the side away from the button (ann_board); nothing
+ * fades on it until Clear.
  */
 final class Annotate {
 
@@ -70,28 +74,37 @@ final class Annotate {
         final int slop = ViewConfiguration.get(a).getScaledTouchSlop();
         final float[] start = new float[4];
         final boolean[] dragging = {false};
+        // a press that is held before it moves (the usual way to drag on a touch screen) lifts the button: it then
+        // follows the finger at once. Nothing else happens on a hold, so a slow drag never opens anything.
+        final Runnable lift = () -> {
+            dragging[0] = true;
+            pen.animate().scaleX(1.18f).scaleY(1.18f).setDuration(120).start();
+            pen.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        };
         pen.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     start[0] = e.getRawX(); start[1] = e.getRawY(); start[2] = v.getX(); start[3] = v.getY();
                     dragging[0] = false;
                     v.setPressed(true);
-                    v.removeCallbacks(hold);
-                    v.postDelayed(hold, ViewConfiguration.getLongPressTimeout());
+                    v.removeCallbacks(lift);
+                    v.postDelayed(lift, ViewConfiguration.getLongPressTimeout());
                     return true;
                 case MotionEvent.ACTION_MOVE: {
                     float dx = e.getRawX() - start[0], dy = e.getRawY() - start[1];
-                    if (!dragging[0] && Math.hypot(dx, dy) > slop) { dragging[0] = true; v.removeCallbacks(hold); }
+                    if (!dragging[0] && Math.hypot(dx, dy) > slop) { dragging[0] = true; v.removeCallbacks(lift); }
                     if (dragging[0]) {
+                        v.setPressed(false);
                         v.setX(clamp(start[2] + dx, 0, content.getWidth() - v.getWidth()));
                         v.setY(clamp(start[3] + dy, 0, content.getHeight() - v.getHeight()));
+                        if (overlay != null) placeBars();
                     }
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
                     v.setPressed(false);
-                    v.removeCallbacks(hold);
-                    if (held) { held = false; return true; }
+                    v.removeCallbacks(lift);
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
                     if (dragging[0]) {
                         float fx = v.getX() / Math.max(1, content.getWidth() - v.getWidth());
                         float fy = v.getY() / Math.max(1, content.getHeight() - v.getHeight());
@@ -100,17 +113,16 @@ final class Annotate {
                     return true;
                 case MotionEvent.ACTION_CANCEL:
                     v.setPressed(false);
-                    v.removeCallbacks(hold);
-                    held = false;
+                    v.removeCallbacks(lift);
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
                     return true;
             }
             return false;
         });
-        pen.setOnClickListener(v -> open(false));
-        pen.setOnLongClickListener(v -> { open(true); return true; });
+        // closed: open the drawing (no controls); open: show or hide the controls
+        pen.setOnClickListener(v -> { if (overlay == null) open(false); else showBars(!barsShown); });
     }
 
-    private boolean held;
     private final Runnable recheck = this::recheckPen;
 
     private void recheckPen() {
@@ -123,7 +135,6 @@ final class Annotate {
                 Math.round(pen.getX()) + pen.getWidth() + g, Math.round(pen.getY()) + pen.getHeight() + g);
         for (android.graphics.Rect t : taken) if (android.graphics.Rect.intersects(me, t)) { placePen(); return; }
     }
-    private final Runnable hold = () -> { held = true; if (pen != null) pen.setPressed(false); open(true); };
 
     /**
      * Where the owner left it in this theme; otherwise the free place nearest the left edge a little below the middle:
@@ -193,26 +204,73 @@ final class Annotate {
         overlay.addView(board, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         top = bar();
         bottom = bar();
-        FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        tl.topMargin = dp(10);
-        overlay.addView(top, tl);
-        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        bl.bottomMargin = dp(10);
-        overlay.addView(bottom, bl);
+        overlay.addView(top, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        overlay.addView(bottom, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         boards = bar();
         boards.setOrientation(LinearLayout.VERTICAL);
-        FrameLayout.LayoutParams vl = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER_VERTICAL | Gravity.START);
-        vl.leftMargin = dp(10);
-        overlay.addView(boards, vl);
+        overlay.addView(boards, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_VERTICAL | Gravity.START));
+        barsShown = false;          // the drawing starts clean: the controls come with a tap on the button
         fillBars();
         content.addView(overlay, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         overlay.setElevation(dp(12));
-        if (pen != null) pen.setVisibility(View.GONE);
+        if (pen != null) {          // the pen button stays where it is, above the drawing, as the controls button
+            pen.setImageResource(R.drawable.ic_tune);
+            pen.setContentDescription("Drawing controls: show or hide");
+            pen.setElevation(dp(16));
+            pen.requestFocus();
+        }
         overlay.setAlpha(0f);
         overlay.animate().alpha(1f).setDuration(180).start();
+    }
+
+    private boolean barsShown;
+
+    /** Shows or hides the drawing's controls (the pens, colours, thickness, Whiteboard, Undo, Clear, Done). */
+    private void showBars(boolean on) {
+        if (overlay == null) return;
+        barsShown = on;
+        for (View b : new View[]{top, bottom, boards}) {
+            b.animate().cancel();
+            boolean show = on && (b != boards || board.board != 0);
+            if (show) {
+                b.setVisibility(View.VISIBLE);
+                b.setAlpha(0f);
+                b.animate().alpha(1f).setDuration(150).start();
+            } else b.setVisibility(View.GONE);
+        }
+        placeBars();
+        if (pen != null) pen.setActivated(on);
+    }
+
+    /** Keeps the bars clear of the button, wherever the owner has put it. */
+    private void placeBars() {
+        if (overlay == null || pen == null) return;
+        int ch = content.getHeight(), cw = content.getWidth(), m = dp(10), g = dp(8);
+        float px = pen.getX(), py = pen.getY(), pw = pen.getWidth(), ph = pen.getHeight();
+        int wmax = cw - 2 * m;
+        top.measure(View.MeasureSpec.makeMeasureSpec(wmax, View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED);
+        bottom.measure(View.MeasureSpec.makeMeasureSpec(wmax, View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED);
+        boards.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        FrameLayout.LayoutParams tl = (FrameLayout.LayoutParams) top.getLayoutParams();
+        int tw = top.getMeasuredWidth(), th = top.getMeasuredHeight();
+        boolean hitsTop = px + pw > (cw - tw) / 2f - g && px < (cw + tw) / 2f + g && py < m + th + g;
+        tl.topMargin = hitsTop ? Math.round(py + ph + g) : m;
+        top.setLayoutParams(tl);
+        FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) bottom.getLayoutParams();
+        int bw = bottom.getMeasuredWidth(), bh = bottom.getMeasuredHeight();
+        boolean hitsBottom = px + pw > (cw - bw) / 2f - g && px < (cw + bw) / 2f + g && py + ph > ch - m - bh - g;
+        bl.bottomMargin = hitsBottom ? Math.round(ch - py + g) : m;
+        bottom.setLayoutParams(bl);
+        // the board colours go on the side away from the button
+        FrameLayout.LayoutParams vl = (FrameLayout.LayoutParams) boards.getLayoutParams();
+        boolean penLeft = px + pw / 2f < cw / 2f;
+        vl.gravity = Gravity.CENTER_VERTICAL | (penLeft ? Gravity.END : Gravity.START);
+        vl.leftMargin = m;
+        vl.rightMargin = m;
+        boards.setLayoutParams(vl);
     }
 
     /** Closes the drawing (the ink goes with it). False if it was not open. */
@@ -222,8 +280,14 @@ final class Annotate {
         final View o = overlay;
         overlay = null;
         board = null;
+        barsShown = false;
         o.animate().alpha(0f).setDuration(180).withEndAction(() -> content.removeView(o)).start();
-        if (pen != null) pen.setVisibility(View.VISIBLE);
+        if (pen != null) {
+            pen.setImageResource(R.drawable.ic_pen);
+            pen.setContentDescription("Annotate: draw on the screen");
+            pen.setElevation(dp(6));
+            pen.setActivated(false);
+        }
         return true;
     }
 
@@ -261,6 +325,8 @@ final class Annotate {
         done.setOnClickListener(v -> close());
         top.addView(done, Ui.pillParams(a, 6));
 
+        top.setVisibility(barsShown ? View.VISIBLE : View.GONE);
+        bottom.setVisibility(barsShown ? View.VISIBLE : View.GONE);
         int fg = ThemeStore.color(a, R.attr.cFg), hair = ThemeStore.color(a, R.attr.cHair);
         for (int i = 0; i < AnnotateView.COLOURS.length; i++) {
             final int k = i;
@@ -285,7 +351,7 @@ final class Annotate {
             bottom.addView(sw, lp);
         }
         boards.removeAllViews();
-        boards.setVisibility(board.board != 0 ? View.VISIBLE : View.GONE);
+        boards.setVisibility(barsShown && board.board != 0 ? View.VISIBLE : View.GONE);
         for (int i = 0; i < AnnotateView.BOARDS.length; i++) {
             final int k = i;
             boolean sel = board.board == AnnotateView.BOARDS[i];

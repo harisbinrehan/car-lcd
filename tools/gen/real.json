@@ -94,41 +94,41 @@
    "src": "badshahi_day.jpg",
    "crop": [
     0,
-    0.04,
-    1,
-    0.76
+    0.1,
+    0.95,
+    0.86
    ],
    "lm": [
-    0.27,
-    0.56,
-    0.6
+    0.384,
+    0.676,
+    0.465
    ],
    "credit": {
-    "title": "From Lahore Fort To Badshahi Mosque.jpg",
-    "author": "Faizan Sabri",
+    "title": "Badshahi Mosque 4 (WCLA).jpg",
+    "author": "The Walled City of Lahore Authority",
     "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:From_Lahore_Fort_To_Badshahi_Mosque.jpg"
+    "url": "https://commons.wikimedia.org/wiki/File:Badshahi_Mosque_4_(WCLA).jpg"
    },
-   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/From_Lahore_Fort_To_Badshahi_Mosque.jpg/1920px-From_Lahore_Fort_To_Badshahi_Mosque.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Badshahi_Mosque_4_%28WCLA%29.jpg/1920px-Badshahi_Mosque_4_%28WCLA%29.jpg",
    "night": "badshahi_night.jpg",
    "ncrop": [
     0,
-    0.11,
+    0.03,
     1,
-    0.88
+    0.8
    ],
    "nlm": [
-    0.43,
-    0.7,
-    0.5
+    0.197,
+    0.567,
+    0.483
    ],
    "ncredit": {
-    "title": "Badshahi mosque lahore Night view.jpg",
-    "author": "Mubeenakram",
+    "title": "A Dark evening at Badshahi Mosque, Lahore..jpg",
+    "author": "Kamran Aslam",
     "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Badshahi_mosque_lahore_Night_view.jpg"
+    "url": "https://commons.wikimedia.org/wiki/File:A_Dark_evening_at_Badshahi_Mosque,_Lahore..jpg"
    },
-   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Badshahi_mosque_lahore_Night_view.jpg/1920px-Badshahi_mosque_lahore_Night_view.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+   "nget": "https://upload.wikimedia.org/wikipedia/commons/f/f5/A_Dark_evening_at_Badshahi_Mosque%2C_Lahore..jpg"
   },
   {
    "key": "minar",

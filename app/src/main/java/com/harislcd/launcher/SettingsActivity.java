@@ -191,7 +191,7 @@ public class SettingsActivity extends AppCompatActivity {
             sizes.addView(p, Ui.pillParams(this, i == 0 ? 0 : 8));
         }
         ann.addView(sizes);
-        ann.addView(sub("Whiteboard colour (Whiteboard in the drawing bar, or hold the pen)"));
+        ann.addView(sub("Whiteboard colour (Whiteboard is in the drawing controls)"));
         LinearLayout boardsRow = new LinearLayout(this);
         int boardSel = ap.getInt("ann_board", 0);
         for (int i = 0; i < AnnotateView.BOARDS.length; i++) {

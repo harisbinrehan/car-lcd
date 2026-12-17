@@ -49,11 +49,13 @@ button is remapped, so nothing in the unit's own software is changed.
   Sophia, Cappadocia, the Eiffel Tower, the Arc de Triomphe, New York, Dallas and Miami. Real is the default
   background. The traffic is photos of real vehicles: decorated Pakistani trucks and luxury cars. The headlight beam
   shows on the road only while the lamps are lit, and light / dark now changes with a smooth fade (no black frame).
-- **Annotate (2.21):** a round pen button on the home screen (drag it anywhere). Tap it to draw on the screen with a
-  finger, as in Google Meet: Pen, Marker, Magic pencil (glowing ink that fades away by itself), Neon, Rainbow and
-  Eraser, eight colours, three thicknesses, Undo and Clear. **Whiteboard** (in the drawing bar, or hold the pen) covers
-  the screen with a board in white, black, chalkboard green, navy or cream; nothing fades on it until Clear. Car LCD
-  settings › Annotate switches the button off or on and sets the starting pen, colour, thickness and board.
+- **Annotate (2.21):** a round pen button on the home screen; drag it anywhere, into any corner (or hold it, then
+  move it). Tap it to draw on the screen with a finger, as in Google Meet. Since 2.22 the drawing starts with nothing in
+  the way: the button turns into a controls button where it was, and a tap on it shows or hides the controls: Pen,
+  Marker, Magic pencil (glowing ink that fades away by itself), Neon, Rainbow and Eraser, eight colours, three
+  thicknesses, **Whiteboard** (a board in white, black, chalkboard green, navy or cream; nothing fades on it until
+  Clear), Undo, Clear and Done, which closes the drawing. Car LCD settings › Annotate switches the button off or on and
+  sets the starting pen, colour, thickness and board.
 - Ten themes where the car drives along a road through a moving world, set in Pakistan since 2.17: **Motorway** (the
   M-2: eucalyptus rows, kikar trees, the Salt Range, green motorway signs), **Lahore** (shop signboards, a mosque and
   minarets on the skyline, rickshaws and buses), **Makran** (the coastal highway: the Arabian Sea, sandstone pillars,
@@ -192,7 +194,7 @@ used, darkened into a night version). Each keeps its licence: the graded copies 
 <!-- real-credits -->
 - **Faisal Mosque**: [Faisal Mosque 2008 MAN1210.jpg](https://commons.wikimedia.org/wiki/File:Faisal_Mosque_2008_MAN1210.jpg) by Usman.pg, CC BY-SA 3.0; at night [Faisal Mosque at Night 007.jpg](https://commons.wikimedia.org/wiki/File:Faisal_Mosque_at_Night_007.jpg) by Aliqureshi777, CC BY-SA 4.0
 - **Pakistan Monument**: [Pakistan Islamabad monument 09.jpg](https://commons.wikimedia.org/wiki/File:Pakistan_Islamabad_monument_09.jpg) by Fawad4real, CC BY-SA 4.0; at night [Pakistan Monument night view.jpg](https://commons.wikimedia.org/wiki/File:Pakistan_Monument_night_view.jpg) by Mrfaisal007, CC BY-SA 3.0
-- **Badshahi Mosque**: [From Lahore Fort To Badshahi Mosque.jpg](https://commons.wikimedia.org/wiki/File:From_Lahore_Fort_To_Badshahi_Mosque.jpg) by Faizan Sabri, CC BY-SA 4.0; at night [Badshahi mosque lahore Night view.jpg](https://commons.wikimedia.org/wiki/File:Badshahi_mosque_lahore_Night_view.jpg) by Mubeenakram, CC BY-SA 4.0
+- **Badshahi Mosque**: [Badshahi Mosque 4 (WCLA).jpg](https://commons.wikimedia.org/wiki/File:Badshahi_Mosque_4_(WCLA).jpg) by The Walled City of Lahore Authority, CC BY-SA 4.0; at night [A Dark evening at Badshahi Mosque, Lahore..jpg](https://commons.wikimedia.org/wiki/File:A_Dark_evening_at_Badshahi_Mosque,_Lahore..jpg) by Kamran Aslam, CC BY-SA 4.0
 - **Minar-e-Pakistan**: [Minar-e-Pakistan from Naulakha Pavalion.jpg](https://commons.wikimedia.org/wiki/File:Minar-e-Pakistan_from_Naulakha_Pavalion.jpg) by Rmuhammad142, CC BY-SA 4.0
 - **Mazar-e-Quaid**: [Mausoleum of Quaid-e-Azam Muhammad Ali Jinnah.JPG](https://commons.wikimedia.org/wiki/File:Mausoleum_of_Quaid-e-Azam_Muhammad_Ali_Jinnah.JPG) by Viseguy, CC BY-SA 3.0; at night [Mazar-e-Quaid at sunset.jpg](https://commons.wikimedia.org/wiki/File:Mazar-e-Quaid_at_sunset.jpg) by Sheema Hussain, CC BY-SA 4.0
 - **Noor Mahal, Bahawalpur**: [Front view of Noor Mahal Bahawalpur.jpg](https://commons.wikimedia.org/wiki/File:Front_view_of_Noor_Mahal_Bahawalpur.jpg) by Usamashahid433, CC BY-SA 4.0

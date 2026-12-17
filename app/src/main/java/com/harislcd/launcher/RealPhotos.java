@@ -12,7 +12,7 @@ final class RealPhotos {
     static final String[][] LIST = {
             {"real_faisal", "Faisal Mosque", "islamabad", "Faisal Mosque 2008 MAN1210.jpg — Usman.pg, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Faisal_Mosque_2008_MAN1210.jpg; at night: Faisal Mosque at Night 007.jpg — Aliqureshi777, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Faisal_Mosque_at_Night_007.jpg"},
             {"real_monument", "Pakistan Monument", "monument", "Pakistan Islamabad monument 09.jpg — Fawad4real, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Pakistan_Islamabad_monument_09.jpg; at night: Pakistan Monument night view.jpg — Mrfaisal007, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Pakistan_Monument_night_view.jpg"},
-            {"real_badshahi", "Badshahi Mosque", "badshahi", "From Lahore Fort To Badshahi Mosque.jpg — Faizan Sabri, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:From_Lahore_Fort_To_Badshahi_Mosque.jpg; at night: Badshahi mosque lahore Night view.jpg — Mubeenakram, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Badshahi_mosque_lahore_Night_view.jpg"},
+            {"real_badshahi", "Badshahi Mosque", "badshahi", "Badshahi Mosque 4 (WCLA).jpg — The Walled City of Lahore Authority, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Badshahi_Mosque_4_(WCLA).jpg; at night: A Dark evening at Badshahi Mosque, Lahore..jpg — Kamran Aslam, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:A_Dark_evening_at_Badshahi_Mosque,_Lahore..jpg"},
             {"real_minar", "Minar-e-Pakistan", "minar", "Minar-e-Pakistan from Naulakha Pavalion.jpg — Rmuhammad142, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Minar-e-Pakistan_from_Naulakha_Pavalion.jpg"},
             {"real_mazar", "Mazar-e-Quaid", "karachi", "Mausoleum of Quaid-e-Azam Muhammad Ali Jinnah.JPG — Viseguy, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Mausoleum_of_Quaid-e-Azam_Muhammad_Ali_Jinnah.JPG; at night: Mazar-e-Quaid at sunset.jpg — Sheema Hussain, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Mazar-e-Quaid_at_sunset.jpg"},
             {"real_bahawalpur", "Noor Mahal, Bahawalpur", "dunes", "Front view of Noor Mahal Bahawalpur.jpg — Usamashahid433, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Front_view_of_Noor_Mahal_Bahawalpur.jpg"},
@@ -39,7 +39,7 @@ final class RealPhotos {
     static final float[][] GEO = {
             {0.3385f, 0.6308f, 0.6102f, 0.4231f, 0.8333f, 0.5100f},
             {0.4679f, 0.8205f, 0.4667f, 0.5000f, 0.8000f, 0.4948f},
-            {0.3194f, 0.7222f, 0.6000f, 0.4156f, 0.7662f, 0.5000f},
+            {0.3737f, 0.7579f, 0.4895f, 0.2169f, 0.6974f, 0.4830f},
             {0.2792f, 0.7039f, 0.5000f, 0.2792f, 0.7039f, 0.5000f},
             {0.2375f, 0.5875f, 0.4650f, 0.4935f, 0.9091f, 0.5050f},
             {0.3750f, 0.7895f, 0.5350f, 0.3750f, 0.7895f, 0.5350f},

@@ -274,12 +274,23 @@ Developer options on the unit: long-press **Settings** in this launcher.
   - **Smoother:** `SceneView` times its frames from one frame's start to the next on the display's refresh
     (`postOnAnimationDelayed`): 30 a second instead of about 20. Now Playing listens to the players
     (`MediaController.Callback`, active-session changes) and only polls every 3 s as a fallback.
-  - **Annotate** (`Annotate`, `AnnotateView`): a round pen button on the home screen in every theme, draggable
-    (`ann_x`/`ann_y`); a tap opens drawing over the screen: Pen, Marker, Magic pencil (glowing ink that fades away),
-    Neon, Rainbow, Eraser, 8 colours, 3 thicknesses, Whiteboard, Undo, Clear, Done (or Back). Whiteboard (also: hold the
-    pen): a plain board in white, black, chalkboard, navy or cream (`ann_board`) on which nothing fades until Clear;
-    ink that would not show on the board turns black or white. Car LCD settings › Annotate: the button on / off
-    (`f_annotate`), the starting pen, colour, thickness and board colour.
+  - **Annotate** (`Annotate`, `AnnotateView`): a round pen button on the home screen in every theme, draggable into any
+    corner (a press held before it moves lifts it, so a slow drag works; a hold does nothing else); where the owner left
+    it is kept per theme (`ann_x_<theme>`/`ann_y_<theme>`), else `placePen` finds a free spot (`collect`: the layout's
+    controls, words and pictures) and `recheckPen` moves it if the layout later shifts onto it. A tap opens drawing over
+    the screen: Pen, Marker, Magic pencil (glowing ink that fades away), Neon, Rainbow, Eraser, 8 colours, 3 thicknesses,
+    Whiteboard, Undo, Clear, Done (or Back). Whiteboard: a plain board in white, black, chalkboard, navy or cream
+    (`ann_board`) on which nothing fades until Clear; ink that would not show on the board turns black or white. Car LCD
+    settings › Annotate: the button on / off (`f_annotate`), the starting pen, colour, thickness and board colour.
+  **2.22, the owner on 2026-12-17** ("when I click the pencil icon, it should not show the controls at all ... a settings
+  icon or edit icon in place where we have the pencil icon ... clicking done will close the whiteboard"; "the pencil icon
+  should be [movable] to any corner"): the drawing opens with no controls; the pen button stays where it is above the
+  drawing as a controls button (`ic_tune`) and a tap shows or hides the bars (`showBars`); `placeBars` keeps the bars
+  clear of it (the top or bottom bar moves past it, the board colours go to the far side). Done or Back closes.
+  Same day: the Badshahi Mosque's night photo (a close wide-angle shot) made the minarets lean inward ("the pillars of the
+  mosque look tilted"). Both its photos were replaced with ones where the minarets stand vertical (day: a distant view
+  from above; night: dusk from the courtyard, slightly over the height rule, so it sinks a little and its tops still
+  fit). Choose real photos with upright verticals: no close wide-angle shots of tall buildings.
 - `Reverse` — is the car reversing: the unit's own reverse setting if it has one (every setting with a reverse-like name
   is listed in the diary at start; one is followed only after it has been seen to change), else GPS (the direction the car
   faces is learnt while driving forward; moving off the opposite way after a stop, at 2–15 km/h, is reversing). Only the
