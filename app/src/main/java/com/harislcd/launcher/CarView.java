@@ -65,6 +65,7 @@ public class CarView extends View {
     private static final float DEG_PER_KMH = 20f;
     // Faster than about 20 km/h the spokes fade into a spinning blur (the rim drawn turning through one spoke gap).
     private Bitmap blurF, blurR;
+    private Bitmap shadeF, shadeR;      // 2.24: the photo's light on each rim, laid over it without turning
     // Light on the body from the scene of the Drive themes: tree shadows darken it, street lamps warm it.
     private android.graphics.ColorMatrixColorFilter lightFilter;
     private int lightKey = 100 * 1000;
@@ -111,6 +112,8 @@ public class CarView extends View {
         glow = pz != null ? null : load("lights_" + theme);
         wheelF = load("wheel_f_" + theme);
         wheelR = load("wheel_r_" + theme);
+        shadeF = load("wheelshade_f_" + theme);
+        shadeR = load("wheelshade_r_" + theme);
         mirror = load("mirror_" + theme);
         mirrorLit = load("mirrorlit_" + theme);
         mirrorBg = load("mirrorbg_" + theme);
@@ -154,10 +157,9 @@ public class CarView extends View {
         canvas.drawBitmap(car, null, dst, paint);
         drawPlate(canvas, sx, sy);
 
-        if (wheelAngle != 0f) {
-            drawWheel(canvas, wheelF, p[2], p[3], p[4], p[5], p[6], sx, sy);
-            drawWheel(canvas, wheelR, p[7], p[8], p[9], p[10], p[11], sx, sy);
-        }
+        // 2.24: the rims are always the balanced ones (parts.py), standing or turning, so nothing changes as the car moves off
+        drawWheel(canvas, wheelF, shadeF, p[2], p[3], p[4], p[5], p[6], sx, sy);
+        drawWheel(canvas, wheelR, shadeR, p[7], p[8], p[9], p[10], p[11], sx, sy);
         paint.setColorFilter(null);
         if (lightAlpha > 0f && glow != null) {
             dst.set(0, 0, getWidth(), getHeight());
@@ -338,7 +340,7 @@ public class CarView extends View {
     }
 
     /** The rim is stored as a flat circle; squash it back to the wheel's leaning ellipse after rotating it. */
-    private void drawWheel(Canvas canvas, Bitmap disc, float cx, float cy, float rx, float ry, float lean, float sx, float sy) {
+    private void drawWheel(Canvas canvas, Bitmap disc, Bitmap shade, float cx, float cy, float rx, float ry, float lean, float sx, float sy) {
         if (disc == null) return;
         matrix.reset();
         matrix.postTranslate(-RAD, -RAD);
@@ -355,6 +357,15 @@ public class CarView extends View {
             paint.setAlpha(Math.round(255 * blur));
             canvas.drawBitmap(b, matrix, paint);
             paint.setAlpha(255);
+        }
+        if (shade != null) {                          // the light stays where the photo had it while the rim turns under it
+            matrix.reset();
+            matrix.postTranslate(-RAD, -RAD);
+            matrix.postScale(rx / RAD, ry / RAD);
+            matrix.postRotate(lean);
+            matrix.postTranslate(cx, cy);
+            matrix.postScale(sx, sy);
+            canvas.drawBitmap(shade, matrix, paint);
         }
     }
 

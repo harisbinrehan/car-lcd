@@ -213,6 +213,7 @@ public class SceneView extends View {
     private final int[] tKind = new int[6], tSeed = new int[6];
     private int tN;
     private float nextCar = 3f;
+    private boolean trafficOn = true;                   // 2.24: the owner can switch the traffic off (Themes page, f_traffic)
 
     private CarView carView;
     private float bob;
@@ -1564,6 +1565,7 @@ public class SceneView extends View {
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
         lastNanos = 0;
+        if (visibility == VISIBLE) trafficOn = ThemeStore.flag(getContext(), "f_traffic", true);   // set on the Themes page
         if (visibility == VISIBLE) kick(); else removeCallbacks(tick);
     }
 
@@ -1679,7 +1681,8 @@ public class SceneView extends View {
             }
         }
         // traffic
-        if (traffic != 0) stepTraffic(dt);
+        if (traffic != 0 && trafficOn) stepTraffic(dt);
+        else tN = 0;                                    // switched off on the Themes page: the road empties at once
         stepParticles(dt);
     }
 
@@ -2861,16 +2864,23 @@ public class SceneView extends View {
                 boolean truck = Math.random() < (traffic == 2 ? 0.55 : 0.3);
                 int n = Vehicles.ID.length, pick = (int) (Math.random() * n);
                 for (int k = 0; k < n && Vehicles.TRUCK[(pick + k) % n] != truck; k++) if (k == n - 1) truck = !truck;
-                // the front view sees the traffic from the side: there a photo that shows a side is used where one exists
+                // 2.24: whatever will pass close by our car (all traffic going our way, and oncoming traffic behind) is a
+                // vehicle with a photo of its side, so it drives on past instead of fading out; the rest only drive away
+                // from the front view's camera on the far carriageway, where they never come near
+                boolean passes = same || pose != POSE_FRONT;
                 boolean tailSeen = same != (pose == POSE_FRONT);
                 boolean wantSide = pose == POSE_FRONT;
                 int best = -1;
-                for (int k = 0; k < n; k++) {
-                    int q = (pick + k) % n;
-                    if (Vehicles.TRUCK[q] != truck) continue;
-                    float[] m = tailSeen ? Vehicles.REAR[q] : Vehicles.FRONT[q];
-                    if (best < 0) best = q;
-                    if (!wantSide || (m != null && m[5] != 0)) { best = q; break; }
+                for (int pass = 0; pass < 3 && best < 0; pass++) {          // relax: the other kind, then any vehicle
+                    boolean needSide = passes && pass < 2, kind = pass == 1 ? !truck : truck;
+                    for (int k = 0; k < n; k++) {
+                        int q = (pick + k) % n;
+                        if (pass < 2 && Vehicles.TRUCK[q] != kind) continue;
+                        if (needSide && Vehicles.SIDE[q] == null) continue;
+                        float[] m = tailSeen ? Vehicles.REAR[q] : Vehicles.FRONT[q];
+                        if (best < 0) best = q;
+                        if (!wantSide || Vehicles.SIDE[q] != null || (m != null && m[5] != 0)) { best = q; break; }
+                    }
                 }
                 if (best >= 0) pick = best;
                 tKind[i] = PHOTO_KIND + pick;
@@ -2920,10 +2930,16 @@ public class SceneView extends View {
     private void photoVehicle(Canvas c, int t, float lane, float z, int idx, float alpha) {
         boolean truck = Vehicles.TRUCK[idx];
         float wm = Vehicles.W[idx], hm = Vehicles.H[idx], len = truck ? 8f : 4.8f;
+        // 2.24: a photo of the vehicle's side, where there is one: its flank then shows whole, so it can drive on past our
+        // car and the camera (the owner: the traffic "should go throughout the road, not vanish behind my car")
+        float[] sideM = Vehicles.SIDE[idx];
+        Bitmap sideBm = sideM != null ? vehicleSideBitmap(idx) : null;
+        if (sideBm == null) sideM = null;
+        else len = Math.max(truck ? 6f : 3.6f, Math.min(truck ? 11f : 5.8f, hm * sideBm.getWidth() / (sideM[1] * sideBm.getHeight())));
         float z0 = z - len / 2, z1 = z + len / 2;
-        // the front view's camera stands just ahead of our car: a vehicle coming up beside our car would pass right by it,
-        // far too close for a photo, so it fades out while our car hides it
-        if (pose == POSE_FRONT && lane * CX < 0) alpha *= Math.max(0f, Math.min(1f, (-2f - z) / 8f));
+        // without one: the front view's camera stands just ahead of our car, and a vehicle coming up beside our car would
+        // pass right by it, far too close for a photo of its end, so it fades out while our car hides it
+        if (sideM == null && pose == POSE_FRONT && lane * CX < 0) alpha *= Math.max(0f, Math.min(1f, (-2f - z) / 8f));
         if (alpha <= 0.01f) return;
         boolean endZ1 = CZ > z1;
         if (!endZ1 && CZ >= z0) return;                 // beside the camera: out of the picture
@@ -2956,7 +2972,7 @@ public class SceneView extends View {
         float rx0 = aLeft ? bx0 : ax0, ry0 = aLeft ? by0 : ay0, rx1 = aLeft ? bx1 : ax1, ry1 = aLeft ? by1 : ay1;
         // the side the camera sees, if any
         float fx = CX < xl ? xl : CX > xr ? xr : Float.NaN;
-        boolean side = !Float.isNaN(fx) && meta[5] != 0, sideRight = false;
+        boolean side = !Float.isNaN(fx) && (meta[5] != 0 || sideM != null), sideRight = false;
         float sx0 = 0, sy0 = 0, sx1 = 0, sy1 = 0;
         if (side && pt(fx, 0, fz)) {
             sx0 = psx; sy0 = psy;
@@ -2968,7 +2984,7 @@ public class SceneView extends View {
         float minX = Math.min(lx0, side ? Math.min(sx0, sx1) : lx0), maxX = Math.max(rx0, side ? Math.max(sx0, sx1) : rx0);
         if (maxX < 0 || minX > w) return;
         boolean photoRight = geo[2] > 0.5f;
-        if (side) {
+        if (side && sideM == null) {
             // a photo shows only a little of the side: seen broadside (passing close by the camera) it would have to be
             // stretched far beyond what it holds, so the vehicle fades out there instead of smearing
             float endPx = Math.abs(rx0 - lx0) / Math.max(1f, meta[0] == meta[2] ? W : Math.abs(geo[0] - (photoRight ? 0 : W)));
@@ -2977,7 +2993,7 @@ public class SceneView extends View {
             alpha *= Math.max(0f, Math.min(1f, (3f - stretch) / 0.5f));
             if (alpha <= 0.01f) return;
         }
-        boolean mirror = side && meta[5] != 0 && photoRight != sideRight;
+        boolean mirror = side && sideM == null && meta[5] != 0 && photoRight != sideRight;
         boolean effRight = meta[5] != 0 && (photoRight != mirror);          // the photo's side, as drawn
         float split = meta[5] != 0 ? geo[0] : -1f;
         if (mirror) split = W - split;
@@ -2995,7 +3011,19 @@ public class SceneView extends View {
         BitmapShader sh = vehicleShader(idx, end, bm);
         vehP.setShader(sh);
         // the side first, so the end face covers the seam
-        if (side) {
+        if (side && sideM != null) {
+            // the side photo along the whole flank, its front at the vehicle's front (mirrored by the map itself)
+            float SW = sideBm.getWidth(), SG = sideM[1] * sideBm.getHeight();
+            float uNear = (!tail) == (sideM[0] > 0.5f) ? 0f : SW, uFar = SW - uNear;
+            float nx0 = sideRight ? rx0 : lx0, ny0 = sideRight ? ry0 : ly0, nx1 = sideRight ? rx1 : lx1, ny1 = sideRight ? ry1 : ly1;
+            vehMap(false, SW, uNear, 0, uFar, 0, uFar, SG, uNear, SG, nx1, ny1, sx1, sy1, sx0, sy0, nx0, ny0);
+            BitmapShader ss = vehicleSideShader(idx, sideBm);
+            ss.setLocalMatrix(vehM);
+            vehP.setShader(ss);
+            path.rewind(); path.moveTo(nx1, ny1); path.lineTo(sx1, sy1); path.lineTo(sx0, sy0); path.lineTo(nx0, ny0); path.close();
+            c.drawPath(path, vehP);
+            vehP.setShader(sh);
+        } else if (side) {
             float near = split, far = effRight ? W : 0;
             float gF = geo[1], hz = g * (1f - (truck ? 1.7f : 1.25f) / hm);     // the photo's own horizon (its camera height)
             float ratio = Math.max(0.5f, Math.min(1f, (gF - hz) / Math.max(1f, g - hz)));
@@ -3036,6 +3064,28 @@ public class SceneView extends View {
         vehSrc[4] = mirror ? W - u2 : u2; vehSrc[5] = v2; vehSrc[6] = mirror ? W - u3 : u3; vehSrc[7] = v3;
         vehDst[0] = x0; vehDst[1] = y0; vehDst[2] = x1; vehDst[3] = y1; vehDst[4] = x2; vehDst[5] = y2; vehDst[6] = x3; vehDst[7] = y3;
         if (!vehM.setPolyToPoly(vehSrc, 0, vehDst, 0, 4)) vehM.reset();
+    }
+
+    private Bitmap[] vehSideBm;
+    private BitmapShader[] vehSideSh;
+
+    private Bitmap vehicleSideBitmap(int i) {
+        if (vehSideBm == null) vehSideBm = new Bitmap[Vehicles.ID.length];
+        if (vehSideBm[i] == null) {
+            int id = getResources().getIdentifier("veh_" + Vehicles.ID[i] + "_side", "drawable", getContext().getPackageName());
+            if (id == 0) return null;
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inScaled = false;
+            try { vehSideBm[i] = android.graphics.BitmapFactory.decodeResource(getResources(), id, o); }
+            catch (OutOfMemoryError e) { return null; }
+        }
+        return vehSideBm[i];
+    }
+
+    private BitmapShader vehicleSideShader(int i, Bitmap bm) {
+        if (vehSideSh == null) vehSideSh = new BitmapShader[Vehicles.ID.length];
+        if (vehSideSh[i] == null) vehSideSh[i] = new BitmapShader(bm, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        return vehSideSh[i];
     }
 
     private BitmapShader vehicleShader(int i, int end, Bitmap bm) {

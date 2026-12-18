@@ -1,7 +1,8 @@
 # parts.py <res> <javaDir>: the pieces of each theme's car that move or light up, cut from that theme's
 # picture (cut_<picture>.png with geo_<picture>.json, see carlib.py), and CarParts.java telling CarView
 # where they sit. Run cars.py first (it writes meta.json).
-#   wheel_f/r   rim, un-squashed to a flat circle so it can be turned
+#   wheel_f/r   rim, un-squashed to a flat circle so it can be turned; made to turn true (balanced_rim, 2.24)
+#   wheelshade_f/r  the photo's light on that rim, laid over it without turning (black darkens, white brightens)
 #   mirror      the door mirror head;  mirrorlit = the same with its indicator strip on
 #   mirrorbg    the door and glass that show once the head has folded away
 #   blink       the indicator sections of both headlamps switched on
@@ -22,6 +23,107 @@ def rim(P, off, wd):
     solid = cv2.warpAffine(P.ALPHA, Mx, (RAD * 2, RAD * 2), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)   # a rim at the picture's edge
     a = np.asarray(a.filter(ImageFilter.GaussianBlur(2))).astype(np.float32) * np.clip(solid, 0, 1)
     im = Image.fromarray(disc).convert("RGBA"); im.putalpha(Image.fromarray(a.round().astype(np.uint8))); return im
+
+# ---- a rim that turns true (2.24). Flattened from a three-quarter photo of a dished alloy, the rim's spokes are a little
+# uneven and the photo's light is on it, so turned as it is it looks lopsided, like a wheel out of balance (the owner,
+# 2026-12-18: the tyres "look like unbalanced"). Both wheels are the same alloy: the front one (seen more squarely) is made
+# exactly periodic (its spokes repeat 8 times a turn, its nuts 4), centred on its hub, and used for both; each wheel's own
+# light goes into a still layer drawn over the turning rim.
+NA = 720
+
+
+def polar(img, cx, cy, R):
+    """Rings round (cx, cy), one row per pixel of radius, NA samples a turn; cx, cy may give a centre per radius."""
+    t = np.radians(np.arange(NA) * 360.0 / NA)
+    r = np.arange(R, dtype=np.float32) + 0.5
+    cx = np.broadcast_to(np.asarray(cx, np.float32), r.shape)[:, None]
+    cy = np.broadcast_to(np.asarray(cy, np.float32), r.shape)[:, None]
+    X = (cx + r[:, None] * np.cos(t)[None]).astype(np.float32)
+    Y = (cy + r[:, None] * np.sin(t)[None]).astype(np.float32)
+    return cv2.remap(img, X, Y, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+
+
+def unpolar(Pp, size, c):
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    r = np.hypot(xx + 0.5 - c, yy + 0.5 - c) - 0.5
+    t = (np.degrees(np.arctan2(yy + 0.5 - c, xx + 0.5 - c)) % 360) * NA / 360.0
+    return cv2.remap(np.concatenate([Pp, Pp[:, :8]], 1), t, np.clip(r, 0, Pp.shape[0] - 1), cv2.INTER_CUBIC)
+
+
+def repeats(L, k):
+    """The share of a polar band's angular detail that repeats k times a turn."""
+    F = np.abs(np.fft.rfft(L - L.mean(1, keepdims=True), axis=1)) ** 2
+    return F[:, k:60:k].sum() / F[:, 1:60].sum()
+
+
+def hub_centre(disc, nsp, nuts):
+    """Where the rim is most symmetric (nuts round the hub, spokes round the rim), in disc pixels from its centre."""
+    L = disc[..., :3].mean(2); c = disc.shape[0] / 2.0; R = int(c)
+    best = None
+    for dx in np.arange(-6, 6.5, 0.5):
+        for dy in np.arange(-6, 6.5, 0.5):
+            Pp = polar(L, c + dx, c + dy, R)
+            s = repeats(Pp[int(0.15 * R):int(0.33 * R)], nuts) + repeats(Pp[int(0.36 * R):int(0.8 * R)], nsp)
+            if best is None or s > best[0]: best = (s, dx, dy)
+    return best[1], best[2]
+
+
+def periodic(Pp, L, n, maxshift):
+    """Rows of a polar picture made to repeat exactly n times a turn: each of the n sectors is shifted (within maxshift
+    samples) onto the sector most like the rest, and the median of them is laid all round."""
+    step = NA // n
+    secs = [np.roll(L, -k * step, 1)[:, :step] for k in range(n)]
+    def nc(a, b):
+        a = a - a.mean(); b = b - b.mean(); return (a * b).sum() / (np.sqrt((a * a).sum() * (b * b).sum()) + 1e-6)
+    ref = max(range(n), key=lambda i: sum(nc(secs[i], secs[j]) for j in range(n)))
+    sh = [max(range(-maxshift, maxshift + 1), key=lambda s: nc(np.roll(L, -(k * step + s), 1)[:, :step], secs[ref]))
+          for k in range(n)]
+    tile = np.median(np.stack([np.roll(Pp, -(k * step + sh[k]), 1)[:, :step] for k in range(n)]), 0)
+    return np.roll(np.tile(tile, (1, n, 1)), ref * step, 1)
+
+
+def balanced_rim(disc, nsp=8, nuts=4):
+    """The flattened rim (RGBA, square) made to turn true, concentric on the disc's centre; its outline kept."""
+    disc = np.asarray(disc).astype(np.float32); size = disc.shape[0]; c = size / 2.0; R = int(c)
+    hx, hy = hub_centre(disc, nsp, nuts)
+    k = np.clip((np.arange(R) - 0.3 * R) / (0.6 * R), 0, 1)      # the hub sits deeper than the lip, so seen at an angle
+    Pp = polar(disc, c + hx * (1 - k), c + hy * (1 - k), R)        # its centre is a little off: each ring round its own
+    L = Pp[..., :3].mean(2); L = L - cv2.GaussianBlur(L, (0, 0), 5)  # fitted on detail only, not on the light
+    r0, r1, r2 = int(0.11 * R), int(0.31 * R), int(0.90 * R)
+    out = Pp.copy()
+    out[r1:r2] = periodic(Pp[r1:r2], L[r1:r2], nsp, 14)
+    out[r0:r1] = periodic(Pp[r0:r1], L[r0:r1], nuts, 14)
+    out[r2:] = np.median(Pp[r2:], 1, keepdims=True)              # the lip: a plain ring
+    w = np.clip((np.arange(R) - (r0 - 3)) / 4.0, 0, 1)[:, None, None]
+    out = out * w + Pp * (1 - w)                                   # the badge in the middle as it is
+    D = unpolar(out.astype(np.float32), size, c)
+    D[..., 3] = disc[..., 3]
+    return D
+
+
+def rim_shade(photo, rim_rgba):
+    """The photo's light over the balanced rim, broadly, as an overlay that does not turn: black where the photo is
+    darker (alpha = 1 - factor), white where brighter."""
+    photo = np.asarray(photo).astype(np.float32); a = photo[..., 3] / 255.0
+    Lp = photo[..., :3].mean(2) * a; Lr = rim_rgba[..., :3].mean(2) * a
+    f = np.clip((cv2.GaussianBlur(Lp, (0, 0), 7) + 1) / (cv2.GaussianBlur(Lr, (0, 0), 7) + 1), 0.45, 1.7)
+    dark = f < 1
+    alpha = np.where(dark, 1 - f, np.clip((f - 1) * 1.43, 0, 1)) * a
+    rgb = np.where(dark[..., None], 0.0, 255.0) * np.ones(3)
+    return C.rgba(rgb, alpha)
+
+
+def true_rims(wf, wr):
+    """Balanced rims and still light for both wheels: the front rim's pattern on both, each wheel's outline and light."""
+    D = balanced_rim(wf)
+    out = {}
+    for n, ph in (("f", wf), ("r", wr)):
+        ph = np.asarray(ph).astype(np.float32)
+        Dn = D.copy(); Dn[..., 3] = ph[..., 3]
+        out["wheel_" + n] = Image.fromarray(np.clip(Dn, 0, 255).round().astype(np.uint8))
+        out["wheelshade_" + n] = rim_shade(ph, Dn)
+    return out
+
 
 def behind(P, off, mi):
     """What is behind the mirror head: carry the door's glass, trim and paint along the lines they run in into the gap."""
@@ -65,7 +167,7 @@ def pieces(P):
         rgb, a = P.turn_lit(G[key]["turn"], G[key]["bulb"])
         keep = a >= bl[..., 3]
         bl[..., :3] = np.where(keep[..., None], rgb, bl[..., :3]); bl[..., 3] = np.maximum(bl[..., 3], a)
-    return dict(wheel_f=rim(P, off, G["wheel_f"]), wheel_r=rim(P, off, G["wheel_r"]), box=box,
+    return dict(**true_rims(rim(P, off, G["wheel_f"]), rim(P, off, G["wheel_r"])), box=box,
                 mirror=C.rgba(off, head * P.ALPHA).crop(box), mirrorlit=C.rgba(lit, np.maximum(head, lit_a * 0.9) * P.ALPHA).crop(box),
                 mirrorbg=C.rgba(bg, bga).crop(box), blink=P.canvas(C.rgba(bl[..., :3], bl[..., 3])))
 
@@ -92,7 +194,9 @@ if __name__ == "__main__":
         P = C.picture(m["src"])
         if m["src"] not in done: done[m["src"]] = pieces(P)
         pc = done[m["src"]]; sc = m["sc"]; box = pc["box"]
-        for n in ("f", "r"): C.save(pc["wheel_" + n], f"{R}/drawable-nodpi/wheel_{n}_{k}")
+        for n in ("f", "r"):
+            C.save(pc["wheel_" + n], f"{R}/drawable-nodpi/wheel_{n}_{k}")
+            C.save(pc["wheelshade_" + n], f"{R}/drawable-nodpi/wheelshade_{n}_{k}")
         fw, fh = max(2, round((box[2] - box[0]) * sc * 2)), max(2, round((box[3] - box[1]) * sc * 2))   # stored at 2x for sharpness
         for name in ("mirror", "mirrorlit", "mirrorbg"):
             C.save(pc[name].resize((fw, fh), Image.LANCZOS), f"{R}/drawable-nodpi/{name}_{k}")

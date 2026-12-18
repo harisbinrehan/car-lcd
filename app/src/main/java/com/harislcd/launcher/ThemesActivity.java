@@ -29,7 +29,7 @@ public class ThemesActivity extends AppCompatActivity {
     private LinearLayout list;
     private String current, built = "";
     private boolean dynamic;
-    private TextView tabStatic, tabDynamic;
+    private TextView tabStatic, tabDynamic, trafficPill;
 
     private String shownKey() {
         StringBuilder b = new StringBuilder(dynamic ? "d:" : "s:");
@@ -100,6 +100,19 @@ public class ThemesActivity extends AppCompatActivity {
         TextView hint = Ui.text(this, "", 15, R.attr.cMuted);
         hint.setPadding(dp(20), 0, 0, 0);
         tabs.addView(hint, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        // 2.24: the traffic of the dynamic layouts on or off (the owner, 2026-12-18)
+        trafficPill = Ui.pill(this, "", false);
+        styleTraffic();
+        trafficPill.setOnClickListener(v -> {
+            boolean on = !ThemeStore.flag(this, "f_traffic", true);
+            ThemeStore.setFlag(this, "f_traffic", on);
+            Diag.log("themes", "traffic " + (on ? "on" : "off"));
+            styleTraffic();
+        });
+        trafficPill.setVisibility(dynamic ? View.VISIBLE : View.GONE);
+        LinearLayout.LayoutParams tp = Ui.pillParams(this, 12);
+        tp.setMarginEnd(dp(14));
+        tabs.addView(trafficPill, tp);
         tabStatic.setOnClickListener(v -> switchTo(false, hint));
         tabDynamic.setOnClickListener(v -> switchTo(true, hint));
         root.addView(tabs);
@@ -138,7 +151,19 @@ public class ThemesActivity extends AppCompatActivity {
         tabDynamic.setTextColor(dyn ? onAccent : fg);
         tabDynamic.setBackground(Ui.focusable(this, dyn ? accent : card, 28, 1, dyn ? accent : hair));
         setHint(hint);
+        trafficPill.setVisibility(dyn ? View.VISIBLE : View.GONE);
         buildCards(null);
+    }
+
+    /** The traffic pill: lit while there is traffic, with what a tap will do in its words. */
+    private void styleTraffic() {
+        boolean on = ThemeStore.flag(this, "f_traffic", true);
+        int fg = ThemeStore.color(this, R.attr.cFg), onAccent = ThemeStore.color(this, R.attr.cOnAccent);
+        int card = ThemeStore.color(this, R.attr.cCard), hair = ThemeStore.color(this, R.attr.cHair), accent = ThemeStore.color(this, R.attr.cAccent);
+        trafficPill.setText(on ? "Traffic: On" : "Traffic: Off");
+        trafficPill.setContentDescription(on ? "Traffic is on. Tap to switch it off" : "Traffic is off. Tap to switch it on");
+        trafficPill.setTextColor(on ? onAccent : fg);
+        trafficPill.setBackground(Ui.focusable(this, on ? accent : card, 28, 1, on ? accent : hair));
     }
 
     /** (Re)builds the cards; focus = "<theme>/<part>" to put the remote's focus back where it was. */

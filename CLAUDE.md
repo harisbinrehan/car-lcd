@@ -84,6 +84,14 @@ Developer options on the unit: long-press **Settings** in this launcher.
   copy of the rim (`spinBlur`: the rim averaged over one spoke gap) fades in over it, as a camera sees a fast wheel.
   The car faces left, so forward is anticlockwise on screen (`postRotate(-wheelAngle)`; 2.11 and earlier turned
   them clockwise, i.e. backwards).
+  **Rims that turn true (2.24; the owner on 2026-12-18: the tyres "look like unbalanced").** The rim cut from the photo and
+  flattened to a disc had its spokes unevenly spaced (a dished alloy seen three-quarter on) and the photo's light on it,
+  so turned, the bright side and the dark inner rim went round with the spokes: a lopsided, wobbling wheel. `parts.py`
+  (`balanced_rim`) now centres the disc on its hub (where the nuts are most 4-fold and the spokes most 8-fold symmetric),
+  aligns its 8 spoke sectors and takes their median, the hub likewise in 4, the lip as a plain ring, the badge as it is.
+  The front rim (seen more squarely) is used on both wheels (the same alloy). Each wheel's own light is a still overlay
+  (`wheelshade_f/r_<theme>`: black darkens, white brightens) that `CarView.drawWheel` lays over the turning rim. The
+  balanced rims are drawn standing still too (before, the photo's rim showed until the wheels first turned).
 - **No rotation for now.** 2.8 turned the car through six photos on a sideways drag; the owner had it
   removed in 2.9 and wants it back only as a proper 3D turntable once that is ready and approved. (The fixed side and
   rear views of the Drive themes in 2.17 are not rotation: each theme shows one view; the owner asked for them.) The
@@ -279,6 +287,19 @@ Developer options on the unit: long-press **Settings** in this launcher.
     backwards on the screen, and in the front view seemed to reverse away showing its face. A car comes every 2 to 6 s. Every vehicle was
     checked in both views (ahead, behind, beside, oncoming); the Hino truck's rear photo was washed out and looked like a
     ghost on the road, so `vehicles.json` can give an end a `grade` (contrast and colour only) and that photo has one.
+  - **Traffic drives past our car (2.24, the owner on 2026-12-18: "the traffic that is coming behind vanishes when they
+    reach my car ... it should go throughout the road").** Before, a vehicle seen broadside faded out, because an end photo
+    holds too little of its side. Now four vehicles also have a photo of their side (`side` in `vehicles.json`:
+    `veh_<id>_side.webp`, `Vehicles.SIDE` = {front on the left (1) or right (0), ground row}): the S-Class, the BMW 7 and
+    the Range Rover (the BMW's and the S-Class's ends were changed to photos of the same black cars) and the Hino truck.
+    `photoVehicle` maps the side photo onto the flank the camera sees, so they pass close beside our car and carry on up the
+    road. `stepTraffic` gives everything that passes close (all traffic going our way, and oncoming traffic in the Behind
+    view) one of those four; the rest (Land Cruiser, Lexus LX, Fortuner, Civic, Corolla, the Bedford trucks) are only
+    oncoming traffic in the Front view, on the far carriageway. Commons had no usable side photo of those (the Corolla's
+    and Land Cruiser's were on a stand or showed the rear and its plate). Add a side photo to bring one back into passing
+    traffic. The source table for the end photos is `process.py`, kept outside the repo with the cut-outs.
+  - **Traffic on / off (2.24, the owner on 2026-12-18):** a "Traffic: On / Off" pill in the Dynamic section of the Themes
+    page (pref `f_traffic`, default on). `SceneView` reads it whenever its window shows again; off empties the road at once.
   - **Light / dark without a black frame:** `MainActivity` handles `uiMode` itself (manifest `configChanges`): AppCompat
     switches the resources and theme in place, `onConfigurationChanged` lays the screen out again (`buildScreen`), puts
     back the weather, speed, heading and Now Playing, applies the window's bar colours (`windowFromTheme`), and the
