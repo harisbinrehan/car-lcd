@@ -65,6 +65,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private int shownSpeed = 0;
     private String appliedMode = "classic";   // the theme this screen was built with
     private String appliedBg;                 // and its background (null: a static theme's own)
+    private String appliedBgTime;             // 2.25: day, night or auto for the background (Themes page)
 
     private TextView txtTime, txtAmpm, txtGreeting, txtDate, txtSpeed, txtHeadingCard, txtHeadingDeg;
     private TextView txtTemp, txtCond, txtHigh, txtLow;
@@ -118,10 +119,32 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
     private boolean probed;
 
+    /**
+     * 2.25: in a dynamic layout the clock stands straight on the scene. With the background kept at day or night
+     * (ThemeStore.bgTime) the scene can be dark while the panels are light, or the other way round, so the clock and
+     * date take the scene's colours, not the panels'.
+     */
+    private void clockOnScene() {
+        if (!ThemeStore.isDrive(appliedMode)) return;
+        boolean sceneDark = SceneView.isNight(this);
+        boolean uiDark = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;     // what the panels' colours were taken for
+        if (sceneDark == uiDark) return;
+        int fg = sceneDark ? 0xFFF4F6FA : 0xFF14171C, muted = sceneDark ? 0xFFBAC2CE : 0xFF4A5260;
+        int halo = sceneDark ? 0xFF03050C : 0xFFFAFCFF;
+        for (int id : new int[]{R.id.txt_time, R.id.txt_ampm, R.id.txt_date}) {
+            android.widget.TextView t = findViewById(id);
+            if (t == null) continue;
+            t.setTextColor(id == R.id.txt_time ? fg : muted);
+            if (t.getShadowRadius() > 0) t.setShadowLayer(t.getShadowRadius(), 0, 0, halo);
+        }
+    }
+
     /** Lays out the home screen and wires every control (from onCreate, and again in place on a light / dark change). */
     private void buildScreen() {
         setContentView(ThemeStore.layout(appliedMode));
         appliedBg = ThemeStore.background(this, appliedMode);
+        appliedBgTime = ThemeStore.bgTime(this);
         if (!ThemeStore.isDrive(appliedMode) && appliedBg != null) addScenery(appliedBg);
         Diag.log("home", "open, theme " + appliedMode + ", mode " + ThemeStore.mode(this) + ", " + (ThemeStore.isDark(this) ? "dark" : "light"));
 
@@ -129,6 +152,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         txtAmpm = findViewById(R.id.txt_ampm);
         txtGreeting = findViewById(R.id.txt_greeting);
         txtDate = findViewById(R.id.txt_date);
+        clockOnScene();
         txtSpeed = findViewById(R.id.txt_speed);
         txtHeadingCard = findViewById(R.id.txt_heading_card);
         txtHeadingDeg = findViewById(R.id.txt_heading_deg);
@@ -711,7 +735,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     protected void onResume() {
         super.onResume();
         if (!ThemeStore.theme(this).equals(appliedMode)                     // changed on the Themes page
-                || !java.util.Objects.equals(ThemeStore.background(this, appliedMode), appliedBg)) {
+                || !java.util.Objects.equals(ThemeStore.background(this, appliedMode), appliedBg)
+                || !ThemeStore.bgTime(this).equals(appliedBgTime)) {
             HomeExtras.captureFade(this);
             recreate();
             return;

@@ -110,6 +110,8 @@ public class ThemesActivity extends AppCompatActivity {
             styleTraffic();
         });
         trafficPill.setVisibility(dynamic ? View.VISIBLE : View.GONE);
+        // 2.25: the backgrounds at day, at night, or following light and dark (the owner, 2026-12-19)
+        tabs.addView(Ui.bgTimePill(this, () -> buildCards(null)), Ui.pillParams(this, 12));
         LinearLayout.LayoutParams tp = Ui.pillParams(this, 12);
         tp.setMarginEnd(dp(14));
         tabs.addView(trafficPill, tp);

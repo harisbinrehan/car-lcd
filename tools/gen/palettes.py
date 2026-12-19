@@ -192,6 +192,16 @@ T = {
         light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#2E4FA0", "#B5452A"),
         dark=("#070B16", "#111827", "#C40A0E16", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#9FB8FF", "#FFA27A"),
         solid=dict(light="#F2F5F8", dark="#12161E")),
+    # a country road through sunflower fields (2.25 background)
+    "sunflower": dict(label="Sunflower",
+        light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#9A5B00", "#2E6E9E"),
+        dark=("#070B16", "#111827", "#C40A0E16", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#FFC94A", "#8EC8FF"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
+    # an avenue of cherry blossom by a lake below a snow-capped volcano (2.25 background)
+    "cherry": dict(label="Cherry",
+        light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#C2185B", "#2E6E9E"),
+        dark=("#070B16", "#111827", "#C40A0E16", "#26FFFFFF", "#F4F7FB", "#B4BFCE", "#FF8FBE", "#8EC8FF"),
+        solid=dict(light="#F2F5F8", dark="#12161E")),
     # the Blue Mosque at dusk (2.19 background)
     "bluemosque": dict(label="Bluemosque",
         light=("#DCEBF7", "#EEF4F8", "#D6FFFFFF", "#290D1420", "#0D1420", "#3D4756", "#3A4FA8", "#B5452A"),

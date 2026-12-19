@@ -67,6 +67,9 @@ public class BackgroundsActivity extends AppCompatActivity {
         TextView hint = Ui.text(this, "", 15, R.attr.cMuted);
         hint.setPadding(dp(20), 0, 0, 0);
         tabs.addView(hint, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams bp = Ui.pillParams(this, 12);
+        bp.setMarginEnd(dp(14));
+        tabs.addView(Ui.bgTimePill(this, () -> { dark = SceneView.isNight(this); build(); }), bp);   // 2.25
         tabAnimated.setOnClickListener(v -> switchTo(false, hint));
         tabReal.setOnClickListener(v -> switchTo(true, hint));
         root.addView(tabs);

@@ -70,7 +70,7 @@ Developer options on the unit: long-press **Settings** in this launcher.
 - `ThemeStore` — 37 static themes + 2 dynamic layouts (2.21; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `bg_<theme>` = the background chosen for a theme or layout, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature
-  switches `f_dim` `f_focus` `f_fade` `f_glow` `f_chime`, `speed_limit`); maps theme to style and layout.
+  switches `f_dim` `f_focus` `f_fade` `f_glow` `f_chime`, `speed_limit`, `bg_time` (2.25)); maps theme to style and layout.
   Favourite themes come first on the Themes page; a deleted theme is only hidden (the one in use cannot be
   deleted) and "Restore deleted themes" on the settings page brings them all back.
 - `Scale` — overrides density so every screen behaves like 1280x648 dp; fontScale fixed at 1.
@@ -92,6 +92,13 @@ Developer options on the unit: long-press **Settings** in this launcher.
   The front rim (seen more squarely) is used on both wheels (the same alloy). Each wheel's own light is a still overlay
   (`wheelshade_f/r_<theme>`: black darkens, white brightens) that `CarView.drawWheel` lays over the turning rim. The
   balanced rims are drawn standing still too (before, the photo's rim showed until the wheels first turned).
+  **2.25, the owner on 2026-12-19** ("the front tire and the back tire both look different ... like blurring only. They do
+  not feel like moving"): the median of the 8 sectors was itself a blur, the photo's blue sky cast differed per wheel, and
+  the old shade brightened the spoke gaps. `parts.py` now lays all round the *sharpest* sector that matches the others
+  (seam cross-faded, brightness matched ring by ring), takes the rim to 30% colour, and the shade keeps only broad light and
+  only darkens. `CarView`: the turn per frame is capped at 15° (a third of a spoke gap, so the spokes are never seen to
+  stop or run back), above 18 km/h the rate grows more slowly to at most 450°/s (`rate`), and the spin blur is two
+  pre-made copies (7° and 14° of arc) cross-faded by how far the rim turned in a frame, never covering the spokes.
 - **No rotation for now.** 2.8 turned the car through six photos on a sideways drag; the owner had it
   removed in 2.9 and wants it back only as a proper 3D turntable once that is ready and approved. (The fixed side and
   rear views of the Drive themes in 2.17 are not rotation: each theme shows one view; the owner asked for them.) The
@@ -130,7 +137,7 @@ Developer options on the unit: long-press **Settings** in this launcher.
   was fitted to the car picture's four tyre contact corners (`tools/gen/scene_fit.py`), so the road lies exactly under
   the wheels. The car is still the one forest picture, not moved across the screen: the world streams past it (forward:
   towards the vanishing point at the right; reverse: back towards the car), the wheels turn (backwards in reverse,
-  `CarView.setReverse`), it rocks a little on its springs, and at night `CarView.holdLights` keeps the headlamps on.
+  `CarView.setReverse`), it rocked a little on its springs until 2.24 (2.25: it glides level), and at night `CarView.holdLights` keeps the headlamps on.
   Reversing adds the reversing lights on the road, guide lines and sensor waves, and an "R". Sky, far landscape and road
   are drawn once into a bitmap; per frame only markings, roadside objects (deterministic rows: `Layer`, nothing to
   spawn, so reverse just works), traffic, lights and particles; 30 fps moving, 15 parked, fewer if a frame is slow.
@@ -145,8 +152,8 @@ Developer options on the unit: long-press **Settings** in this launcher.
   distance they move in `SHUTTER`, alpha scaled down to match). Trees and buildings on the far side cast long shadows
   across the road in the day (`drawShadows`; trees too close to draw are kept, hidden, for their shadows), and the car
   darkens as it drives through one; at night a street lamp overhead warms it (`CarView.setLight`, a colour matrix).
-  The car heaves and pitches when a road joint passes under the front and then the back axle (`bumps`, a damped
-  spring). Dunes, Karakoram, Alpine and Monsoon throw dust, snow or spray up behind the wheels (`stepSpray`).
+  The car heaved and pitched when a road joint passed under the front and then the back axle (`bumps`, a damped
+  spring) until 2.24; 2.25 took that and the constant shake out (the owner: "bumpy road", "smooth glide"). Dunes, Karakoram, Alpine and Monsoon throw dust, snow or spray up behind the wheels (`stepSpray`).
   The world runs at 0.85 of the GPS speed (0.62 in 2.15). In a Drive theme the car redraws only with the scene's frames
   (`CarView.setPaced`): its wheels used to ask for 60 frames a second on top of the scene's 30, which on the emulator
   took the frame from about 44 ms back to 23 ms. Layout: the clock straight on the scene over a soft fade in that corner
@@ -173,7 +180,7 @@ Developer options on the unit: long-press **Settings** in this launcher.
     lights. SceneView's camera is per pose (`setPose`; front2 counts as front, back as rear): the road ranges go through
     `zmin/zmax` (the front cameras look back along the road, the rear ones forward, the side one across), oncoming traffic
     starts at the far end of the view, roadside things that would stand in front of the car are dropped by where they
-    land on screen (either side of the road), and the rear views show a joint as a rise and fall, not a tilt. The
+    land on screen (either side of the road), and (until 2.24) the rear views showed a joint as a rise and fall, not a tilt. The
     front2 and rear cameras stand over the oncoming lane or beyond it, so oncoming vehicles fade out within a few metres
     of the camera (`trafficFade`) instead of driving through it.
   - Pakistan: the themes are renamed (keys unchanged, so prefs keep working): Highway → **Motorway** (the M-2: eucalyptus
@@ -203,7 +210,7 @@ Developer options on the unit: long-press **Settings** in this launcher.
   - **Themes and layouts.** The Drive themes are no longer themes of their own: a **dynamic layout** is an arrangement
     times a view of the car, key `dyn_<arrangement>_<pose>` (`ThemeStore.LAYOUTS`: arrangements `glass` = the 2.16
     layout, `vista` = the mock-ups' layout; poses front, front2, side, rear, back: ten layouts), and its **background**
-    is one of 18 worlds (`ThemeStore.WORLDS`, the old world keys plus eight new) kept per layout in `bg_<layout>`
+    is one of 18 worlds (20 since 2.25; `ThemeStore.WORLDS`, the old world keys plus eight new) kept per layout in `bg_<layout>`
     (`defaultWorld` if none). An old Drive theme key in prefs turns into `dyn_glass_<its 2.18 pose>` with that world
     (`ThemeStore.theme`). The style (colours) of a dynamic layout is its world's palette (`ThemeStore.style(Context, theme)`,
     which every page now calls). The 37 other themes are the **static** ones; since 2.19 a static theme can also have a
@@ -300,6 +307,27 @@ Developer options on the unit: long-press **Settings** in this launcher.
     traffic. The source table for the end photos is `process.py`, kept outside the repo with the cut-outs.
   - **Traffic on / off (2.24, the owner on 2026-12-18):** a "Traffic: On / Off" pill in the Dynamic section of the Themes
     page (pref `f_traffic`, default on). `SceneView` reads it whenever its window shows again; off empties the road at once.
+  - **2.25, the owner on 2026-12-19** (the vehicles "seem like moving on a bumpy road ... their parts are clipped ... do not
+    look like a real traffic"): photo vehicles no longer heave on springs (two flat photos bobbing apart looked bumpy). The
+    end face stands only as tall as the side photo's outline at that end (`sideProfile`, cached), so a three-quarter end
+    photo no longer shows a black "sail" above the roof and a truck's end no longer stands above its side. A vehicle is
+    chosen so the same one is not on the road twice and its end photo is seen straight on where possible. A new vehicle
+    keeps its distance from the one ahead in its lane, and a faster one behind slows to the leader's speed (no overlaps).
+    In the Front view overtakers start 130 m behind at 6 to 12 m/s faster, and leave at 220 m (the road was empty before).
+    The cut-outs and `vehicles.json`/`process.py` were not found on this Mac in 2.25: a new vehicle needs them redone.
+  - **Background by day or night (2.25, the owner):** a "Background: Auto / Day / Night" pill on the Themes page and on
+    each Backgrounds page (pref `bg_time`, `ThemeStore.bgTime`). Auto follows the light/dark mode as before; Day or Night
+    keeps that scene and photo whatever the mode (`SceneView.isNight`). `MainActivity.clockOnScene` recolours the clock and
+    date (with their halo) when the scene is darker or lighter than the theme, so they stay readable.
+  - **New backgrounds (2.25, the owner: "Bahria town", "Bahria town mosque", "sunflowers", "cherry blossoms"):** Real:
+    Bahria Town Mosque (Grand Jamia Mosque, Lahore; its own night photo: the landmark is slightly over the height rule and
+    sinks), Bahria Town (the Karachi gate), Sunflowers (Mount Kaimon), Sunflowers by the Sea (Kainan) and Cherry Blossoms
+    (Fuji over Lake Kawaguchi). For a photo whose subject is a field, `lm`'s base is set below the field's far edge so a
+    band of the real flowers stays above the road's horizon. Animated: `sunflower` (rows of `T_SUNFLOWER` clumps beside
+    the road out to 80 m, a still field of heads beyond, `drawSunflowerFields`; the head is one pre-drawn bitmap: drawn
+    as a path at every size it took the frame from about 24 to 57 ms on the emulator) and `cherry` (an avenue of cherry
+    trees, `blossom`, by a lake, the volcano `FL_FUJI` beyond, petals falling and lying on the road). 20 worlds now.
+    `real.py` keeps the pictures of a photo whose original is not in the photo folder, so only new photos need fetching.
   - **Light / dark without a black frame:** `MainActivity` handles `uiMode` itself (manifest `configChanges`): AppCompat
     switches the resources and theme in place, `onConfigurationChanged` lays the screen out again (`buildScreen`), puts
     back the weather, speed, heading and Now Playing, applies the window's bar colours (`windowFromTheme`), and the
@@ -483,7 +511,7 @@ machine-specific paths.
 - Keep the apps they use: Radio, Bluetooth, Android Auto, Equalizer, YouTube, Music, Apps, Themes, Settings.
 - Every feature must work in **every** theme and in both light and dark.
 - Car is static; only parts move (lights, mirrors, wheels, indicators) — except the Drive themes (2.15, owner 2026-12-13),
-  where the world moves past the car and the car rocks on its springs. The car is not required in every theme
+  where the world moves past the car (it rocked on its springs until 2.24; since 2.25 it glides level). The car is not required in every theme
   (owner, 2026-12-04: "having my car in all themes is not compulsory"); since 2.18 the Drive themes other than Motorway and Hunza
   show the owner's own photos of the other sides (the owner asked for other angles on 2026-12-14); otherwise one car everywhere: on 2026-11-26
   the owner chose the "forest" picture for all themes ("one car model"). Before that each theme had its own

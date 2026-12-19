@@ -20,7 +20,7 @@ CARS=set(re.findall(r'case "(\w+)"',open(os.path.join(os.path.dirname(os.path.ab
 random.seed(7); allok=True
 for t in sys.argv[1:]:
     t,_,bg=t.partition(":")
-    subprocess.run([S+"/emu.sh","set",t,"dark"]+([bg] if bg else [])); time.sleep(6)
+    subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)),"emu.sh"),"set",t,"dark"]+([bg] if bg else [])); time.sleep(6)
     need=WANT if t in CARS or t in DRIVE or t.startswith("dyn_") else WANT-{"car_view"}
     seen=set(); keys=["DPAD_RIGHT","DPAD_DOWN","DPAD_LEFT","DPAD_UP"]
     # sweeps in each direction, then a random walk

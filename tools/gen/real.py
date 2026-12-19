@@ -15,7 +15,8 @@
 #   credit / ncredit     {title, author, license, url} of the day / night photo: shown in Car LCD settings › Photo
 #                        credits and in the README
 #   get / nget           where real_fetch.py downloads them from (Wikimedia's 1920 px copies)
-# Writes drawable-nodpi/real_<key>.webp and real_<key>_n.webp (night) at 1024 px wide, and RealPhotos.java.
+# A photo whose original is missing from photoDir keeps the pictures already made from it (so a new photo needs only its
+# own download). Writes drawable-nodpi/real_<key>.webp and real_<key>_n.webp (night) at 1024 px wide, and RealPhotos.java.
 # "Fitted to the themes" means graded here with ordinary image processing (exposure, contrast, colour, a soft lift of
 # the shadows; at night: darkened, cooled, the landmark floodlit, stars in the open sky); nothing in a photo is invented.
 # A photo published under CC BY-SA stays under CC BY-SA after this grading (the README says so beside the credits).
@@ -141,6 +142,14 @@ for p in photos:
         if cr and not licence_ok(cr["license"]):
             sys.exit(f"{p['key']}: licence {cr['license']} may not be used (only CC BY, CC BY-SA, CC0, public domain)")
     if not SRC: sys.exit("give the folder of the original photos")
+    have = os.path.join(RES, "drawable-nodpi", "real_" + p["key"])
+    if not os.path.exists(os.path.join(SRC, p["src"])) and os.path.exists(have + ".webp") and os.path.exists(have + "_n.webp"):
+        # its original is not in photoDir (only new photos were fetched): keep the pictures already made from it
+        p["geo"] = geo(p["lm"], p["crop"])
+        p["ngeo"] = geo(p.get("nlm", p["lm"]), p.get("ncrop", p["crop"])) if p.get("night") else p["geo"]
+        total += os.path.getsize(have + ".webp") + os.path.getsize(have + "_n.webp")
+        print(f"{p['key']:12s} kept")
+        continue
     day = cut(Image.open(os.path.join(SRC, p["src"])).convert("RGB"), p["crop"])
     p["geo"] = geo(p["lm"], p["crop"])
     a = grade(np.asarray(day, np.float32) / 255, p.get("grade", {}))

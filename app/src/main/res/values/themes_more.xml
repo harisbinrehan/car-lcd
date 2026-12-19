@@ -721,6 +721,42 @@
         <item name="cTick2">@color/bosphorus_cTick2</item>
         <item name="cAccent2">@color/bosphorus_cAccent2</item>
     </style>
+    <style name="Theme.CarLCD.Sunflower">
+        <item name="cScreenTop">@color/sunflower_cScreenTop</item>
+        <item name="cScreenBottom">@color/sunflower_cScreenBottom</item>
+        <item name="cRail">@color/sunflower_cRail</item>
+        <item name="cCard">@color/sunflower_cCard</item>
+        <item name="cTile">@color/sunflower_cTile</item>
+        <item name="cHair">@color/sunflower_cHair</item>
+        <item name="cFg">@color/sunflower_cFg</item>
+        <item name="cSoft">@color/sunflower_cSoft</item>
+        <item name="cMuted">@color/sunflower_cMuted</item>
+        <item name="cAccent">@color/sunflower_cAccent</item>
+        <item name="cOnAccent">@color/sunflower_cOnAccent</item>
+        <item name="cGlow">@color/sunflower_cGlow</item>
+        <item name="cDial">@color/sunflower_cDial</item>
+        <item name="cTick">@color/sunflower_cTick</item>
+        <item name="cTick2">@color/sunflower_cTick2</item>
+        <item name="cAccent2">@color/sunflower_cAccent2</item>
+    </style>
+    <style name="Theme.CarLCD.Cherry">
+        <item name="cScreenTop">@color/cherry_cScreenTop</item>
+        <item name="cScreenBottom">@color/cherry_cScreenBottom</item>
+        <item name="cRail">@color/cherry_cRail</item>
+        <item name="cCard">@color/cherry_cCard</item>
+        <item name="cTile">@color/cherry_cTile</item>
+        <item name="cHair">@color/cherry_cHair</item>
+        <item name="cFg">@color/cherry_cFg</item>
+        <item name="cSoft">@color/cherry_cSoft</item>
+        <item name="cMuted">@color/cherry_cMuted</item>
+        <item name="cAccent">@color/cherry_cAccent</item>
+        <item name="cOnAccent">@color/cherry_cOnAccent</item>
+        <item name="cGlow">@color/cherry_cGlow</item>
+        <item name="cDial">@color/cherry_cDial</item>
+        <item name="cTick">@color/cherry_cTick</item>
+        <item name="cTick2">@color/cherry_cTick2</item>
+        <item name="cAccent2">@color/cherry_cAccent2</item>
+    </style>
     <style name="Theme.CarLCD.Bluemosque">
         <item name="cScreenTop">@color/bluemosque_cScreenTop</item>
         <item name="cScreenBottom">@color/bluemosque_cScreenBottom</item>

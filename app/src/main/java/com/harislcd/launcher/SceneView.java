@@ -34,7 +34,8 @@ public class SceneView extends View {
 
     // ---------- the worlds ----------
     static final int HIGHWAY = 0, METRO = 1, COAST = 2, DUNES = 3, ALPINE = 4, KARAKORAM = 5, MONSOON = 6, SAKURA = 7, NEON = 8, SUNSET = 9,
-            ISLAMABAD = 10, BADSHAHI = 11, MONUMENT = 12, KARACHI = 13, MINAR = 14, SWAT = 15, BOSPHORUS = 16, BLUEMOSQUE = 17;
+            ISLAMABAD = 10, BADSHAHI = 11, MONUMENT = 12, KARACHI = 13, MINAR = 14, SWAT = 15, BOSPHORUS = 16, BLUEMOSQUE = 17,
+            SUNFLOWER = 18, CHERRY = 19;
 
     /** Theme key to world; -1 if the theme has no moving scene. */
     static int worldOf(String theme) {
@@ -61,6 +62,8 @@ public class SceneView extends View {
             case "swat": return SWAT;
             case "bosphorus": return BOSPHORUS;
             case "bluemosque": return BLUEMOSQUE;
+            case "sunflower": return SUNFLOWER;
+            case "cherry": return CHERRY;
             default: return -1;
         }
     }
@@ -181,7 +184,8 @@ public class SceneView extends View {
             T_LAMP = 7, T_BUILDING = 8, T_ROCK = 9, T_POLE = 10, T_NEONPALM = 11, T_POST = 12, T_GLINT = 13, T_VEHICLE = 14,
             T_HOUSE = 15, T_SIGN = 16,
             // Pakistan (2.17): eucalyptus, kikar (acacia), camels, Thar mud huts, Makran sandstone, kilometre stones
-            T_EUCALYPTUS = 17, T_KIKAR = 18, T_CAMEL = 19, T_HUT = 20, T_MESA = 21, T_KMSTONE = 22, T_BOULDER = 23, T_JACARANDA = 24;
+            T_EUCALYPTUS = 17, T_KIKAR = 18, T_CAMEL = 19, T_HUT = 20, T_MESA = 21, T_KMSTONE = 22, T_BOULDER = 23, T_JACARANDA = 24,
+            T_SUNFLOWER = 25;   // 2.25: a clump of sunflowers
 
     /** A row of things beside the road: what, where across (X from..to), how far apart, how often present, how tall. */
     private static final class Layer {
@@ -216,10 +220,9 @@ public class SceneView extends View {
     private boolean trafficOn = true;                   // 2.24: the owner can switch the traffic off (Themes page, f_traffic)
 
     private CarView carView;
-    private float bob;
-
-    // the car's suspension: it heaves and pitches over the joints in the road (front wheels first, then the back)
-    private float pitch, pitchV, heave, heaveV, shownPitch, shownLift;
+    // 2.25: the car glides. 2.15 to 2.24 shook it on its springs while moving and kicked it at every joint in the road
+    // (front axle, then back); the owner on 2026-12-19: "why the car feels like moving on a bumpy road?" - "Smooth glide,
+    // remove the shake and jolts". The motion comes from the road, the roadside and the traffic going past.
     // light on the car: darker in a tree's shadow, brighter under a street lamp at night
     private float shadeNow = 1f, shadeGoal = 1f, warmNow = 0f, warmGoal = 0f;
 
@@ -261,7 +264,10 @@ public class SceneView extends View {
         }
     }
 
+    /** Is the background at night: by light / dark mode, unless the owner keeps it at day or night (ThemeStore.bgTime). */
     static boolean isNight(Context c) {
+        String t = ThemeStore.bgTime(c);
+        if (!"auto".equals(t)) return "night".equals(t);
         return (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
@@ -583,6 +589,42 @@ public class SceneView extends View {
                         new Layer(T_POPLAR, 7f, 10f, 9f, 0.7f, 8f, 12f),
                         new Layer(T_PINE, 11f, 18f, 7f, 0.8f, 9f, 14f)};
                 break;
+            // ---- 2.25 (the owner on 2026-12-19: "a new theme that has sunflowers", "another theme of cherry blossoms")
+            case SUNFLOWER: // a country road through sunflower fields in high summer, a golden haze over low hills
+                skyTop = d ? c("#060A1E") : c("#4F9BE0"); skyBot = d ? c("#2A2A40") : c("#FCE6B4");
+                groundFar = d ? c("#2A2614") : c("#D2B23A"); groundNear = d ? c("#161A0E") : c("#7C9A38");
+                farLayer = FL_HILLS; traffic = 1; clN = 4; particles = d ? P_FIREFLY : P_NONE;
+                clouds = d ? c("#262C40") : c("#FFF8EC");
+                leaf = d ? c("#1C2E16") : c("#4E8A2E"); leafHi = d ? c("#28401E") : c("#74AE45"); leafLo = d ? c("#121F0E") : c("#356A22");
+                layers = new Layer[]{
+                        new Layer(T_SUNFLOWER, -6.9f, -7.6f, 2.4f, 1f, 1.7f, 2.2f),
+                        new Layer(T_SUNFLOWER, -8.8f, -14f, 3.4f, 1f, 1.8f, 2.4f),
+                        new Layer(T_POLE, -15f, -15f, 42f, 1f, 7f, 7f),
+                        new Layer(T_SUNFLOWER, 3.1f, 3.8f, 2.5f, 1f, 1.7f, 2.2f),
+                        new Layer(T_SUNFLOWER, 5f, 10f, 3.4f, 1f, 1.8f, 2.4f),
+                        new Layer(T_POST, 2.7f, 2.7f, 25f, 1f, 1f, 1f),
+                        new Layer(T_ROUND, -26f, -40f, 24f, 0.6f, 5f, 8f),
+                        new Layer(T_HOUSE, -24f, -36f, 160f, 0.6f, 3.5f, 4.5f),
+                        new Layer(T_POPLAR, 14f, 22f, 30f, 0.5f, 8f, 12f)};
+                lampsDay = false;
+                break;
+            case CHERRY:    // an avenue of cherry trees in full blossom beside a lake, a snow-capped volcano beyond
+                skyTop = d ? c("#080A24") : c("#6FA8E8"); skyBot = d ? c("#30284A") : c("#F2EEF6");
+                groundFar = d ? c("#18221C") : c("#9CC27E"); groundNear = d ? c("#101812") : c("#7AA85E");
+                farLayer = FL_FUJI; particles = P_PETALS; clN = 3; traffic = 1;
+                sideA = -17f; sideB = -9000f; sideColor = d ? c("#0E1E36") : c("#4E8CC4"); side2Color = d ? c("#1C3250") : c("#A9CCE6");
+                trunk = d ? c("#2A1E1E") : c("#4E3434");
+                layers = new Layer[]{
+                        new Layer(T_CHERRY, -7.6f, -8.4f, 9f, 0.9f, 5f, 6.5f),
+                        new Layer(T_BUSH, -6.6f, -6.6f, 3.6f, 0.8f, 0.5f, 0.8f),
+                        new Layer(T_LAMP, -6.5f, -6.5f, 36f, 1f, 6.5f, 6.5f),
+                        new Layer(T_CHERRY, -12f, -15f, 10f, 0.8f, 5f, 7f),
+                        new Layer(T_CHERRY, 3.4f, 4.2f, 9f, 0.9f, 5f, 6.5f),
+                        new Layer(T_POST, 2.7f, 2.7f, 25f, 1f, 1f, 1f),
+                        new Layer(T_CHERRY, 7f, 11f, 8f, 0.8f, 5f, 7f),
+                        new Layer(T_PINE, 14f, 22f, 9f, 0.6f, 9f, 14f)};
+                lampsDay = false;
+                break;
         }
         if (photoKey != null) {
             // a real photo stands for the sky, the far landscape and the landmark: no drawn clouds, sun, moon or stars,
@@ -825,13 +867,14 @@ public class SceneView extends View {
         c.drawRect(0, horizon, w, h, q);
         q.setShader(null);
         if (world == NEON) drawNeonGrid(c);
-        if (world == SAKURA || world == HIGHWAY || world == MONSOON) {     // fields in strips beyond the road
+        if (world == SAKURA || world == HIGHWAY || world == MONSOON || world == CHERRY) {     // fields in strips beyond the road
             for (int i = 0; i < 9; i++) {
                 float x0 = -12f - i * 9f, x1 = x0 - 9f;
                 int col = blend(groundFar, i % 2 == 0 ? (dark ? 0xFF000000 : 0xFFFFF4C0) : groundNear, 0.10f);
                 fillGround(c, x1, x0, 40f, -3000f, col);
             }
         }
+        if (world == SUNFLOWER && photoKey == null) drawSunflowerFields(c);
         // the band beyond the road (sea, river, beach)
         if (sideA != 0f) {
             if (world == COAST) {
@@ -1626,28 +1669,8 @@ public class SceneView extends View {
         }
         vel += (targetVel - vel) * Math.min(1f, dt * 1.6f);            // the car speeds up and slows down smoothly
         if (Math.abs(vel) < 0.02f && targetVel == 0f) vel = 0f;
-        double d0 = dist;
         dist += vel * dt;
-        bumps(d0, dist);
-        // the car rocks gently on its springs while it moves, and pitches over the joints in the road
-        float den = getResources().getDisplayMetrics().density;
-        float sp = Math.min(1f, Math.abs(vel) / 12f);
-        bob = sp * (0.9f * (float) Math.sin(time * 13.1f) + 0.6f * (float) Math.sin(time * 7.3f + 1.3f)
-                + 0.35f * (float) Math.sin(time * 23.7f + 0.4f)) * den * 0.75f;
-        float sdt = Math.min(dt, 0.05f);
-        for (int n = dt > 0.05f ? 2 : 1; n > 0; n--) {
-            pitchV += (-75f * pitch - 9f * pitchV) * sdt; pitch += pitchV * sdt;
-            heaveV += (-85f * heave - 10f * heaveV) * sdt; heave += heaveV * sdt;
-        }
-        if (carView != null) {
-            float lift = bob + (heave + (pose == POSE_REAR ? pitch * 0.4f : 0f)) * den;
-            if (Math.abs(lift - shownLift) > 0.05f) { shownLift = lift; carView.setTranslationY(lift); }
-            if (pose != POSE_REAR && Math.abs(pitch - shownPitch) > 0.008f) {
-                shownPitch = pitch;
-                carView.setPivotX(carView.getWidth() * 0.5f);
-                carView.setPivotY(carView.getHeight() * 0.8f);
-                carView.setRotation(pitch);
-            }
+        if (carView != null) {                                        // the car glides level (no shake, no jolts: 2.25)
             float k = Math.min(1f, dt * 9f);
             shadeNow += (shadeGoal - shadeNow) * k;
             warmNow += (warmGoal - warmNow) * k;
@@ -1758,26 +1781,6 @@ public class SceneView extends View {
     private static boolean seamAt(int k) { return rnd(k, 71) < 0.55f; }
     private static double seamPos(long kk) { return kk * SEAM_GAP + rnd((int) kk, 72) * 4f; }
 
-    /** A joint in the road crossing an axle gives the car a little kick (front wheels lift its nose, back ones its tail). */
-    private void bumps(double d0, double d1) {
-        if (d0 == d1 || world == NEON) return;
-        float amp = Math.min(1f, Math.abs(vel) / 14f);
-        if (amp < 0.05f) return;
-        long k0 = (long) Math.floor((Math.min(d0, d1) - 5) / SEAM_GAP), k1 = (long) Math.ceil((Math.max(d0, d1) + 5) / SEAM_GAP);
-        for (long kk = k0; kk <= k1; kk++) {
-            if (!seamAt((int) kk)) continue;
-            double a = seamPos(kk);
-            for (int ax = 0; ax < 2; ax++) {
-                float axle = ax == 0 ? 1.28f : -1.28f;
-                double z0 = a - d0 - axle, z1 = a - d1 - axle;
-                if (z0 * z1 > 0 || z0 == z1) continue;
-                float f = amp * (0.7f + 0.3f * rnd((int) kk, 73 + ax));
-                pitchV += (ax == 0 ? 2.6f : -2.1f) * f;      // degrees a second: + lifts the nose (the car faces left)
-                heaveV -= 12f * f;                            // dp a second, upwards
-            }
-        }
-    }
-
     /** The tarmac itself: joints, patches, the world's own marks, and road studs that glint at night. */
     private void drawRoadDetail(Canvas c) {
         if (world == NEON) return;
@@ -1855,7 +1858,8 @@ public class SceneView extends View {
                 }
                 break;
             }
-            case SAKURA: {                                                  // fallen petals along the edges
+            case SAKURA:
+            case CHERRY: {                                                  // fallen petals along the edges
                 gap = 1.3f;
                 int pc = dark ? 0x90A06A8A : 0xD0FFC6DA;
                 k0 = (long) Math.floor((dist + zmin(50f, 20f)) / gap); k1 = (long) Math.ceil((dist + zmax(50f, 20f)) / gap);
@@ -1909,7 +1913,9 @@ public class SceneView extends View {
             case KARAKORAM: blade = dark ? 0xFF3E3A28 : 0xFF9C8A5A; blade2 = dark ? 0xFF302C20 : 0xFF7A6A44; stone = dark ? 0xFF4A423A : 0xFF8E7C66; bloom = dark ? 0xFF5A5048 : 0xFFB7A48A; tufts = 0.35f; stones = 0.9f; break;
             case METRO:     blade = dark ? 0xFF2A2A33 : 0xFF7E838C; blade2 = blade; stone = blade; bloom = blade; tufts = 0f; stones = 0f; break;
             default:        blade = leafLo; blade2 = leaf; stone = dark ? 0xFF3A3E44 : 0xFFB4B2AA;
-                            bloom = world == SAKURA ? (dark ? 0xFF9A6A88 : 0xFFFFC2D8) : dark ? 0xFF8A8A70 : 0xFFFFF6C8; tufts = 0.72f; stones = 0.84f; break;
+                            bloom = world == SAKURA || world == CHERRY ? (dark ? 0xFF9A6A88 : 0xFFFFC2D8)
+                                    : world == SUNFLOWER ? (dark ? 0xFF9A8530 : 0xFFFFD02A) : dark ? 0xFF8A8A70 : 0xFFFFF6C8;
+                            tufts = world == SUNFLOWER ? 0.6f : 0.72f; stones = world == SUNFLOWER ? 0.68f : 0.84f; break;
         }
         if (world == METRO) {                                              // paving joints on both pavements
             int n = 0;
@@ -2190,6 +2196,7 @@ public class SceneView extends View {
             // 2.19: things further off than this are a few pixels tall and cost as much to draw as near ones; the valley's
             // painted slopes (Sunset) and the landmark and skyline (boulevards) carry the distance
             reach = Math.min(reach, photoKey != null ? 170f : world == SUNSET ? 240f : boulevard ? 260f : 380f);
+            if (L.type == T_SUNFLOWER) reach = Math.min(reach, li == 0 || li == 3 ? 80f : 60f);     // beyond, the still fields carry on (drawSunflowerFields)
             long k0 = (long) Math.ceil((dist + zmin(reach, 60f)) / L.gap), k1 = (long) Math.floor((dist + zmax(reach, 60f)) / L.gap);
             for (long kk = k0; kk <= k1 && oN < MAXO; kk++) {
                 int k = (int) kk, salt = li * 101 + world * 7;
@@ -2252,7 +2259,11 @@ public class SceneView extends View {
             int s = oSeed[i];
             switch (oType[i]) {
                 case T_ROUND: tree(c, x, y, k, ht, s, leaf, leafHi, leafLo); break;
-                case T_CHERRY: tree(c, x, y, k, ht, s, dark ? 0xFF6B4A5C : 0xFFF6D9E1, dark ? 0xFF8A6478 : 0xFFFFF4F6, dark ? 0xFF51384A : 0xFFE6B5C4); break;   // apricot blossom
+                case T_CHERRY:
+                    if (world == CHERRY) blossom(c, x, y, k, ht, s);                       // cherry (2.25)
+                    else tree(c, x, y, k, ht, s, dark ? 0xFF6B4A5C : 0xFFF6D9E1, dark ? 0xFF8A6478 : 0xFFFFF4F6, dark ? 0xFF51384A : 0xFFE6B5C4);   // apricot blossom
+                    break;
+                case T_SUNFLOWER: sunflowers(c, x, y, k, ht, s); break;
                 case T_PINE: pine(c, x, y, k, ht, s); break;
                 case T_POPLAR: poplar(c, x, y, k, ht, s); break;
                 case T_PALM: palm(c, x, y, k, ht, s, false); break;
@@ -2332,6 +2343,139 @@ public class SceneView extends View {
         fill(hi);
         c.drawCircle(x - R * 0.35f, cy - R * 0.45f, R * 0.45f, p);
         if (world == ALPINE) { fill(snow); c.drawCircle(x, cy - R * 0.9f, R * 0.4f, p); }
+    }
+
+    /** A cherry tree in full blossom (2.25): a dark trunk forking into branches under a wide crown of soft lobes. */
+    private void blossom(Canvas c, float x, float y, float k, float ht, int s) {
+        float H = ht * k, R = H * 0.33f;
+        int col = dark ? 0xFF74506A : 0xFFF6C9D9, hi = dark ? 0xFF8E6A84 : 0xFFFFE8F0, lo = dark ? 0xFF4E3448 : 0xFFE8A6C0;
+        if (H < 16f) {
+            fill(lo); c.drawCircle(x, y - H * 0.6f, R, p);
+            fill(col); c.drawCircle(x - R * 0.2f, y - H * 0.68f, R * 0.74f, p);
+            return;
+        }
+        float cy = y - H * 0.66f, wide = 1.15f + ((s >>> 5) & 7) * 0.03f;
+        fill(trunk);                                                    // the trunk, forking into the crown
+        c.drawRect(x - H * 0.035f, y - H * 0.4f, x + H * 0.035f, y, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(1f, H * 0.032f)); p.setStrokeCap(Paint.Cap.ROUND); p.setColor(trunk);
+        c.drawLine(x, y - H * 0.38f, x - R * 0.8f, cy + R * 0.2f, p);
+        c.drawLine(x, y - H * 0.4f, x + R * 0.7f, cy + R * 0.1f, p);
+        p.setStrokeCap(Paint.Cap.BUTT); p.setStyle(Paint.Style.FILL);
+        // the crown: an underside in shadow, a body of lobes round an ellipse, a few lit lobes on top
+        fill(lo);
+        rf.set(x - R * wide, cy - R * 0.35f, x + R * wide, cy + R * 0.55f);
+        c.drawOval(rf, p);
+        fill(col);
+        for (int i = 0; i < (H > 40f ? 7 : 0); i++) {
+            float a = (float) (Math.PI * (1.05 + i * 0.15)), jr = 0.38f + (hash(s, i) & 7) * 0.012f;
+            c.drawCircle(x + (float) Math.cos(a) * R * wide * 0.72f, cy + (float) Math.sin(a) * R * 0.55f, R * jr, p);
+        }
+        rf.set(x - R * wide * 0.85f, cy - R * 0.55f, x + R * wide * 0.85f, cy + R * 0.3f);
+        c.drawOval(rf, p);
+        fill(hi);
+        for (int i = 0; i < 3; i++) {
+            float a = (float) (Math.PI * (1.25 + i * 0.25));
+            c.drawCircle(x + (float) Math.cos(a) * R * wide * 0.55f, cy - R * 0.2f + (float) Math.sin(a) * R * 0.45f, R * 0.2f, p);
+        }
+    }
+
+    private Bitmap headBmp;                 // a sunflower head, drawn once (a path drawn at every size is slow to draw)
+    private boolean headDark;
+    private final Paint sfPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+    private Bitmap sunflowerHead() {
+        if (headBmp != null && headDark == dark) return headBmp;
+        int n = 96;
+        Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Path star = new Path();
+        for (int i = 0; i < 28; i++) {
+            double a = i * Math.PI / 14; float r = i % 2 == 0 ? 1f : 0.6f;
+            if (i == 0) star.moveTo(r, 0); else star.lineTo((float) Math.cos(a) * r, (float) Math.sin(a) * r);
+        }
+        star.close();
+        c.translate(n / 2f, n / 2f);
+        c.save();
+        c.scale(n * 0.5f, n * 0.47f);
+        q.setColor(dark ? 0xFF6E5A1A : 0xFFE09A12); c.drawPath(star, q);
+        c.rotate(6.4f); c.scale(0.93f, 0.93f);
+        q.setColor(dark ? 0xFF9C8228 : 0xFFF8C81C); c.drawPath(star, q);
+        c.restore();
+        q.setColor(dark ? 0xFF241A10 : 0xFF5A3816); c.drawCircle(n * 0.02f, n * 0.015f, n * 0.22f, q);
+        q.setColor(dark ? 0xFF3A2A18 : 0xFF7A5222); c.drawCircle(-n * 0.04f, -n * 0.04f, n * 0.1f, q);
+        if (headBmp != null) headBmp.recycle();
+        headBmp = b; headDark = dark;
+        return b;
+    }
+
+    /** A clump of two or three sunflowers (2.25): stems, two leaves each, a ring of yellow petals round a dark seed disc. */
+    private void sunflowers(Canvas c, float x, float y, float k, float ht, int s) {
+        float H = ht * k;
+        int head = dark ? 0xFF9C8228 : 0xFFF8C81C, headLo = dark ? 0xFF6E5A1A : 0xFFE09A12, disc = dark ? 0xFF241A10 : 0xFF5A3816;
+        if (H < 14f) {                                                  // far: a green tuft and a yellow dot or two
+            fill(leafLo); rf.set(x - H * 0.42f, y - H * 0.62f, x + H * 0.42f, y + H * 0.02f); c.drawOval(rf, p);
+            fill(head);
+            float r0 = Math.max(0.8f, H * 0.13f);
+            c.drawCircle(x - H * 0.14f, y - H * 0.78f, r0, p);
+            if (H > 6f) c.drawCircle(x + H * 0.16f, y - H * 0.84f, r0, p);
+            return;
+        }
+        fill(leafLo);                                                   // the leaves of the clump, a mass to the ground
+        rf.set(x - H * 0.46f, y - H * 0.64f, x + H * 0.46f, y + H * 0.03f); c.drawOval(rf, p);
+        fill(leaf);
+        rf.set(x - H * 0.38f, y - H * 0.7f, x + H * 0.32f, y - H * 0.24f); c.drawOval(rf, p);
+        int n = H < 30f ? 2 : 3;
+        for (int j = 0; j < n; j++) {
+            int sj = hash(s, j + 11);
+            float dx = (j - (n - 1) / 2f) * H * 0.24f + ((sj & 15) / 15f - 0.5f) * H * 0.1f;
+            float hh = H * (0.76f + ((sj >>> 4) & 7) * 0.035f), sx = x + dx, top = y - hh;
+            float sw = Math.max(0.8f, H * 0.022f);
+            fill(leafLo);
+            c.drawRect(sx - sw, top, sx + sw, y, p);                      // the stem
+            if (H > 50f) {                                              // near: a leaf either side of the stem
+                fill(leaf);
+                rf.set(sx - H * 0.17f, y - hh * 0.58f - H * 0.045f, sx, y - hh * 0.58f + H * 0.045f); c.drawOval(rf, p);
+                rf.set(sx, y - hh * 0.36f - H * 0.045f, sx + H * 0.16f, y - hh * 0.36f + H * 0.045f); c.drawOval(rf, p);
+            }
+            float r = H * (0.11f + ((sj >>> 8) & 3) * 0.008f);
+            if (r > 4f) {                                               // near: the ring of petals round the seed disc
+                rf.set(sx - r * 1.04f, top - r * 0.96f, sx + r * 1.04f, top + r * 0.96f);
+                c.drawBitmap(sunflowerHead(), null, rf, sfPaint);
+            } else {
+                fill(headLo); c.drawCircle(sx, top + r * 0.1f, r, p);
+                fill(head); c.drawCircle(sx, top, r * 0.9f, p);
+                fill(disc); c.drawCircle(sx, top, r * 0.42f, p);
+            }
+        }
+    }
+
+    /**
+     * The sunflower fields beyond the road (2.25), drawn into the still background: thousands of heads, thinning into a
+     * yellow haze towards the horizon. Only from 55 m out, where they move little: nearer ones are the moving rows.
+     */
+    private void drawSunflowerFields(Canvas c) {
+        java.util.Random r = new java.util.Random(4242L + (dark ? 1 : 0));
+        int head = dark ? 0xFF7A6A26 : 0xFFF4C21E, shade = dark ? 0xFF3E3A1A : 0xFFB89A1E, disc = dark ? 0xFF221A10 : 0xFF6A4A1C;
+        // the field's colour first: yellow bands with green between the rows
+        for (int i = 0; i < 12; i++) {
+            float x0 = -8f - i * 7f, x1 = x0 - 7f;
+            fillGround(c, x1, x0, 40f, -3000f, blend(groundFar, i % 3 == 2 ? groundNear : head, i % 3 == 2 ? 0.35f : 0.22f));
+            fillGround(c, -x1, -x0, 40f, -3000f, blend(groundFar, i % 3 == 1 ? groundNear : head, i % 3 == 1 ? 0.35f : 0.22f));
+        }
+        Paint q = p;
+        q.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < 5200; i++) {
+            float x = (r.nextBoolean() ? -1f : 1f) * (9f + r.nextFloat() * 90f);
+            float z = (r.nextFloat() * 2f - 1f) * 700f;
+            if (!pt(x, 1.8f, z) || pdepth < 55f) continue;
+            if (psx < -4 || psx > w + 4 || psy < horizon) continue;
+            float rad = Math.max(0.7f, 0.15f * pk);
+            if (rad > 0.9f * w) continue;
+            q.setColor(shade); c.drawCircle(psx, psy + rad * 0.5f, rad * 1.05f, q);
+            q.setColor(head); c.drawCircle(psx, psy, rad, q);
+            if (rad > 2.2f) { q.setColor(disc); c.drawCircle(psx, psy, rad * 0.45f, q); }
+        }
     }
 
     private void pine(Canvas c, float x, float y, float k, float ht, int s) {
@@ -2417,12 +2561,13 @@ public class SceneView extends View {
 
     private void bush(Canvas c, float x, float y, float k, float ht, int s) {
         float R = ht * k * 0.6f;
-        int col = world == SAKURA ? (dark ? 0xFF6B4260 : 0xFFF5B7CE) : leaf;
-        fill(world == SAKURA ? col : leafLo);
+        boolean pink = world == SAKURA || world == CHERRY;                // azaleas under the blossom
+        int col = pink ? (dark ? 0xFF6B4260 : 0xFFF5B7CE) : leaf;
+        fill(pink ? col : leafLo);
         c.drawCircle(x + R * 0.5f, y - R * 0.6f, R * 0.75f, p);
         fill(col);
         c.drawCircle(x - R * 0.4f, y - R * 0.7f, R * 0.8f, p);
-        fill(leafHi);
+        fill(pink ? (dark ? 0xFF8A5A7A : 0xFFFFDCE8) : leafHi);
         c.drawCircle(x - R * 0.55f, y - R * 0.95f, R * 0.35f, p);
     }
 
@@ -2842,8 +2987,10 @@ public class SceneView extends View {
                 // its face). Behind, now and then one is slower, far ahead, and we catch it up.
                 boolean faster = moving && (pose == POSE_FRONT || Math.random() < 0.85);
                 if (faster) {
-                    tV[i] = vel * (1.2f + (float) Math.random() * 0.3f);
-                    tA[i] = (float) dist + (pose == POSE_FRONT ? -440f : pose == POSE_REAR ? Math.max(-26f, CZ - 10f) : -110f);
+                    // 2.25: in the front view from 130 m back (440 before) and 6 to 12 m/s quicker than us, so they arrive in
+                    // seconds, not after a minute or two as specks, holding the few places for traffic all that time
+                    tV[i] = pose == POSE_FRONT ? vel + 6f + (float) Math.random() * 6f : vel * (1.2f + (float) Math.random() * 0.3f);
+                    tA[i] = (float) dist + (pose == POSE_FRONT ? -130f : pose == POSE_REAR ? Math.max(-26f, CZ - 10f) : -110f);
                 } else {
                     tV[i] = moving ? vel * (0.55f + (float) Math.random() * 0.2f) : 9f + (float) Math.random() * 4f;
                     tA[i] = (float) dist + (moving ? (pose == POSE_FRONT ? 30f : pose == POSE_REAR ? 380f : 110f)
@@ -2871,13 +3018,20 @@ public class SceneView extends View {
                 boolean tailSeen = same != (pose == POSE_FRONT);
                 boolean wantSide = pose == POSE_FRONT;
                 int best = -1;
-                for (int pass = 0; pass < 3 && best < 0; pass++) {          // relax: the other kind, then any vehicle
-                    boolean needSide = passes && pass < 2, kind = pass == 1 ? !truck : truck;
+                // 2.25: what passes close prefers a straight-on photo of the end we see: a three-quarter one joins its
+                // side photo badly (its own side stands up behind the end face)
+                // and one not on the road already (two identical cars side by side look fake). Passes, each less strict:
+                // 0 the kind wanted, straight-on, not on the road; 1 either kind, the same; 2 either kind, straight-on;
+                // 3 the kind wanted; 4 any vehicle
+                for (int pass = 0; pass < 5 && best < 0; pass++) {
+                    boolean needSide = passes && pass < 4, straight = passes && pass < 3, unique = pass < 2;
                     for (int k = 0; k < n; k++) {
                         int q = (pick + k) % n;
-                        if (pass < 2 && Vehicles.TRUCK[q] != kind) continue;
+                        if ((pass == 0 || pass == 3) && Vehicles.TRUCK[q] != truck) continue;
                         if (needSide && Vehicles.SIDE[q] == null) continue;
                         float[] m = tailSeen ? Vehicles.REAR[q] : Vehicles.FRONT[q];
+                        if (straight && (m == null || m[5] != 0)) continue;
+                        if (unique && onRoad(PHOTO_KIND + q, i)) continue;
                         if (best < 0) best = q;
                         if (!wantSide || Vehicles.SIDE[q] != null || (m != null && m[5] != 0)) { best = q; break; }
                     }
@@ -2887,16 +3041,46 @@ public class SceneView extends View {
             }
             tSeed[i] = (int) (Math.random() * 100000);
             nextCar = (Math.abs(vel) > 1 ? 2f : 6f) + (float) Math.random() * 4f;
+            // 2.25: never into a vehicle already there: if one in the same lane is near, try again a moment later
+            for (int j = 0; j < tN - 1; j++)
+                if (Math.abs(tLane[j] - tLane[i]) < 1f && Math.abs(tA[j] - tA[i]) < gapOf(i) + gapOf(j) + 6f) {
+                    tN--; nextCar = 0.6f; break;
+                }
         }
+        // 2.25: vehicles in one lane going one way keep their distance: a faster one closes up behind the one ahead and
+        // then drives at its speed (before, two cars could drive into each other and on through)
+        for (int i = 0; i < tN; i++)
+            for (int j = 0; j < tN; j++) {
+                if (i == j || Math.abs(tLane[j] - tLane[i]) > 1f || (tV[i] > 0) != (tV[j] > 0)) continue;
+                float ahead = (float) ((tA[j] - tA[i]) * Math.signum(tV[i]));     // j ahead of i in i's direction
+                float gap = gapOf(i) + gapOf(j) + 5f;
+                if (ahead > 0 && ahead < gap + 12f && Math.abs(tV[i]) > Math.abs(tV[j])) {
+                    float k = Math.max(0f, (ahead - gap) / 12f);                  // ease down to its speed
+                    tV[i] = tV[j] + (tV[i] - tV[j]) * k;
+                }
+            }
         for (int i = 0; i < tN; i++) {
             tA[i] += tV[i] * dt;
             float z = (float) (tA[i] - dist);
-            if (z < (pose == POSE_FRONT ? -500f : pose == POSE_REAR ? -30f : -120f) || z > (pose == POSE_REAR ? 450f : 140f)) {
+            if (z < (pose == POSE_FRONT ? -220f : pose == POSE_REAR ? -30f : -120f) || z > (pose == POSE_REAR ? 450f : 140f)) {
                 tN--;
                 tA[i] = tA[tN]; tLane[i] = tLane[tN]; tV[i] = tV[tN]; tKind[i] = tKind[tN]; tSeed[i] = tSeed[tN]; tSame[i] = tSame[tN];
                 i--;
             }
         }
+    }
+
+    /** Half a vehicle's length, roughly (metres): what two of them must keep apart in a lane. */
+    private float gapOf(int i) {
+        int k = tKind[i];
+        boolean big = k >= PHOTO_KIND ? Vehicles.TRUCK[k - PHOTO_KIND] : k == 1 || k == 3;
+        return big ? 5f : 2.6f;
+    }
+
+    /** Is this kind of vehicle on the road already (other than number skip)? */
+    private boolean onRoad(int kind, int skip) {
+        for (int j = 0; j < tN; j++) if (j != skip && tKind[j] == kind) return true;
+        return false;
     }
 
     // ---------- the traffic as real photos (2.21, Vehicles: generated by tools/gen/vehicles.py) ----------
@@ -2924,7 +3108,7 @@ public class SceneView extends View {
      * of the photo goes onto the end face of the box and the side it shows onto the side of the box the camera sees, each
      * with a perspective map, so the vehicle lies along its lane and its side runs away towards the vanishing point as
      * the road does. The photos are taken a little from one side; one that shows the side the camera cannot see here is
-     * mirrored. It rides on its springs (a small heave that follows the distance it has driven), stands on a soft shadow,
+     * mirrored. It glides level (2.25; it heaved on its springs before), stands on a soft shadow,
      * fades into the haze with distance by day and is darker at night with its own lamps lit.
      */
     private void photoVehicle(Canvas c, int t, float lane, float z, int idx, float alpha) {
@@ -2953,9 +3137,16 @@ public class SceneView extends View {
         if (bm == null) return;
         float[] geo = vehicleGeo(idx, end, bm, meta);
         float W = bm.getWidth(), g = meta[4] * bm.getHeight();
-        // on its springs: the body heaves a little as it drives (the tyres stay on the road)
-        float top = hm + (truck ? 0.05f : 0.03f) * (float) Math.sin(tA[t] * (truck ? 0.8f : 1.3f) + (tSeed[t] % 628) / 100f)
-                + (truck ? 0.02f : 0.012f) * (float) Math.sin(tA[t] * 3.1f + tSeed[t] % 97);
+        // 2.25: no heave on springs any more. 2.22 to 2.24 lifted the body by a sine of the distance driven, at motorway
+        // speed about five times a second (and a second one near twelve), which the owner saw as traffic "moving on a
+        // bumpy road" (2026-12-19). On a smooth road a car's body does not visibly bob.
+        float top = hm;
+        // 2.25: with a side photo the end face is as tall as the side photo is at that end, so end and side join (the
+        // owner: "their parts are clipped ... some parts are missing"). Before, the end photo filled the whole box
+        // height: a three-quarter rear photo's roof and C-pillar stood up above the flank like a sail, and a truck's
+        // back (a photo of another truck) towered over its side with a step between them.
+        float endTop = top, vTop = 0f;
+        float[] prof = sideM != null ? sideProfile(idx, sideBm, sideM) : null;
         float xl = lane - wm / 2, xr = lane + wm / 2;
         if (!pt(xl, 0, ez)) return;
         float ax0 = psx, ay0 = psy;
@@ -2998,6 +3189,21 @@ public class SceneView extends View {
         float split = meta[5] != 0 ? geo[0] : -1f;
         if (mirror) split = W - split;
         float e0 = meta[5] == 0 ? 0 : effRight ? 0 : split, e1 = meta[5] == 0 ? W : effRight ? split : W;
+        if (prof != null) {
+            // how tall the flank is at this end (its front or its back, by which end of the vehicle faces the camera)
+            if (truck) endTop = hm * prof[tail ? 1 : 0];   // another truck's photo: fitted to that height (crown kept)
+            else if (meta[5] != 0) {                   // a car seen three-quarter: its own proportions, cut where the
+                endTop = hm * prof[tail ? 1 : 0];      // flank ends (a straight-on photo keeps the whole height)
+                float perM = Math.abs(e1 - e0) / wm;   // photo pixels a metre
+                endTop = Math.min(endTop, g / perM);
+                vTop = Math.max(0f, g - endTop * perM);
+            }
+        }
+        float lt0 = lx1, lt1 = ly1, rt0 = rx1, rt1 = ry1;   // the end face's top corners
+        if (endTop != top) {
+            pt(aLeft ? xl : xr, endTop, ez); lt0 = psx; lt1 = psy;
+            pt(aLeft ? xr : xl, endTop, ez); rt0 = psx; rt1 = psy;
+        }
         if (vehShadow == null) {
             vehShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
             vehP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -3033,10 +3239,10 @@ public class SceneView extends View {
             path.rewind(); path.moveTo(nx1, ny1); path.lineTo(sx1, sy1); path.lineTo(sx0, sy0); path.lineTo(nx0, ny0); path.close();
             c.drawPath(path, vehP);
         }
-        vehMap(mirror, W, e0, 0, e1, 0, e1, g, e0, g, lx1, ly1, rx1, ry1, rx0, ry0, lx0, ly0);
+        vehMap(mirror, W, e0, vTop, e1, vTop, e1, g, e0, g, lt0, lt1, rt0, rt1, rx0, ry0, lx0, ly0);
         sh.setLocalMatrix(vehM);
         float gl = side && !sideRight ? 1.2f : 0f, gr = side && sideRight ? 1.2f : 0f;    // overlap the seam
-        path.rewind(); path.moveTo(lx1 - gl, ly1); path.lineTo(rx1 + gr, ry1); path.lineTo(rx0 + gr, ry0); path.lineTo(lx0 - gl, ly0); path.close();
+        path.rewind(); path.moveTo(lt0 - gl, lt1); path.lineTo(rt0 + gr, rt1); path.lineTo(rx0 + gr, ry0); path.lineTo(lx0 - gl, ly0); path.close();
         c.drawPath(path, vehP);
         vehP.setShader(null);
         if (!dark && !tail) return;                     // by day only the tail lamps glow a little
@@ -3068,6 +3274,35 @@ public class SceneView extends View {
 
     private Bitmap[] vehSideBm;
     private BitmapShader[] vehSideSh;
+    private float[][] vehProf;
+
+    /**
+     * How tall a side photo's vehicle is near its front and near its back, as a share of its whole height: the top of its
+     * outline over the outer 15% at each end (the fourth highest column, so one stray pixel does not count; the very end
+     * is often only a bumper, the roof ending a little further in).
+     */
+    private float[] sideProfile(int i, Bitmap bm, float[] sideM) {
+        if (vehProf == null) vehProf = new float[Vehicles.ID.length][];
+        if (vehProf[i] != null) return vehProf[i];
+        int W = bm.getWidth(), H = bm.getHeight();
+        float g = sideM[1] * H;
+        float[] out = new float[2];
+        int[] col = new int[H];
+        for (int e = 0; e < 2; e++) {                   // 0 its front, 1 its back
+            boolean left = (e == 0) == (sideM[0] > 0.5f);
+            int x0 = left ? 0 : Math.round(W * 0.85f), x1 = left ? Math.round(W * 0.15f) : W;
+            java.util.ArrayList<Integer> tops = new java.util.ArrayList<>();
+            for (int x = x0; x < x1; x++) {
+                bm.getPixels(col, 0, 1, x, 0, 1, H);
+                for (int y = 0; y < H; y++) if ((col[y] >>> 24) > 128) { tops.add(y); break; }
+            }
+            if (tops.isEmpty()) { out[e] = 1f; continue; }
+            java.util.Collections.sort(tops);
+            float t = tops.get(Math.min(3, tops.size() - 1));
+            out[e] = Math.max(0.35f, Math.min(1f, (g - t) / g));
+        }
+        return vehProf[i] = out;
+    }
 
     private Bitmap vehicleSideBitmap(int i) {
         if (vehSideBm == null) vehSideBm = new Bitmap[Vehicles.ID.length];

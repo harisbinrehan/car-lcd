@@ -49,6 +49,37 @@ final class Ui {
         return t;
     }
 
+    /**
+     * 2.25: the pill that keeps the backgrounds at day or at night, or lets them follow light and dark: a tap goes Auto,
+     * Day, Night and round again; then is run after each change (to redraw the previews).
+     */
+    static TextView bgTimePill(Activity a, Runnable then) {
+        TextView t = pill(a, "", false);
+        styleBgTime(a, t);
+        t.setOnClickListener(v -> {
+            String now = ThemeStore.bgTime(a);
+            String next = "auto".equals(now) ? "day" : "day".equals(now) ? "night" : "auto";
+            ThemeStore.setBgTime(a, next);
+            Diag.log("themes", "background time " + next);
+            styleBgTime(a, t);
+            if (then != null) then.run();
+        });
+        return t;
+    }
+
+    private static void styleBgTime(Activity a, TextView t) {
+        String now = ThemeStore.bgTime(a);
+        boolean fixed = !"auto".equals(now);
+        int fg = ThemeStore.color(a, R.attr.cFg), card = ThemeStore.color(a, R.attr.cCard), hair = ThemeStore.color(a, R.attr.cHair);
+        int accent = ThemeStore.color(a, R.attr.cAccent), onAccent = ThemeStore.color(a, R.attr.cOnAccent);
+        t.setText("day".equals(now) ? "Background: Day" : "night".equals(now) ? "Background: Night" : "Background: Auto");
+        t.setContentDescription("day".equals(now) ? "The background stays at day. Tap to keep it at night"
+                : "night".equals(now) ? "The background stays at night. Tap to let it follow light and dark"
+                : "The background follows light and dark. Tap to keep it at day");
+        t.setTextColor(fixed ? onAccent : fg);
+        t.setBackground(focusable(a, fixed ? accent : card, 28, 1, fixed ? accent : hair));
+    }
+
     static LinearLayout.LayoutParams pillParams(Activity a, float startMargin) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(a, 56));
         lp.setMargins(dp(a, startMargin), 0, 0, 0);

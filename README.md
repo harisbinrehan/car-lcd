@@ -49,6 +49,12 @@ button is remapped, so nothing in the unit's own software is changed.
   Sophia, Cappadocia, the Eiffel Tower, the Arc de Triomphe, New York, Dallas and Miami. Real is the default
   background. The traffic is photos of real vehicles: decorated Pakistani trucks and luxury cars. The headlight beam
   shows on the road only while the lamps are lit, and light / dark now changes with a smooth fade (no black frame).
+- **2.25:** new backgrounds: Real **Bahria Town Mosque** (Grand Jamia Mosque, Lahore), **Bahria Town** (the Karachi
+  gate), **Sunflowers**, **Sunflowers by the Sea** and **Cherry Blossoms** (Mount Fuji), and Animated **Sunflowers** (a
+  country road through sunflower fields) and **Cherry Blossoms** (an avenue of cherry trees by a lake, petals falling).
+  **Background: Auto / Day / Night** on the Themes and Backgrounds pages keeps the day or the night scene whatever the
+  light / dark mode (Auto follows it, as before). The wheels turn with sharp, matching rims at every speed, and the
+  traffic drives smoothly, whole, and keeps its distance.
 - **Annotate (2.21):** a round pen button on the home screen; drag it anywhere, into any corner (or hold it, then
   move it). Tap it to draw on the screen with a finger, as in Google Meet. Since 2.22 the drawing starts with nothing in
   the way: the button turns into a controls button where it was, and a tap on it shows or hides the controls: Pen,
@@ -71,7 +77,7 @@ button is remapped, so nothing in the unit's own software is changed.
   drawn with the camera that took the photo; the wheels turn and the lamps light up at night. The car stands a little
   further back on the road than in 2.16, and since 2.19 in the middle of the screen.
 - Driving forward, the road markings, trees, lamps and oncoming traffic stream past the car at a pace that follows the
-  GPS speed, the wheels turn (blurring at speed) and the car rocks gently on its springs. Since 2.16 the road itself
+  GPS speed, the wheels turn (blurring at speed) and, since 2.25, the car glides level (it rocked on its springs before). Since 2.16 the road itself
   moves too (joints, patches, studs, crossings, sand, snow, puddles, petals, with motion blur), the verges rush past,
   trees cast shadows across the road that pass over the car, the car bobs over the joints, and dust, snow or spray
   flies up behind the wheels. The screen is laid out on glass: the clock on the scene, one capsule of controls, a small
@@ -200,6 +206,8 @@ used, darkened into a night version). Each keeps its licence: the graded copies 
 - **Noor Mahal, Bahawalpur**: [Front view of Noor Mahal Bahawalpur.jpg](https://commons.wikimedia.org/wiki/File:Front_view_of_Noor_Mahal_Bahawalpur.jpg) by Usamashahid433, CC BY-SA 4.0
 - **Bhong, Rahim Yar Khan**: [BHONG MOSQUE.jpg](https://commons.wikimedia.org/wiki/File:BHONG_MOSQUE.jpg) by Tanzeel Uz Zaman Babar, CC BY-SA 4.0
 - **Rukn-e-Alam, Multan**: [Tomb of Shah Rukn-e-Alam, Qasim Gate (distant view) Multan.jpg](https://commons.wikimedia.org/wiki/File:Tomb_of_Shah_Rukn-e-Alam,_Qasim_Gate_(distant_view)_Multan.jpg) by Alhabib7, CC BY-SA 3.0
+- **Bahria Town Mosque**: [Grand Jamia Mosque Bahria Town Lahore.jpg](https://commons.wikimedia.org/wiki/File:Grand_Jamia_Mosque_Bahria_Town_Lahore.jpg) by Hazib13, CC BY-SA 4.0; at night [Grand Jamia Masjid.jpg](https://commons.wikimedia.org/wiki/File:Grand_Jamia_Masjid.jpg) by Ammarsharif17, CC BY-SA 4.0
+- **Bahria Town**: [Bahria Town Karachi Gate.jpg](https://commons.wikimedia.org/wiki/File:Bahria_Town_Karachi_Gate.jpg) by King Eliot, CC BY-SA 4.0
 - **Derawar Fort**: [Derawar Fort, Bahawalpur I.jpg](https://commons.wikimedia.org/wiki/File:Derawar_Fort,_Bahawalpur_I.jpg) by Fassifarooq, CC BY-SA 4.0; at night [Derawar Fort at Blue Hour by M Ali Mir 03.jpg](https://commons.wikimedia.org/wiki/File:Derawar_Fort_at_Blue_Hour_by_M_Ali_Mir_03.jpg) by Thealimir, CC BY-SA 3.0
 - **Swat**: [Kalam, Swat (Pakistan).jpg](https://commons.wikimedia.org/wiki/File:Kalam,_Swat_(Pakistan).jpg) by Muhammad Akram Attari, CC BY-SA 4.0
 - **Hunza**: [Hunza Valley HDR.jpg](https://commons.wikimedia.org/wiki/File:Hunza_Valley_HDR.jpg) by FaizanAhmad, CC BY-SA 3.0
@@ -216,6 +224,9 @@ used, darkened into a night version). Each keeps its licence: the graded copies 
 - **New York**: [Manhattan New York skyline by Don Ramey Logan.jpg](https://commons.wikimedia.org/wiki/File:Manhattan_New_York_skyline_by_Don_Ramey_Logan.jpg) by Don Ramey Logan, CC BY-SA 4.0; at night [Manhattan Skyline by Night at Hunter's Point, Long Island, New York, USA (51230815635).jpg](https://commons.wikimedia.org/wiki/File:Manhattan_Skyline_by_Night_at_Hunter%27s_Point,_Long_Island,_New_York,_USA_(51230815635).jpg) by Domenico Convertini from Zurich, Schweiz, CC BY-SA 2.0
 - **Dallas**: [Xvixionx 29 April 2006 Dallas Skyline.jpg](https://commons.wikimedia.org/wiki/File:Xvixionx_29_April_2006_Dallas_Skyline.jpg) by Drumguy8800 at English Wikipedia, CC BY-SA 3.0; at night [Dallas Skyline (52291785505).jpg](https://commons.wikimedia.org/wiki/File:Dallas_Skyline_(52291785505).jpg) by Shiva Shenoy from Flower Mound, United States, CC BY 2.0
 - **Miami, Florida**: [Miami skyline 20080517.jpg](https://commons.wikimedia.org/wiki/File:Miami_skyline_20080517.jpg) by Averette, CC BY 3.0; at night [Miami Sunset (45863661094).jpg](https://commons.wikimedia.org/wiki/File:Miami_Sunset_(45863661094).jpg) by Joe deSousa, CC0
+- **Sunflowers**: [Kaimondake and sunflowers at sunset.jpg](https://commons.wikimedia.org/wiki/File:Kaimondake_and_sunflowers_at_sunset.jpg) by The Modern Polymath, CC BY-SA 4.0
+- **Sunflowers by the Sea**: [Kainan-city-osaki-sunflowers.jpg](https://commons.wikimedia.org/wiki/File:Kainan-city-osaki-sunflowers.jpg) by KainanCity CP, CC BY 4.0
+- **Cherry Blossoms**: [Lake Kawaguchiko Sakura Mount Fuji 4.JPG](https://commons.wikimedia.org/wiki/File:Lake_Kawaguchiko_Sakura_Mount_Fuji_4.JPG) by Midori, CC BY 3.0
 <!-- /real-credits -->
 
 The traffic in the Real backgrounds (2.21) is photographs of real Pakistani trucks and cars from Wikimedia Commons, cut

@@ -59,12 +59,19 @@ public class CarView extends View {
     private boolean lightsHeld = false;                // the Drive themes keep the headlamps on at night
     private float driveKmh = 0f;                       // the car's real speed; the wheels turn in proportion to it
     private boolean paced = false;                     // a Drive scene redraws the car with its own frames
-    // Degrees a second for each km/h. Directly proportional, but geared down from the real thing: a real
-    // wheel at 60 km/h turns nine times a second, which a screen can only show as a blur or as going backwards.
-    // 2.19: twice the 2.11 rate (the owner: at 20 km/h they looked like 10, at 80 like 40).
+    // Degrees a second for each km/h at low speed: geared down from the real thing (a real wheel at 60 km/h turns nine
+    // times a second, which a screen can only show as a blur or as going backwards). 2.19: twice the 2.11 rate.
     private static final float DEG_PER_KMH = 20f;
-    // Faster than about 20 km/h the spokes fade into a spinning blur (the rim drawn turning through one spoke gap).
-    private Bitmap blurF, blurR;
+    // 2.25 (the owner on 2026-12-19: the tyres "look like they are blurring only, they do not feel like moving"): the rim
+    // has 8 spokes, 45 degrees apart, and a Drive scene draws about 30 frames a second. 2.24 turned it 1400 degrees a
+    // second at 70 km/h, 42 a frame, nearly a whole spoke gap, so the eye could not tell which way it went, and laid an
+    // 85% blur over it. Now a frame never turns it more than STEP_MAX (well under half a gap, so it is plainly rolling
+    // forward); above SLOW_KMH it gains speed more slowly up to RATE_MAX, and a short motion blur (the rim smeared over
+    // part of the frame's turn, never a whole gap) grows with the real speed instead.
+    private static final float SLOW_KMH = 18f, RATE_MAX = 450f, STEP_MAX = 15f, BLUR_FULL_KMH = 90f;
+    private static final float[] BLUR_ARCS = {7f, 14f};
+    private Bitmap[] blurF, blurR;
+    private float blurArc = 0f;                        // degrees of motion blur in this frame
     private Bitmap shadeF, shadeR;      // 2.24: the photo's light on each rim, laid over it without turning
     // Light on the body from the scene of the Drive themes: tree shadows darken it, street lamps warm it.
     private android.graphics.ColorMatrixColorFilter lightFilter;
@@ -331,8 +338,8 @@ public class CarView extends View {
         matrix.postScale(sx, sy);
         paint.setAlpha(255);
         canvas.drawBitmap(disc, matrix, paint);
-        float blur = Math.min(0.85f, Math.max(0f, (Math.abs(wheelSpeed) - 360f) / 640f));
-        if (blur > 0f && blurDisc != null) {
+        float blur = Math.min(0.6f, blurArc / BLUR_ARCS[1]);
+        if (blur > 0.02f && blurDisc != null) {
             paint.setAlpha(Math.round(255 * blur));
             canvas.drawBitmap(blurDisc, matrix, paint);
             paint.setAlpha(255);
@@ -351,11 +358,17 @@ public class CarView extends View {
         matrix.postScale(sx, sy);
         paint.setAlpha(255);
         canvas.drawBitmap(disc, matrix, paint);
-        float blur = Math.min(0.85f, Math.max(0f, (Math.abs(wheelSpeed) - 360f) / 640f));
-        if (blur > 0f) {
-            Bitmap b = disc == wheelF ? (blurF != null ? blurF : (blurF = spinBlur(disc))) : (blurR != null ? blurR : (blurR = spinBlur(disc)));
-            paint.setAlpha(Math.round(255 * blur));
-            canvas.drawBitmap(b, matrix, paint);
+        if (blurArc > 0.5f) {
+            Bitmap[] b = disc == wheelF ? (blurF != null ? blurF : (blurF = spinBlurs(disc))) : (blurR != null ? blurR : (blurR = spinBlurs(disc)));
+            float a0 = BLUR_ARCS[0];
+            if (blurArc <= a0) {                       // between the sharp rim and the first blur
+                paint.setAlpha(Math.round(255 * blurArc / a0));
+                canvas.drawBitmap(b[0], matrix, paint);
+            } else {                                   // between the two blurs
+                canvas.drawBitmap(b[0], matrix, paint);
+                paint.setAlpha(Math.round(255 * Math.min(1f, (blurArc - a0) / (BLUR_ARCS[1] - a0))));
+                canvas.drawBitmap(b[1], matrix, paint);
+            }
             paint.setAlpha(255);
         }
         if (shade != null) {                          // the light stays where the photo had it while the rim turns under it
@@ -369,17 +382,23 @@ public class CarView extends View {
         }
     }
 
-    /** The rim as a camera sees it turning fast: the average of it turned through one spoke gap. */
-    private static Bitmap spinBlur(Bitmap disc) {
+    /** The rim smeared by motion over each of BLUR_ARCS degrees (centred on where it is), as a camera sees it turning. */
+    private static Bitmap[] spinBlurs(Bitmap disc) {
+        Bitmap[] out = new Bitmap[BLUR_ARCS.length];
+        for (int k = 0; k < out.length; k++) out[k] = spinBlur(disc, BLUR_ARCS[k]);
+        return out;
+    }
+
+    private static Bitmap spinBlur(Bitmap disc, float arc) {
         Bitmap b = Bitmap.createBitmap(disc.getWidth(), disc.getHeight(), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         Paint q = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         float cx = disc.getWidth() / 2f, cy = disc.getHeight() / 2f;
-        int n = 18;
+        int n = Math.max(4, Math.round(arc));          // a copy every degree or so: no ghost spokes
         for (int i = 0; i < n; i++) {                   // a running average: copy i counts as much as each before it
             q.setAlpha(Math.round(255f / (i + 1)));
             c.save();
-            c.rotate(i * 72f / n, cx, cy);
+            c.rotate(-arc / 2f + arc * i / (n - 1), cx, cy);
             c.drawBitmap(disc, 0, 0, q);
             c.restore();
         }
@@ -408,12 +427,23 @@ public class CarView extends View {
         long now = System.nanoTime();
         float dt = lastFrame == 0 ? 0.016f : Math.min(0.05f, (now - lastFrame) / 1e9f);
         lastFrame = now;
-        float target = driveKmh > 0f ? driveKmh * DEG_PER_KMH * (reverse ? -1f : 1f) : spinning ? 420f : 0f;   // driving wins over a tap
+        float target = driveKmh > 0f ? rate(driveKmh) * (reverse ? -1f : 1f) : spinning ? 420f : 0f;   // driving wins over a tap
         wheelSpeed += (target - wheelSpeed) * Math.min(1f, dt * 2.2f);          // ease up and down
-        if (target == 0f && Math.abs(wheelSpeed) < 4f) { wheelSpeed = 0f; lastFrame = 0; return; }
-        wheelAngle = ((wheelAngle + wheelSpeed * dt) % 360f + 360f) % 360f;
+        if (target == 0f && Math.abs(wheelSpeed) < 4f) { wheelSpeed = 0f; blurArc = 0f; lastFrame = 0; return; }
+        float step = Math.max(-STEP_MAX, Math.min(STEP_MAX, wheelSpeed * dt));  // a slow frame must not turn it a whole gap
+        wheelAngle = ((wheelAngle + step) % 360f + 360f) % 360f;
+        // the smear: up to 80% of this frame's turn, more of it the faster the car really goes
+        float fast = Math.max(0f, Math.min(1f, (driveKmh - SLOW_KMH) / (BLUR_FULL_KMH - SLOW_KMH)));
+        blurArc = Math.min(BLUR_ARCS[BLUR_ARCS.length - 1], Math.abs(step) * (0.25f + 0.55f * fast));
         if (wheelAngle == 0f) wheelAngle = 0.01f;
         if (!paced) postInvalidateOnAnimation();
+    }
+
+    /** How fast the rim turns on screen (degrees a second) at a real speed: in proportion at first, then easing off. */
+    static float rate(float kmh) {
+        if (kmh <= SLOW_KMH) return kmh * DEG_PER_KMH;
+        float top = SLOW_KMH * DEG_PER_KMH, more = RATE_MAX - top;
+        return top + more * (1f - (float) Math.exp(-(kmh - SLOW_KMH) * DEG_PER_KMH / more));
     }
 
     // ---------- taps ----------

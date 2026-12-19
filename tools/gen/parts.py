@@ -2,7 +2,7 @@
 # picture (cut_<picture>.png with geo_<picture>.json, see carlib.py), and CarParts.java telling CarView
 # where they sit. Run cars.py first (it writes meta.json).
 #   wheel_f/r   rim, un-squashed to a flat circle so it can be turned; made to turn true (balanced_rim, 2.24)
-#   wheelshade_f/r  the photo's light on that rim, laid over it without turning (black darkens, white brightens)
+#   wheelshade_f/r  the photo's light on that rim, laid over it without turning (black: shade only, broad)
 #   mirror      the door mirror head;  mirrorlit = the same with its indicator strip on
 #   mirrorbg    the door and glass that show once the head has folded away
 #   blink       the indicator sections of both headlamps switched on
@@ -70,7 +70,8 @@ def hub_centre(disc, nsp, nuts):
 
 def periodic(Pp, L, n, maxshift):
     """Rows of a polar picture made to repeat exactly n times a turn: each of the n sectors is shifted (within maxshift
-    samples) onto the sector most like the rest, and the median of them is laid all round."""
+    samples) onto the sector most like the rest, and the sharpest of those that match well is laid all round. (2.24 laid
+    their median all round: sectors seen at different angles never line up exactly, so it came out soft and smeared.)"""
     step = NA // n
     secs = [np.roll(L, -k * step, 1)[:, :step] for k in range(n)]
     def nc(a, b):
@@ -78,7 +79,17 @@ def periodic(Pp, L, n, maxshift):
     ref = max(range(n), key=lambda i: sum(nc(secs[i], secs[j]) for j in range(n)))
     sh = [max(range(-maxshift, maxshift + 1), key=lambda s: nc(np.roll(L, -(k * step + s), 1)[:, :step], secs[ref]))
           for k in range(n)]
-    tile = np.median(np.stack([np.roll(Pp, -(k * step + sh[k]), 1)[:, :step] for k in range(n)]), 0)
+    e = 6                                                          # a little more than a sector, for a soft seam
+    S = np.stack([np.roll(Pp, -(k * step + sh[k]), 1)[:, :step + e] for k in range(n)])
+    cor = [nc(np.roll(L, -(k * step + sh[k]), 1)[:, :step], secs[ref]) for k in range(n)]
+    sharp = [np.abs(cv2.Laplacian(np.ascontiguousarray(S[k][:, :step, :3].mean(2)), cv2.CV_32F)).mean() for k in range(n)]
+    good = [k for k in range(n) if cor[k] > 0.5] or list(range(n))
+    W = S[max(good, key=lambda k: sharp[k])]
+    tile = W[:, :step].copy()
+    w = ((np.arange(e) + 0.5) / e)[None, :, None]                  # its start fades in from what follows its end
+    tile[:, :e] = W[:, step:step + e] * (1 - w) + W[:, :e] * w
+    g = np.clip((Pp[..., :3].mean((1, 2)) + 1) / (tile[..., :3].mean((1, 2)) + 1), 0.8, 1.5)
+    tile[..., :3] *= cv2.GaussianBlur(g.astype(np.float32)[:, None], (0, 0), 3)[:, 0][:, None, None]   # as bright as the photo
     return np.roll(np.tile(tile, (1, n, 1)), ref * step, 1)
 
 
@@ -97,20 +108,32 @@ def balanced_rim(disc, nsp=8, nuts=4):
     w = np.clip((np.arange(R) - (r0 - 3)) / 4.0, 0, 1)[:, None, None]
     out = out * w + Pp * (1 - w)                                   # the badge in the middle as it is
     D = unpolar(out.astype(np.float32), size, c)
+    g = D[..., :3].mean(2, keepdims=True)                          # alloy is grey: the sky's blue in its highlights goes
+    D[..., :3] = g + (D[..., :3] - g) * 0.3
     D[..., 3] = disc[..., 3]
     return D
 
 
 def rim_shade(photo, rim_rgba):
-    """The photo's light over the balanced rim, broadly, as an overlay that does not turn: black where the photo is
-    darker (alpha = 1 - factor), white where brighter."""
+    """The photo's light over the balanced rim, as an overlay that does not turn: black, as dark as the photo is darker
+    there than at its brightest (alpha = 1 - factor). Only the broad light is kept: per ring its mean and its one-sided part
+    (the first harmonic round the turn), smooth from hub to lip. 2.24 kept detail down to a spoke's width, so a still
+    ghost of the photo's spokes lay over the turning rim and the wheels looked blurred, not turning."""
     photo = np.asarray(photo).astype(np.float32); a = photo[..., 3] / 255.0
+    size = photo.shape[0]; c = size / 2.0; R = int(c)
     Lp = photo[..., :3].mean(2) * a; Lr = rim_rgba[..., :3].mean(2) * a
-    f = np.clip((cv2.GaussianBlur(Lp, (0, 0), 7) + 1) / (cv2.GaussianBlur(Lr, (0, 0), 7) + 1), 0.45, 1.7)
-    dark = f < 1
-    alpha = np.where(dark, 1 - f, np.clip((f - 1) * 1.43, 0, 1)) * a
-    rgb = np.where(dark[..., None], 0.0, 255.0) * np.ones(3)
-    return C.rgba(rgb, alpha)
+    f = (cv2.GaussianBlur(Lp, (0, 0), 9) + 1) / (cv2.GaussianBlur(Lr, (0, 0), 9) + 1)
+    F = polar(np.log(np.clip(f, 0.3, 3.0)).astype(np.float32), c, c, R)          # rings x NA
+    A = polar(a.astype(np.float32), c, c, R)
+    t = np.radians(np.arange(NA) * 360.0 / NA)[None]
+    wsum = A.sum(1) + 1e-3
+    m0 = (F * A).sum(1) / wsum
+    m1c = 2 * (F * A * np.cos(t)).sum(1) / wsum; m1s = 2 * (F * A * np.sin(t)).sum(1) / wsum
+    sm = lambda v: cv2.GaussianBlur(v.astype(np.float32)[:, None], (0, 0), 6)[:, 0]
+    G = sm(m0)[:, None] + sm(m1c)[:, None] * np.cos(t) + sm(m1s)[:, None] * np.sin(t)
+    G = G - G[int(0.2 * R):int(0.85 * R)].max()                    # only shade: brightening greyed the dark gaps
+    f = np.clip(np.exp(unpolar(G.astype(np.float32), size, c)), 0.72, 1.0)
+    return C.rgba(np.zeros((size, size, 3)), (1 - f) * a)
 
 
 def true_rims(wf, wr):

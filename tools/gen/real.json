@@ -270,6 +270,79 @@
    "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Tomb_of_Shah_Rukn-e-Alam%2C_Qasim_Gate_%28distant_view%29_Multan.jpg/1920px-Tomb_of_Shah_Rukn-e-Alam%2C_Qasim_Gate_%28distant_view%29_Multan.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
   },
   {
+   "key": "bahriamosque",
+   "label": "Bahria Town Mosque",
+   "base": "badshahi",
+   "src": "bahriamosque_day.jpg",
+   "crop": [
+    0.01,
+    0,
+    0.995,
+    0.9
+   ],
+   "lm": [
+    0.135,
+    0.61,
+    0.555
+   ],
+   "grade": {
+    "bright": 1.03,
+    "contrast": 1.1,
+    "sat": 1.12,
+    "warm": 0.02
+   },
+   "credit": {
+    "title": "Grand Jamia Mosque Bahria Town Lahore.jpg",
+    "author": "Hazib13",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Grand_Jamia_Mosque_Bahria_Town_Lahore.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Grand_Jamia_Mosque_Bahria_Town_Lahore.jpg/1920px-Grand_Jamia_Mosque_Bahria_Town_Lahore.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "night": "bahriamosque_night.jpg",
+   "ncrop": [
+    0,
+    0.1,
+    1,
+    0.98
+   ],
+   "nlm": [
+    0.325,
+    0.84,
+    0.545
+   ],
+   "ncredit": {
+    "title": "Grand Jamia Masjid.jpg",
+    "author": "Ammarsharif17",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Grand_Jamia_Masjid.jpg"
+   },
+   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Grand_Jamia_Masjid.jpg/1920px-Grand_Jamia_Masjid.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "bahria",
+   "label": "Bahria Town",
+   "base": "karachi",
+   "src": "bahria_day.jpg",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "lm": [
+    0.115,
+    0.66,
+    0.52
+   ],
+   "credit": {
+    "title": "Bahria Town Karachi Gate.jpg",
+    "author": "King Eliot",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Bahria_Town_Karachi_Gate.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Bahria_Town_Karachi_Gate.jpg/1920px-Bahria_Town_Karachi_Gate.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
    "key": "derawar",
    "label": "Derawar Fort",
    "base": "dunes",
@@ -823,6 +896,78 @@
    },
    "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Miami_skyline_20080517.jpg/1920px-Miami_skyline_20080517.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
    "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Miami_Sunset_%2845863661094%29.jpg/1920px-Miami_Sunset_%2845863661094%29.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "sunflowers",
+   "label": "Sunflowers",
+   "base": "sunflower",
+   "src": "sunflowers_day.jpg",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "lm": [
+    0.555,
+    0.78,
+    0.5
+   ],
+   "credit": {
+    "title": "Kaimondake and sunflowers at sunset.jpg",
+    "author": "The Modern Polymath",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Kaimondake_and_sunflowers_at_sunset.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Kaimondake_and_sunflowers_at_sunset.jpg/1920px-Kaimondake_and_sunflowers_at_sunset.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "sunflowersea",
+   "label": "Sunflowers by the Sea",
+   "base": "sunflower",
+   "src": "sunflowers2_day.jpg",
+   "crop": [
+    0,
+    0.1,
+    1,
+    0.95
+   ],
+   "lm": [
+    0.5,
+    0.68,
+    0.5
+   ],
+   "credit": {
+    "title": "Kainan-city-osaki-sunflowers.jpg",
+    "author": "KainanCity CP",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Kainan-city-osaki-sunflowers.jpg"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Kainan-city-osaki-sunflowers.jpg/1920px-Kainan-city-osaki-sunflowers.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+   "key": "fuji",
+   "label": "Cherry Blossoms",
+   "base": "cherry",
+   "src": "sakura_day.jpg",
+   "crop": [
+    0,
+    0.01,
+    1,
+    0.99
+   ],
+   "lm": [
+    0.355,
+    0.69,
+    0.505
+   ],
+   "credit": {
+    "title": "Lake Kawaguchiko Sakura Mount Fuji 4.JPG",
+    "author": "Midori",
+    "license": "CC BY 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Lake_Kawaguchiko_Sakura_Mount_Fuji_4.JPG"
+   },
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Lake_Kawaguchiko_Sakura_Mount_Fuji_4.JPG/1920px-Lake_Kawaguchiko_Sakura_Mount_Fuji_4.JPG?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
   }
  ]
 }

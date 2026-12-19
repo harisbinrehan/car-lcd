@@ -80,6 +80,8 @@ final class ThemeStore {
             {"swat", "Swat"},
             {"bosphorus", "Bosphorus"},
             {"bluemosque", "Blue Mosque"},
+            {"sunflower", "Sunflowers"},       // 2.25
+            {"cherry", "Cherry Blossoms"},     // 2.25
     };
 
     /**
@@ -264,6 +266,22 @@ final class ThemeStore {
         return out;
     }
 
+    // ---------- day or night background (2.25) ----------
+
+    /**
+     * Whether the backgrounds show day or night (2.25, the owner on 2026-12-19: "make it customizable"): "auto" follows
+     * light and dark as before, "day" keeps the day background in dark mode too, "night" the night one in light mode.
+     * Only the background: the panels and words still follow light and dark.
+     */
+    static final String[] BG_TIMES = {"auto", "day", "night"};
+
+    static String bgTime(Context c) {
+        String t = prefs(c).getString("bg_time", "auto");
+        return "day".equals(t) || "night".equals(t) ? t : "auto";
+    }
+
+    static void setBgTime(Context c, String t) { prefs(c).edit().putString("bg_time", t).apply(); }
+
     // ---------- feature switches (the Car LCD settings page) ----------
 
     static boolean flag(Context c, String key, boolean def) { return prefs(c).getBoolean(key, def); }
@@ -361,6 +379,8 @@ final class ThemeStore {
             case "swat": return R.style.Theme_CarLCD_Swat;
             case "bosphorus": return R.style.Theme_CarLCD_Bosphorus;
             case "bluemosque": return R.style.Theme_CarLCD_Bluemosque;
+            case "sunflower": return R.style.Theme_CarLCD_Sunflower;
+            case "cherry": return R.style.Theme_CarLCD_Cherry;
             default: return R.style.Theme_CarLCD;
         }
     }

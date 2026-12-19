@@ -18,6 +18,8 @@ final class RealPhotos {
             {"real_bahawalpur", "Noor Mahal, Bahawalpur", "dunes", "Front view of Noor Mahal Bahawalpur.jpg — Usamashahid433, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Front_view_of_Noor_Mahal_Bahawalpur.jpg"},
             {"real_rahimyarkhan", "Bhong, Rahim Yar Khan", "dunes", "BHONG MOSQUE.jpg — Tanzeel Uz Zaman Babar, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:BHONG_MOSQUE.jpg"},
             {"real_multan", "Rukn-e-Alam, Multan", "minar", "Tomb of Shah Rukn-e-Alam, Qasim Gate (distant view) Multan.jpg — Alhabib7, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Tomb_of_Shah_Rukn-e-Alam,_Qasim_Gate_(distant_view)_Multan.jpg"},
+            {"real_bahriamosque", "Bahria Town Mosque", "badshahi", "Grand Jamia Mosque Bahria Town Lahore.jpg — Hazib13, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Grand_Jamia_Mosque_Bahria_Town_Lahore.jpg; at night: Grand Jamia Masjid.jpg — Ammarsharif17, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Grand_Jamia_Masjid.jpg"},
+            {"real_bahria", "Bahria Town", "karachi", "Bahria Town Karachi Gate.jpg — King Eliot, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Bahria_Town_Karachi_Gate.jpg"},
             {"real_derawar", "Derawar Fort", "dunes", "Derawar Fort, Bahawalpur I.jpg — Fassifarooq, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Derawar_Fort,_Bahawalpur_I.jpg; at night: Derawar Fort at Blue Hour by M Ali Mir 03.jpg — Thealimir, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Derawar_Fort_at_Blue_Hour_by_M_Ali_Mir_03.jpg"},
             {"real_swat", "Swat", "swat", "Kalam, Swat (Pakistan).jpg — Muhammad Akram Attari, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Kalam,_Swat_(Pakistan).jpg"},
             {"real_hunza", "Hunza", "sakura", "Hunza Valley HDR.jpg — FaizanAhmad, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Hunza_Valley_HDR.jpg"},
@@ -34,6 +36,9 @@ final class RealPhotos {
             {"real_newyork", "New York", "bosphorus", "Manhattan New York skyline by Don Ramey Logan.jpg — Don Ramey Logan, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Manhattan_New_York_skyline_by_Don_Ramey_Logan.jpg; at night: Manhattan Skyline by Night at Hunter's Point, Long Island, New York, USA (51230815635).jpg — Domenico Convertini from Zurich, Schweiz, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Manhattan_Skyline_by_Night_at_Hunter%27s_Point,_Long_Island,_New_York,_USA_(51230815635).jpg"},
             {"real_dallas", "Dallas", "karachi", "Xvixionx 29 April 2006 Dallas Skyline.jpg — Drumguy8800 at English Wikipedia, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Xvixionx_29_April_2006_Dallas_Skyline.jpg; at night: Dallas Skyline (52291785505).jpg — Shiva Shenoy from Flower Mound, United States, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Dallas_Skyline_(52291785505).jpg"},
             {"real_miami", "Miami, Florida", "karachi", "Miami skyline 20080517.jpg — Averette, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Miami_skyline_20080517.jpg; at night: Miami Sunset (45863661094).jpg — Joe deSousa, CC0, https://commons.wikimedia.org/wiki/File:Miami_Sunset_(45863661094).jpg"},
+            {"real_sunflowers", "Sunflowers", "sunflower", "Kaimondake and sunflowers at sunset.jpg — The Modern Polymath, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Kaimondake_and_sunflowers_at_sunset.jpg"},
+            {"real_sunflowersea", "Sunflowers by the Sea", "sunflower", "Kainan-city-osaki-sunflowers.jpg — KainanCity CP, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Kainan-city-osaki-sunflowers.jpg"},
+            {"real_fuji", "Cherry Blossoms", "cherry", "Lake Kawaguchiko Sakura Mount Fuji 4.JPG — Midori, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Lake_Kawaguchiko_Sakura_Mount_Fuji_4.JPG"},
     };
 
     static final float[][] GEO = {
@@ -45,6 +50,8 @@ final class RealPhotos {
             {0.3750f, 0.7895f, 0.5350f, 0.3750f, 0.7895f, 0.5350f},
             {0.2600f, 0.7000f, 0.5100f, 0.2600f, 0.7000f, 0.5100f},
             {0.3860f, 0.6491f, 0.4048f, 0.3860f, 0.6491f, 0.4048f},
+            {0.1500f, 0.6778f, 0.5533f, 0.2557f, 0.8409f, 0.5450f},
+            {0.1150f, 0.6600f, 0.5200f, 0.1150f, 0.6600f, 0.5200f},
             {0.3494f, 0.6988f, 0.4700f, 0.3450f, 0.7500f, 0.4694f},
             {0.3176f, 0.6471f, 0.5000f, 0.3176f, 0.6471f, 0.5000f},
             {0.2118f, 0.5529f, 0.4200f, 0.2118f, 0.5529f, 0.4200f},
@@ -61,5 +68,8 @@ final class RealPhotos {
             {0.2865f, 0.6979f, 0.4500f, 0.2237f, 0.6447f, 0.5000f},
             {0.3776f, 0.6735f, 0.5000f, 0.3043f, 0.6630f, 0.5200f},
             {0.4357f, 0.7071f, 0.4700f, 0.4130f, 0.7174f, 0.5000f},
+            {0.5550f, 0.7800f, 0.5000f, 0.5550f, 0.7800f, 0.5000f},
+            {0.4706f, 0.6824f, 0.5000f, 0.4706f, 0.6824f, 0.5000f},
+            {0.3520f, 0.6939f, 0.5050f, 0.3520f, 0.6939f, 0.5050f},
     };
 }
