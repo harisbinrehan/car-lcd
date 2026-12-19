@@ -273,50 +273,31 @@
    "key": "bahriamosque",
    "label": "Bahria Town Mosque",
    "base": "badshahi",
-   "src": "bahriamosque_day.jpg",
+   "src": "bahriamosque_wide.jpg",
    "crop": [
-    0.01,
+    0.38,
     0,
-    0.995,
-    0.9
+    1,
+    0.8
    ],
    "lm": [
-    0.135,
-    0.61,
-    0.555
+    0.23,
+    0.66,
+    0.79
    ],
    "grade": {
-    "bright": 1.03,
-    "contrast": 1.1,
-    "sat": 1.12,
-    "warm": 0.02
+    "bright": 1.02,
+    "contrast": 1.08,
+    "sat": 1.06,
+    "warm": 0.01
    },
    "credit": {
-    "title": "Grand Jamia Mosque Bahria Town Lahore.jpg",
-    "author": "Hazib13",
+    "title": "Grand Jamia Masjid Bahria Town Lahore Pakistan.jpg",
+    "author": "Meemjee",
     "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Grand_Jamia_Mosque_Bahria_Town_Lahore.jpg"
+    "url": "https://commons.wikimedia.org/wiki/File:Grand_Jamia_Masjid_Bahria_Town_Lahore_Pakistan.jpg"
    },
-   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Grand_Jamia_Mosque_Bahria_Town_Lahore.jpg/1920px-Grand_Jamia_Mosque_Bahria_Town_Lahore.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-   "night": "bahriamosque_night.jpg",
-   "ncrop": [
-    0,
-    0.1,
-    1,
-    0.98
-   ],
-   "nlm": [
-    0.325,
-    0.84,
-    0.545
-   ],
-   "ncredit": {
-    "title": "Grand Jamia Masjid.jpg",
-    "author": "Ammarsharif17",
-    "license": "CC BY-SA 4.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Grand_Jamia_Masjid.jpg"
-   },
-   "nget": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Grand_Jamia_Masjid.jpg/1920px-Grand_Jamia_Masjid.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+   "get": "https://upload.wikimedia.org/wikipedia/commons/8/8a/Grand_Jamia_Masjid_Bahria_Town_Lahore_Pakistan.jpg"
   },
   {
    "key": "bahria",
@@ -949,25 +930,25 @@
    "key": "fuji",
    "label": "Cherry Blossoms",
    "base": "cherry",
-   "src": "sakura_day.jpg",
+   "src": "sakura_avenue.jpg",
    "crop": [
     0,
-    0.01,
+    0.22,
     1,
-    0.99
+    1
    ],
    "lm": [
-    0.355,
-    0.69,
-    0.505
+    0.33,
+    0.7,
+    0.52
    ],
    "credit": {
-    "title": "Lake Kawaguchiko Sakura Mount Fuji 4.JPG",
-    "author": "Midori",
-    "license": "CC BY 3.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Lake_Kawaguchiko_Sakura_Mount_Fuji_4.JPG"
+    "title": "Omoigawa, Hakuoh University.jpg",
+    "author": "SLIMHANNYA",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Omoigawa,_Hakuoh_University.jpg"
    },
-   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Lake_Kawaguchiko_Sakura_Mount_Fuji_4.JPG/1920px-Lake_Kawaguchiko_Sakura_Mount_Fuji_4.JPG?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+   "get": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Omoigawa%2C_Hakuoh_University.jpg/1920px-Omoigawa%2C_Hakuoh_University.jpg"
   }
  ]
 }

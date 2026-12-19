@@ -93,8 +93,8 @@ public class BackgroundsActivity extends AppCompatActivity {
     }
 
     private void setHint(TextView hint) {
-        hint.setText(real ? "Photographs of the real places, graded to sit with the themes."
-                : "Scenes drawn in the app, by day and by night.");
+        hint.setText(real ? "Photographs of the real places. ☆ keeps a favourite first."
+                : "Scenes drawn in the app, by day and by night. ☆ keeps a favourite first.");
     }
 
     private void switchTo(boolean r, TextView hint) {
@@ -111,15 +111,24 @@ public class BackgroundsActivity extends AppCompatActivity {
         build();
     }
 
-    private void build() {
+    private void build() { build(null); }
+
+    /** Lays out the cards; {@code focus} is the key whose star should keep the focus after a star was pressed. */
+    private void build(String focus) {
         list.removeAllViews();
         int fg = ThemeStore.color(this, R.attr.cFg), hair = ThemeStore.color(this, R.attr.cHair);
         int accent = ThemeStore.color(this, R.attr.cAccent), card = ThemeStore.color(this, R.attr.cCard);
         java.util.List<String[]> items = new java.util.ArrayList<>();
         if (!dynamic) items.add(new String[]{null, "Its own"});
         java.util.List<String[]> photos = ThemeStore.realWorlds(this);
-        if (real) items.addAll(photos);
-        else java.util.Collections.addAll(items, ThemeStore.WORLDS);
+        java.util.List<String[]> worlds = new java.util.ArrayList<>();
+        if (real) worlds.addAll(photos);
+        else java.util.Collections.addAll(worlds, ThemeStore.WORLDS);
+        // favourites first (2.26), each part in its usual order
+        java.util.Set<String> favs = ThemeStore.bgFavourites(this);
+        for (String[] w : worlds) if (favs.contains(w[0])) items.add(w);
+        for (String[] w : worlds) if (!favs.contains(w[0])) items.add(w);
+        View toFocus = null;
         LinearLayout row = null;
         View first = null;
         for (int i = 0; i < items.size(); i++) {
@@ -146,6 +155,8 @@ public class BackgroundsActivity extends AppCompatActivity {
             else Previews.still(pic, this, w[0], dark, 480, 243);
             tile.addView(pic, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(140)));
 
+            LinearLayout bar = new LinearLayout(this);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
             TextView name = new TextView(this);
             name.setText(on ? w[1] + "  ✓" : w[1]);
             name.setTextColor(on ? accent : fg);
@@ -153,8 +164,23 @@ public class BackgroundsActivity extends AppCompatActivity {
             name.setSingleLine(true);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             name.setGravity(Gravity.CENTER_VERTICAL);
-            name.setPadding(dp(4), dp(10), 0, dp(4));
-            tile.addView(name);
+            name.setPadding(dp(4), 0, 0, 0);
+            bar.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            if (w[0] != null) {                     // a star (2.26); "Its own" is not a background to keep
+                boolean fav = favs.contains(w[0]);
+                ImageView star = Ui.iconButton(this, fav ? R.drawable.ic_star : R.drawable.ic_star_border,
+                        fav ? "Remove " + w[1] + " from favourite backgrounds" : "Add " + w[1] + " to favourite backgrounds");
+                int p = dp(10);
+                star.setPadding(p, p, p, p);
+                star.setOnClickListener(v -> {
+                    boolean now = ThemeStore.toggleBgFavourite(this, w[0]);
+                    Diag.log("themes", (now ? "favourite background " : "not favourite background ") + w[0]);
+                    build(w[0]);
+                });
+                bar.addView(star, new LinearLayout.LayoutParams(dp(48), dp(48)));
+                if (w[0].equals(focus)) toFocus = star;
+            }
+            tile.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
 
             tile.setOnClickListener(v -> {
                 Diag.log("themes", "background " + key + " = " + (w[0] == null ? "own" : w[0]));
@@ -175,6 +201,7 @@ public class BackgroundsActivity extends AppCompatActivity {
             none.setPadding(dp(8), dp(16), 0, 0);
             list.addView(none);
         }
-        if (first != null) first.requestFocus();
+        if (toFocus != null) toFocus.requestFocus();
+        else if (first != null) first.requestFocus();
     }
 }

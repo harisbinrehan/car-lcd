@@ -70,7 +70,7 @@ Developer options on the unit: long-press **Settings** in this launcher.
 - `ThemeStore` — 37 static themes + 2 dynamic layouts (2.21; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `bg_<theme>` = the background chosen for a theme or layout, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature
-  switches `f_dim` `f_focus` `f_fade` `f_glow` `f_chime`, `speed_limit`, `bg_time` (2.25)); maps theme to style and layout.
+  switches `f_dim` `f_focus` `f_fade` `f_glow` `f_chime`, `speed_limit`, `bg_time` (2.25), `bg_favs` = favourite backgrounds (2.26)); maps theme to style and layout.
   Favourite themes come first on the Themes page; a deleted theme is only hidden (the one in use cannot be
   deleted) and "Restore deleted themes" on the settings page brings them all back.
 - `Scale` — overrides density so every screen behaves like 1280x648 dp; fontScale fixed at 1.
@@ -315,6 +315,18 @@ Developer options on the unit: long-press **Settings** in this launcher.
     keeps its distance from the one ahead in its lane, and a faster one behind slows to the leader's speed (no overlaps).
     In the Front view overtakers start 130 m behind at 6 to 12 m/s faster, and leave at 220 m (the road was empty before).
     The cut-outs and `vehicles.json`/`process.py` were not found on this Mac in 2.25: a new vehicle needs them redone.
+  - **2.26, the owner on 2026-12-19** ("I have seen a half cut black car on the road ... the cars, the trucks should not be
+    clipped in any case"): all traffic is one of the four vehicles with a side photo (an end-only vehicle had to fade or
+    showed half a car), and trucks only come towards us (no free photo of a painted truck's back holds up close). A car's
+    end photo is whole again (2.25 cut it at the side photo's outline: half a car); it stands a little inside the box, over
+    the side photo's rounded corner (`sideProfile` [2]/[3]: the corner inset), so end and side meet like one body. The side
+    photo stands on the flank when the camera sees it broadside and moves in to the car's middle as it sees it end on
+    (`sidePlane`), so it never sticks out beside the end like a fin. A vehicle at or beside the camera draws only its flank
+    (`flankOnly`); one is drawn while its centre or either end is on screen, so it enters from the edge whole. The S-Class
+    rear is now a straight-on photo (series photo (22), plate blanked) made by hand, because the cut-outs `vehicles.py`
+    needs are not on this Mac: `veh_sclass_rear.webp` and its `Vehicles.REAR` row and credit were edited directly
+    (redo them in the generator's inputs when those are back). Debug builds read a pref `veh_test` ("idx lane z same;...")
+    that parks those vehicles at those spots instead of the traffic, for screenshots.
   - **Background by day or night (2.25, the owner):** a "Background: Auto / Day / Night" pill on the Themes page and on
     each Backgrounds page (pref `bg_time`, `ThemeStore.bgTime`). Auto follows the light/dark mode as before; Day or Night
     keeps that scene and photo whatever the mode (`SceneView.isNight`). `MainActivity.clockOnScene` recolours the clock and
@@ -328,6 +340,13 @@ Developer options on the unit: long-press **Settings** in this launcher.
     as a path at every size it took the frame from about 24 to 57 ms on the emulator) and `cherry` (an avenue of cherry
     trees, `blossom`, by a lake, the volcano `FL_FUJI` beyond, petals falling and lying on the road). 20 worlds now.
     `real.py` keeps the pictures of a photo whose original is not in the photo folder, so only new photos need fetching.
+  - **2.26, the owner on 2026-12-19:** the gray band between a photo and the road is gone: the photo's own ground runs
+    down to the road (`drawPhoto`) and there is no haze band over a photo. **Cherry Blossoms** (key `fuji`, kept for prefs)
+    is now an avenue of cherry trees on both sides of a path ("there is only one tree"; Omoigawa, Hakuoh University;
+    320 KB by day: blossom detail stays over the 210 KB budget even at the quality floor), and
+    **Bahria Town Mosque** a sharp, distant view of the whole mosque on a sunny day (the old one was a grey, close car-park
+    shot and its night photo ran the minarets off the screen); its night is made from it. Favourite backgrounds: a star on
+    every card of the Backgrounds page puts it first in its section (`ThemeStore.bgFavourites`, pref `bg_favs`).
   - **Light / dark without a black frame:** `MainActivity` handles `uiMode` itself (manifest `configChanges`): AppCompat
     switches the resources and theme in place, `onConfigurationChanged` lays the screen out again (`buildScreen`), puts
     back the weather, speed, heading and Now Playing, applies the window's bar colours (`windowFromTheme`), and the

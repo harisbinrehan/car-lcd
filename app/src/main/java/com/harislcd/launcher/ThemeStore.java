@@ -238,6 +238,17 @@ final class ThemeStore {
         return now;
     }
 
+    /** Favourite backgrounds (2.26, the owner: "I should be able to favorite the backgrounds"), first on the Backgrounds page. */
+    static java.util.Set<String> bgFavourites(Context c) { return new java.util.HashSet<>(prefs(c).getStringSet("bg_favs", new java.util.HashSet<>())); }
+
+    static boolean toggleBgFavourite(Context c, String key) {
+        java.util.Set<String> f = bgFavourites(c);
+        boolean now = !f.remove(key);
+        if (now) f.add(key);
+        prefs(c).edit().putStringSet("bg_favs", f).apply();
+        return now;
+    }
+
     /** Hides a theme from the Themes page. The theme in use cannot be deleted, so at least one always stays. */
     static boolean delete(Context c, String key) {
         if (key.equals(theme(c))) return false;

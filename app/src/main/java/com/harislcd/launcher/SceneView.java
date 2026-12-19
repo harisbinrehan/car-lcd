@@ -217,6 +217,7 @@ public class SceneView extends View {
     private final int[] tKind = new int[6], tSeed = new int[6];
     private int tN;
     private float nextCar = 3f;
+    private String vehTest;                             // debug builds only: vehicles parked for the tests
     private boolean trafficOn = true;                   // 2.24: the owner can switch the traffic off (Themes page, f_traffic)
 
     private CarView carView;
@@ -913,10 +914,12 @@ public class SceneView extends View {
         }
         fillGround(c, roadFar + 0.25f, roadFar + 0.4f, 40f, -6000f, roadEdge);
         fillGround(c, roadNear - 0.4f, roadNear - 0.25f, 40f, -6000f, roadEdge);
-        // a little haze over the far distance
-        q.setColor(0xFFFFFFFF); q.setShader(new LinearGradient(0, horizon - 30, 0, horizon + 40, 0, haze, Shader.TileMode.MIRROR));
-        c.drawRect(0, horizon - 30, w, horizon + 40, q);
-        q.setShader(null);
+        // a little haze over the far distance (not over a photo: it blurred the photo's foot into the road, 2.26)
+        if (photoKey == null) {
+            q.setColor(0xFFFFFFFF); q.setShader(new LinearGradient(0, horizon - 30, 0, horizon + 40, 0, haze, Shader.TileMode.MIRROR));
+            c.drawRect(0, horizon - 30, w, horizon + 40, q);
+            q.setShader(null);
+        }
     }
 
     /**
@@ -952,15 +955,18 @@ public class SceneView extends View {
         ph.recycle();
         groundFar = groundC;
         groundNear = blend(groundC, 0xFF000000, dark ? 0.35f : 0.22f);
-        Paint q = p;
-        q.setStyle(Paint.Style.FILL);
-        q.setColor(0xFFFFFFFF);
-        float soft = Math.max(3f, 0.008f * h);                      // a few pixels of blend, not a hard cut
-        q.setShader(new LinearGradient(0, horizon - soft, 0, horizon + soft, groundC & 0x00FFFFFF, groundC, Shader.TileMode.CLAMP));
-        c.drawRect(0, horizon - soft, w, horizon + soft, q);
-        q.setShader(new LinearGradient(0, horizon + soft, 0, h, groundFar, groundNear, Shader.TileMode.CLAMP));
-        c.drawRect(0, horizon + soft - 1, w, h, q);
-        q.setShader(null);
+        // 2.26 (the owner: "the blurred gray partition between the background and the road"): the photo's own ground
+        // runs down to the road, which is drawn over it. Before, a flat band in the photo's colour (softened at the
+        // horizon, with haze over it) covered everything from the horizon down, so a gray strip stood between the
+        // landmark and the far side of the road. Drawn ground fills in only where a photo does not reach.
+        if (bottom < h) {
+            Paint q = p;
+            q.setStyle(Paint.Style.FILL);
+            q.setColor(0xFFFFFFFF);
+            q.setShader(new LinearGradient(0, bottom, 0, h, groundFar, groundNear, Shader.TileMode.CLAMP));
+            c.drawRect(0, bottom - 1, w, h, q);
+            q.setShader(null);
+        }
         return true;
     }
 
@@ -1609,6 +1615,8 @@ public class SceneView extends View {
         super.onWindowVisibilityChanged(visibility);
         lastNanos = 0;
         if (visibility == VISIBLE) trafficOn = ThemeStore.flag(getContext(), "f_traffic", true);   // set on the Themes page
+        if (visibility == VISIBLE && BuildConfig.DEBUG)                 // tests: "idx lane z same;..." parks vehicles
+            vehTest = getContext().getSharedPreferences("carlcd", Context.MODE_PRIVATE).getString("veh_test", null);
         if (visibility == VISIBLE) kick(); else removeCallbacks(tick);
     }
 
@@ -1704,7 +1712,15 @@ public class SceneView extends View {
             }
         }
         // traffic
-        if (traffic != 0 && trafficOn) stepTraffic(dt);
+        if (vehTest != null && !vehTest.isEmpty()) {
+            String[] vs = vehTest.split(";");
+            tN = Math.min(vs.length, tA.length);
+            for (int i = 0; i < tN; i++) {
+                String[] f = vs[i].trim().split(" ");
+                tKind[i] = PHOTO_KIND + Integer.parseInt(f[0]); tLane[i] = Float.parseFloat(f[1]);
+                tA[i] = (float) (dist + Float.parseFloat(f[2])); tSame[i] = f.length > 3 && f[3].equals("1"); tV[i] = vel;
+            }
+        } else if (traffic != 0 && trafficOn) stepTraffic(dt);
         else tN = 0;                                    // switched off on the Themes page: the road empties at once
         stepParticles(dt);
     }
@@ -2233,8 +2249,19 @@ public class SceneView extends View {
         // the vehicles on the road take their place among them
         for (int t = 0; t < tN && oN < MAXO; t++) {
             float z = (float) (tA[t] - dist);
-            if (!pt(tLane[t], 0, z)) continue;
-            if (psx < -400 || psx > w + 400) continue;
+            // 2.26: its middle, or else either end of it (a passing vehicle half beside the camera still shows its far
+            // end), and left out only when the whole of it is off one side of the screen
+            boolean in = false;
+            float bx0 = Float.NaN, bx1 = Float.NaN, dd = 0, sx = 0, sy = 0, sk = 0;
+            for (int e = 0; e < 3; e++) {
+                float ze = e == 0 ? z : z + (e == 1 ? -5.5f : 5.5f);
+                if (!pt(tLane[t], 0, ze)) continue;
+                if (e == 0 || !in) { dd = pdepth; sx = psx; sy = psy; sk = pk; in = true; }
+                bx0 = Float.isNaN(bx0) ? psx : Math.min(bx0, psx);
+                bx1 = Float.isNaN(bx1) ? psx : Math.max(bx1, psx);
+            }
+            if (!in || bx1 < -400 || bx0 > w + 400) continue;
+            pdepth = dd; psx = sx; psy = sy; pk = sk;
             int i = oN++;
             oDepth[i] = pdepth; oX[i] = psx; oY[i] = psy; oK[i] = pk; oType[i] = T_VEHICLE; oKey[i] = t; oOrder[i] = i; oHide[i] = false;
         }
@@ -3008,26 +3035,33 @@ public class SceneView extends View {
             if (same && tKind[i] != 3) tKind[i] = 0;                 // trucks and rickshaws only come towards us
             if (Vehicles.ID.length > 0) {
                 // 2.21: real photos of Pakistani trucks and luxury cars (the owner: "the actual cars should be moving")
-                boolean truck = Math.random() < (traffic == 2 ? 0.55 : 0.3);
+                // 2.26: trucks only come towards us (as the drawn ones always did): going our way one comes up close in
+                // front of the camera behind our car, and no free photo shows a painted truck's back straight on (the one
+                // there is another truck's, washed out and soft that close)
+                boolean truck = !same && Math.random() < (traffic == 2 ? 0.55 : 0.3);
                 int n = Vehicles.ID.length, pick = (int) (Math.random() * n);
                 for (int k = 0; k < n && Vehicles.TRUCK[(pick + k) % n] != truck; k++) if (k == n - 1) truck = !truck;
                 // 2.24: whatever will pass close by our car (all traffic going our way, and oncoming traffic behind) is a
                 // vehicle with a photo of its side, so it drives on past instead of fading out; the rest only drive away
                 // from the front view's camera on the far carriageway, where they never come near
-                boolean passes = same || pose != POSE_FRONT;
+                // 2.26: every vehicle passes close by our car or the camera in one view or the other, and one with only
+                // photos of its ends had to fade out there (a ghost on the road) or showed half a car: so all traffic is
+                // a vehicle with a photo of its side
+                boolean passes = true;
                 boolean tailSeen = same != (pose == POSE_FRONT);
                 boolean wantSide = pose == POSE_FRONT;
                 int best = -1;
                 // 2.25: what passes close prefers a straight-on photo of the end we see: a three-quarter one joins its
                 // side photo badly (its own side stands up behind the end face)
                 // and one not on the road already (two identical cars side by side look fake). Passes, each less strict:
-                // 0 the kind wanted, straight-on, not on the road; 1 either kind, the same; 2 either kind, straight-on;
-                // 3 the kind wanted; 4 any vehicle
+                // 0 the kind wanted, straight-on, not on the road; 1 either kind, the same; 2 either kind, not on the road;
+                // 3 the kind wanted, straight-on; 4 any vehicle (always one with a side photo, 2.26)
                 for (int pass = 0; pass < 5 && best < 0; pass++) {
-                    boolean needSide = passes && pass < 4, straight = passes && pass < 3, unique = pass < 2;
+                    boolean needSide = passes, straight = passes && (pass < 2 || pass == 3), unique = pass < 3;
                     for (int k = 0; k < n; k++) {
                         int q = (pick + k) % n;
                         if ((pass == 0 || pass == 3) && Vehicles.TRUCK[q] != truck) continue;
+                        if (same && Vehicles.TRUCK[q]) continue;
                         if (needSide && Vehicles.SIDE[q] == null) continue;
                         float[] m = tailSeen ? Vehicles.REAR[q] : Vehicles.FRONT[q];
                         if (straight && (m == null || m[5] != 0)) continue;
@@ -3126,8 +3160,17 @@ public class SceneView extends View {
         if (sideM == null && pose == POSE_FRONT && lane * CX < 0) alpha *= Math.max(0f, Math.min(1f, (-2f - z) / 8f));
         if (alpha <= 0.01f) return;
         boolean endZ1 = CZ > z1;
-        if (!endZ1 && CZ >= z0) return;                 // beside the camera: out of the picture
         float ez = endZ1 ? z1 : z0, fz = endZ1 ? z0 : z1;
+        float xl = lane - wm / 2, xr = lane + wm / 2;
+        // 2.26 (the owner: "I have seen a half cut black car on the road ... the cars, the trucks should not be clipped in
+        // any case"): a vehicle beside the camera, or with the end towards it still behind the camera, used to be left out
+        // whole until that end came into view, by when its front was already in the middle of the screen: half a car
+        // appeared out of nothing. Now its flank is drawn as far as the camera sees it.
+        if (CZ >= z0 && CZ <= z1 || depthAt(xl, 0, ez) < VEH_NEAR || depthAt(xr, 0, ez) < VEH_NEAR
+                || depthAt(xl, hm, ez) < VEH_NEAR || depthAt(xr, hm, ez) < VEH_NEAR) {
+            if (sideM != null) flankOnly(c, idx, lane, z0, z1, wm, hm, sideBm, sideM, alpha);
+            return;
+        }
         boolean tail = vSame != endZ1;
         int end = tail ? 1 : 0;
         float[] meta = tail ? Vehicles.REAR[idx] : Vehicles.FRONT[idx];
@@ -3141,20 +3184,24 @@ public class SceneView extends View {
         // speed about five times a second (and a second one near twelve), which the owner saw as traffic "moving on a
         // bumpy road" (2026-12-19). On a smooth road a car's body does not visibly bob.
         float top = hm;
-        // 2.25: with a side photo the end face is as tall as the side photo is at that end, so end and side join (the
-        // owner: "their parts are clipped ... some parts are missing"). Before, the end photo filled the whole box
-        // height: a three-quarter rear photo's roof and C-pillar stood up above the flank like a sail, and a truck's
-        // back (a photo of another truck) towered over its side with a step between them.
+        // 2.25: a truck's end (a photo of another truck) is as tall as its side photo is at that end, so it no longer
+        // towers over its side with a step between them. 2.25 cut a car's end photo that way too, at the height of the
+        // boot: that left half a car on the road (the owner, 2026-12-19: "a half cut black car"), so since 2.26 a car's
+        // end photo is whole again.
         float endTop = top, vTop = 0f;
         float[] prof = sideM != null ? sideProfile(idx, sideBm, sideM) : null;
-        float xl = lane - wm / 2, xr = lane + wm / 2;
-        if (!pt(xl, 0, ez)) return;
+        // 2.26: the side photo shows the car's own rounded corner at each end, and the end photo shows it again, so at
+        // the box's sharp corner the two read as two cards, a gap between them. The end face stands a little inside the
+        // box instead, over the side photo's corner, where the side is already as tall as the boot lid or bonnet.
+        float ins = prof != null ? len * prof[tail ? 3 : 2] : 0f;
+        float ezd = ez + (fz > ez ? ins : -ins);
+        if (!pt(xl, 0, ezd)) return;
         float ax0 = psx, ay0 = psy;
-        pt(xl, top, ez);
+        pt(xl, top, ezd);
         float ax1 = psx, ay1 = psy;
-        if (!pt(xr, 0, ez)) return;
+        if (!pt(xr, 0, ezd)) return;
         float bx0 = psx, by0 = psy;
-        pt(xr, top, ez);
+        pt(xr, top, ezd);
         float bx1 = psx, by1 = psy;
         if (Math.max(ay0 - ay1, by0 - by1) < 2f) return;
         // the end face, its corners named by where they fall on the screen
@@ -3189,20 +3236,11 @@ public class SceneView extends View {
         float split = meta[5] != 0 ? geo[0] : -1f;
         if (mirror) split = W - split;
         float e0 = meta[5] == 0 ? 0 : effRight ? 0 : split, e1 = meta[5] == 0 ? W : effRight ? split : W;
-        if (prof != null) {
-            // how tall the flank is at this end (its front or its back, by which end of the vehicle faces the camera)
-            if (truck) endTop = hm * prof[tail ? 1 : 0];   // another truck's photo: fitted to that height (crown kept)
-            else if (meta[5] != 0) {                   // a car seen three-quarter: its own proportions, cut where the
-                endTop = hm * prof[tail ? 1 : 0];      // flank ends (a straight-on photo keeps the whole height)
-                float perM = Math.abs(e1 - e0) / wm;   // photo pixels a metre
-                endTop = Math.min(endTop, g / perM);
-                vTop = Math.max(0f, g - endTop * perM);
-            }
-        }
+        if (prof != null && truck) endTop = hm * prof[tail ? 1 : 0];   // another truck's photo: fitted to that height
         float lt0 = lx1, lt1 = ly1, rt0 = rx1, rt1 = ry1;   // the end face's top corners
         if (endTop != top) {
-            pt(aLeft ? xl : xr, endTop, ez); lt0 = psx; lt1 = psy;
-            pt(aLeft ? xr : xl, endTop, ez); rt0 = psx; rt1 = psy;
+            pt(aLeft ? xl : xr, endTop, ezd); lt0 = psx; lt1 = psy;
+            pt(aLeft ? xr : xl, endTop, ezd); rt0 = psx; rt1 = psy;
         }
         if (vehShadow == null) {
             vehShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -3221,7 +3259,13 @@ public class SceneView extends View {
             // the side photo along the whole flank, its front at the vehicle's front (mirrored by the map itself)
             float SW = sideBm.getWidth(), SG = sideM[1] * sideBm.getHeight();
             float uNear = (!tail) == (sideM[0] > 0.5f) ? 0f : SW, uFar = SW - uNear;
-            float nx0 = sideRight ? rx0 : lx0, ny0 = sideRight ? ry0 : ly0, nx1 = sideRight ? rx1 : lx1, ny1 = sideRight ? ry1 : ly1;
+            float px = sidePlane(lane, fx, (z0 + z1) / 2f);
+            pt(px, 0, ez);
+            float nx0 = psx, ny0 = psy;
+            pt(px, top, ez);
+            float nx1 = psx, ny1 = psy;
+            pt(px, 0, fz); sx0 = psx; sy0 = psy;
+            pt(px, top, fz); sx1 = psx; sy1 = psy;
             vehMap(false, SW, uNear, 0, uFar, 0, uFar, SG, uNear, SG, nx1, ny1, sx1, sy1, sx0, sy0, nx0, ny0);
             BitmapShader ss = vehicleSideShader(idx, sideBm);
             ss.setLocalMatrix(vehM);
@@ -3239,9 +3283,9 @@ public class SceneView extends View {
             path.rewind(); path.moveTo(nx1, ny1); path.lineTo(sx1, sy1); path.lineTo(sx0, sy0); path.lineTo(nx0, ny0); path.close();
             c.drawPath(path, vehP);
         }
+        float gl = side && !sideRight ? 1.2f : 0f, gr = side && sideRight ? 1.2f : 0f;    // overlap the seam
         vehMap(mirror, W, e0, vTop, e1, vTop, e1, g, e0, g, lt0, lt1, rt0, rt1, rx0, ry0, lx0, ly0);
         sh.setLocalMatrix(vehM);
-        float gl = side && !sideRight ? 1.2f : 0f, gr = side && sideRight ? 1.2f : 0f;    // overlap the seam
         path.rewind(); path.moveTo(lt0 - gl, lt1); path.lineTo(rt0 + gr, rt1); path.lineTo(rx0 + gr, ry0); path.lineTo(lx0 - gl, ly0); path.close();
         c.drawPath(path, vehP);
         vehP.setShader(null);
@@ -3255,6 +3299,71 @@ public class SceneView extends View {
             rf2.set(vehPt[0] - r, vehPt[1] - r, vehPt[0] + r, vehPt[1] + r);
             c.drawBitmap(glow, null, rf2, glowP);
         }
+    }
+
+    /**
+     * Where a vehicle's side photo stands (2.26): on its flank when the camera sees it broadside, moving in to its middle
+     * as the camera comes to see it end on. The photo's roof is in the middle of the car, so on the flank, seen from
+     * nearly behind or in front, it stood out beside the end like a fin; in the middle it stays behind the end, as on a
+     * real car, and the end hides the seam.
+     */
+    private float sidePlane(float lane, float flank, float zc) {
+        float dx = lane - CX, dz = zc - CZ;
+        float s = Math.abs(dx) / Math.max(1e-3f, (float) Math.sqrt(dx * dx + dz * dz));
+        float k = Math.max(0f, Math.min(1f, (s - 0.45f) / 0.4f));
+        k = k * k * (3f - 2f * k);
+        return lane + (flank - lane) * k;
+    }
+
+    /** How close to the camera a vehicle's corner may come and still be drawn (metres in front of it). */
+    private static final float VEH_NEAR = 1f;
+
+    private float depthAt(float x, float y, float z) { toCam(x, y, z); return cam[2]; }
+
+    /**
+     * A vehicle passing the camera (2.26): only its flank is in the picture, cut where it comes within VEH_NEAR of the
+     * camera; the side photo is laid along the part that shows, so the car runs on out of the edge of the screen whole.
+     */
+    private void flankOnly(Canvas c, int idx, float lane, float z0, float z1, float wm, float hm, Bitmap sideBm, float[] sideM, float alpha) {
+        float xl = lane - wm / 2, xr = lane + wm / 2;
+        float fx = CX < xl ? xl : CX > xr ? xr : Float.NaN;
+        if (Float.isNaN(fx) || Math.abs(FZ) < 1e-4f) return;
+        fx = sidePlane(lane, fx, (z0 + z1) / 2f);
+        // the depth along the flank is linear in z: where it reaches VEH_NEAR at the bottom and at the top
+        float zc0 = CZ + (VEH_NEAR - (fx - CX) * FX - (0 - CY) * FY) / FZ, zc1 = CZ + (VEH_NEAR - (fx - CX) * FX - (hm - CY) * FY) / FZ;
+        float za = z0, zb = z1;
+        if (FZ > 0) za = Math.max(z0, Math.max(zc0, zc1)); else zb = Math.min(z1, Math.min(zc0, zc1));
+        if (zb - za < 0.05f) return;
+        float SW = sideBm.getWidth(), SG = sideM[1] * sideBm.getHeight();
+        float zFront = vSame ? z1 : z0, zBack = vSame ? z0 : z1;
+        float uFront = sideM[0] > 0.5f ? 0f : SW, uBack = SW - uFront;
+        float ua = uBack + (uFront - uBack) * (za - zBack) / (zFront - zBack), ub = uBack + (uFront - uBack) * (zb - zBack) / (zFront - zBack);
+        if (!pt(fx, 0, za)) return;
+        float a0x = psx, a0y = psy;
+        if (!pt(fx, hm, za)) return;
+        float a1x = psx, a1y = psy;
+        if (!pt(fx, 0, zb)) return;
+        float b0x = psx, b0y = psy;
+        if (!pt(fx, hm, zb)) return;
+        float b1x = psx, b1y = psy;
+        if (Math.max(Math.max(a0x, a1x), Math.max(b0x, b1x)) < 0 || Math.min(Math.min(a0x, a1x), Math.min(b0x, b1x)) > w) return;
+        if (vehShadow == null) {
+            vehShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
+            vehP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        }
+        vehShadow.setColor(Color.argb(Math.round((dark ? 60 : 50) * alpha), 0, 0, 0));
+        if (groundQuad(lane - wm * 0.6f, lane + wm * 0.6f, z0 - 0.35f, z1 + 0.35f)) c.drawPath(path, vehShadow);
+        vehShadow.setColor(Color.argb(Math.round((dark ? 90 : 80) * alpha), 0, 0, 0));
+        if (groundQuad(lane - wm * 0.47f, lane + wm * 0.47f, z0 + 0.25f, z1 - 0.25f)) c.drawPath(path, vehShadow);
+        vehP.setAlpha(Math.round(255 * alpha));
+        vehP.setColorFilter(dark ? nightVehicle() : null);
+        vehMap(false, SW, ua, 0, ub, 0, ub, SG, ua, SG, a1x, a1y, b1x, b1y, b0x, b0y, a0x, a0y);
+        BitmapShader ss = vehicleSideShader(idx, sideBm);
+        ss.setLocalMatrix(vehM);
+        vehP.setShader(ss);
+        path.rewind(); path.moveTo(a1x, a1y); path.lineTo(b1x, b1y); path.lineTo(b0x, b0y); path.lineTo(a0x, a0y); path.close();
+        c.drawPath(path, vehP);
+        vehP.setShader(null);
     }
 
     private final android.graphics.Matrix vehM = new android.graphics.Matrix();
@@ -3279,15 +3388,34 @@ public class SceneView extends View {
     /**
      * How tall a side photo's vehicle is near its front and near its back, as a share of its whole height: the top of its
      * outline over the outer 15% at each end (the fourth highest column, so one stray pixel does not count; the very end
-     * is often only a bumper, the roof ending a little further in).
+     * is often only a bumper, the roof ending a little further in); then (2.26) how far in from its front and from its
+     * back the rounded corner reaches, a share of the length.
      */
     private float[] sideProfile(int i, Bitmap bm, float[] sideM) {
         if (vehProf == null) vehProf = new float[Vehicles.ID.length][];
         if (vehProf[i] != null) return vehProf[i];
         int W = bm.getWidth(), H = bm.getHeight();
         float g = sideM[1] * H;
-        float[] out = new float[2];
+        float[] out = new float[4];
         int[] col = new int[H];
+        float[] h = new float[W];
+        for (int x = 0; x < W; x++) {
+            bm.getPixels(col, 0, 1, x, 0, 1, H);
+            int t = H;
+            for (int y = 0; y < H; y++) if ((col[y] >>> 24) > 128) { t = y; break; }
+            h[x] = (g - t) / g;
+        }
+        for (int e = 0; e < 2; e++) {                   // 2.26: how far in from each end the rounded corner reaches
+            boolean left = (e == 0) == (sideM[0] > 0.5f);
+            int a = Math.round(W * 0.03f), n = Math.max(1, Math.round(W * 0.06f));
+            float[] d = new float[n];
+            for (int k = 0; k < n; k++) d[k] = h[left ? a + k : W - 1 - a - k];
+            java.util.Arrays.sort(d);
+            float deck = d[Math.round((n - 1) * 0.75f)], f = 0.12f;
+            for (int k = 0; k < Math.round(W * 0.12f); k++)
+                if (h[left ? k : W - 1 - k] >= 0.92f * deck) { f = (float) k / W; break; }
+            out[2 + e] = Math.max(0.05f, Math.min(0.1f, f + 0.02f));     // a share of the length
+        }
         for (int e = 0; e < 2; e++) {                   // 0 its front, 1 its back
             boolean left = (e == 0) == (sideM[0] > 0.5f);
             int x0 = left ? 0 : Math.round(W * 0.85f), x1 = left ? Math.round(W * 0.15f) : W;
