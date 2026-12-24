@@ -43,6 +43,28 @@ final class Annotate {
         if (content != null && ThemeStore.flag(a, "f_annotate", true)) addPen();
     }
 
+    // The content stays when the home screen is laid out again (light / dark), so the listener is taken off in release():
+    // before 2.28 each rebuild added one more, each walking the whole screen after every layout.
+    private android.view.ViewTreeObserver.OnGlobalLayoutListener relayout;
+
+    /** Before the home screen is built again: lets go of the content's layout notices. */
+    void release() {
+        if (content == null || relayout == null) return;
+        content.getViewTreeObserver().removeOnGlobalLayoutListener(relayout);
+        content.removeCallbacks(recheck);
+    }
+
+    /** The drawing is open (the home screen's swipe and blackout leave it alone then). */
+    boolean isOpen() { return overlay != null; }
+
+    /** A touch at this point of the screen lands on the pen button. */
+    boolean onPen(float rawX, float rawY) {
+        if (pen == null || pen.getVisibility() != View.VISIBLE) return false;
+        int[] l = new int[2];
+        pen.getLocationOnScreen(l);
+        return rawX >= l[0] && rawX < l[0] + pen.getWidth() && rawY >= l[1] && rawY < l[1] + pen.getHeight();
+    }
+
     private SharedPreferences prefs() { return a.getSharedPreferences("carlcd", Activity.MODE_PRIVATE); }
 
     private int dp(float v) { return Ui.dp(a, v); }
@@ -67,10 +89,11 @@ final class Annotate {
         content.postDelayed(this::placePen, 350);     // after the layout has settled
         // the weather, a song title or the speed can arrive later and move the layout: the button then steps aside
         // again if something now covers it (only where the owner has not put it themselves)
-        content.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+        relayout = () -> {
             content.removeCallbacks(recheck);
             content.postDelayed(recheck, 300);
-        });
+        };
+        content.getViewTreeObserver().addOnGlobalLayoutListener(relayout);
         final int slop = ViewConfiguration.get(a).getScaledTouchSlop();
         final float[] start = new float[4];
         final boolean[] dragging = {false};

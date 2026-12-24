@@ -129,6 +129,8 @@ final class Updater {
                 if (best != null && best.code > installedCode(app)) newer = best;
             } catch (Exception e) {
                 err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                // offline: not again for 15 minutes (before 2.28 every return to the home screen tried again)
+                prefs(app).edit().putLong("upd_tried", System.currentTimeMillis()).apply();
             }
             Diag.log("update", err != null ? "check failed: " + err : newer != null ? "version " + newer.name + " (" + newer.code + ") is available" : "up to date");
             final Release fn = newer;
@@ -179,10 +181,30 @@ final class Updater {
     }
 
     /** Home screen: checks every few hours and offers a newer version, unless the driver said "Later". */
+    /**
+     * Android's install confirmation when it could not be shown: the download (half an hour at the unit's speed) usually
+     * ends while another app is in front, and Android 10+ does not let an app in the background open a screen. It is
+     * shown the next time the home screen comes to the front (2.28; before, it was lost until the next check, 3 h later).
+     */
+    private static volatile Intent waitingConfirm;
+
+    private static boolean inFront() {
+        android.app.ActivityManager.RunningAppProcessInfo me = new android.app.ActivityManager.RunningAppProcessInfo();
+        android.app.ActivityManager.getMyMemoryState(me);
+        return me.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+    }
+
     static void maybeOffer(Activity a) {
+        Intent confirm = waitingConfirm;
+        if (confirm != null) {
+            waitingConfirm = null;
+            try { a.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Diag.log("update", "install confirmation shown on return"); return; }
+            catch (Exception e) { Diag.err("update", "install confirmation", e); }
+        }
         if (continueIfWaiting(a)) return;
         long last = prefs(a).getLong("upd_checked", 0);
         if (System.currentTimeMillis() - last < CHECK_EVERY_MS) return;
+        if (System.currentTimeMillis() - prefs(a).getLong("upd_tried", 0) < 15 * 60_000L) return;
         if (asking) return;     // the home screen can come to the front twice in a row
         asking = true;
         check(a, (newer, err) -> {
@@ -460,7 +482,10 @@ final class Updater {
             Diag.log("update", "installer status " + status + " " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
             if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
-                if (confirm != null) c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                if (confirm != null) {
+                    if (inFront()) c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    else { waitingConfirm = confirm; Diag.log("update", "install confirmation waits for the home screen"); }
+                }
             } else if (status != PackageInstaller.STATUS_SUCCESS) {
                 String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                 Toast.makeText(c, "Update not installed" + (msg == null ? "" : ": " + msg), Toast.LENGTH_LONG).show();
@@ -474,6 +499,10 @@ final class Updater {
         public void onReceive(Context c, Intent i) {
             if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) return;
             Diag.log("update", "updated to " + installedName(c) + " (" + installedCode(c) + ")");
+            // the downloaded APK (about 17 MB) is not needed any more (before 2.28 it stayed until the next update)
+            File[] old = c.getCacheDir().listFiles((d, n) -> n.startsWith("update-") && n.endsWith(".apk"));
+            if (old != null) for (File f : old) //noinspection ResultOfMethodCallIgnored
+                f.delete();
             try {
                 c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (Exception ignored) { }

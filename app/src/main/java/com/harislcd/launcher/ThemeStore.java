@@ -126,6 +126,22 @@ final class ThemeStore {
     }
 
     /** The real backgrounds whose photos are in this build, as {key, label}. */
+    /**
+     * Every background of a theme or layout in the order of its Backgrounds page (2.28, for the swipe on the home screen):
+     * "Its own" for a static theme, then the Real photos, then the Animated worlds, favourites first in each.
+     */
+    static java.util.List<String[]> backgroundOrder(Context c, boolean dynamic) {
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        if (!dynamic) out.add(new String[]{null, "Its own"});
+        java.util.Set<String> favs = bgFavourites(c);
+        java.util.List<String[]> real = realWorlds(c), anim = java.util.Arrays.asList(WORLDS);
+        for (java.util.List<String[]> part : java.util.Arrays.asList(real, anim)) {
+            for (String[] w : part) if (favs.contains(w[0])) out.add(w);
+            for (String[] w : part) if (!favs.contains(w[0])) out.add(w);
+        }
+        return out;
+    }
+
     static java.util.List<String[]> realWorlds(Context c) {
         java.util.List<String[]> out = new java.util.ArrayList<>();
         for (String[] r : RealPhotos.LIST)

@@ -86,6 +86,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             // album art included, across processes each time: steady work the unit's slow chip felt (2.21).
             if (ticks++ % 3 == 0) refreshNowPlaying();
             if (extras != null) extras.tick();
+            maybeWeather();
+            noFixNoSpeed();
             updateGear();
             ui.postDelayed(this, 1000);
         }
@@ -114,7 +116,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
         ensureLocationPermission();
         updateClock();
-        fetchWeather();
+        maybeWeather();
     }
 
     private boolean probed;
@@ -181,7 +183,10 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
         setupNowPlaying();
         extras = new HomeExtras(this);
+        if (annotate != null) annotate.release();
         annotate = new Annotate(this, findViewById(android.R.id.content));   // the pen button: draw on the screen
+        wireClock();
+        if (blackout != null) findViewById(android.R.id.content).setVisibility(View.INVISIBLE);   // rebuilt while black
         scene = findViewById(R.id.scene_view);
         if (scene != null && !probed) { probed = true; reverse.probe(this); }
         // a tap on the speed opens the trip computer
@@ -351,13 +356,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         sessions = (MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
         listenerName = new ComponentName(this, MediaListener.class);
         View prev = findViewById(R.id.np_prev), next = findViewById(R.id.np_next), root = findViewById(R.id.np_root);
-        if (prev != null) prev.setOnClickListener(v -> { if (player != null) player.getTransportControls().skipToPrevious(); });
-        if (next != null) next.setOnClickListener(v -> { if (player != null) player.getTransportControls().skipToNext(); });
+        if (prev != null) prev.setOnClickListener(v -> control(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS));
+        if (next != null) next.setOnClickListener(v -> control(android.view.KeyEvent.KEYCODE_MEDIA_NEXT));
         if (npPlay != null) npPlay.setOnClickListener(v -> {
             if (player == null) { launch(PKG_MUSIC); return; }
-            PlaybackState st = player.getPlaybackState();
-            if (st != null && st.getState() == PlaybackState.STATE_PLAYING) player.getTransportControls().pause();
-            else player.getTransportControls().play();
+            control(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
         });
         if (root != null) root.setOnClickListener(v -> openPlayer());
     }
@@ -392,6 +395,107 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         launch(PKG_MUSIC);
     }
 
+    /** The unit's Android Auto: its host app (com.carletter.car, no launcher entry) or the phone-link app. */
+    private static boolean autoHost(String pkg) { return pkg != null && (pkg.startsWith("com.carletter") || pkg.equals(PKG_AUTO)); }
+
+    /**
+     * Previous, next, play / pause. Android Auto's host ignored these as session commands (the owner, 2026-12-24:
+     * "I can not change the songs"), so it gets them as media buttons, the way the steering-wheel keys reach it: first
+     * to its own session, else to whichever player Android routes media keys to. Every other player gets the commands.
+     */
+    private void control(int key) {
+        MediaController p = player;
+        if (p == null) return;
+        String pkg = p.getPackageName();
+        if (autoHost(pkg)) {
+            long t = android.os.SystemClock.uptimeMillis();
+            android.view.KeyEvent down = new android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_DOWN, key, 0);
+            android.view.KeyEvent up = new android.view.KeyEvent(t, t + 40, android.view.KeyEvent.ACTION_UP, key, 0);
+            boolean sent = false;
+            try { sent = p.dispatchMediaButtonEvent(down) && p.dispatchMediaButtonEvent(up); } catch (Exception ignored) {}
+            if (!sent) {
+                android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+                if (am != null) { am.dispatchMediaKeyEvent(down); am.dispatchMediaKeyEvent(up); }
+            }
+            Diag.log("np", "key " + android.view.KeyEvent.keyCodeToString(key) + " to " + pkg + (sent ? "" : " (through Android's media keys)"));
+        } else {
+            MediaController.TransportControls tc = p.getTransportControls();
+            if (key == android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS) tc.skipToPrevious();
+            else if (key == android.view.KeyEvent.KEYCODE_MEDIA_NEXT) tc.skipToNext();
+            else {
+                PlaybackState st = p.getPlaybackState();
+                if (st != null && st.getState() == PlaybackState.STATE_PLAYING) tc.pause(); else tc.play();
+            }
+        }
+        npSoon();
+    }
+
+    private static boolean has(CharSequence s) { return s != null && s.toString().trim().length() > 0; }
+
+    /** Words that mark a notification as the app's own status ("Android Auto connected"), not a song. */
+    private static boolean statusWords(CharSequence s) {
+        String l = s.toString().toLowerCase(Locale.US);
+        for (String w : new String[]{"android auto", "carletter", "car letter", "running", "connect", "service", "projection",
+                "carplay", "airplay", "bluetooth", "usb", "wifi", "wi-fi", "hotspot", "tap to", "touch to"})
+            if (l.contains(w)) return true;
+        return false;
+    }
+
+    /**
+     * The song when a player's session gives no title (Android Auto's host): the session's description, its media
+     * notification or that of the phone-link app, then the queue's title. {title, artist}, or null.
+     */
+    private CharSequence[] findTitle(MediaController c, MediaMetadata md) {
+        if (md != null && md.getDescription() != null && has(md.getDescription().getTitle())
+                && !statusWords(md.getDescription().getTitle()))
+            return new CharSequence[]{md.getDescription().getTitle(), md.getDescription().getSubtitle()};
+        String own = c.getPackageName();
+        for (android.service.notification.StatusBarNotification n : MediaListener.active()) {
+            String p = n.getPackageName();
+            if (!p.equals(own) && !autoHost(p)) continue;
+            android.app.Notification no = n.getNotification();
+            if (no == null || no.extras == null) continue;
+            CharSequence nt = no.extras.getCharSequence(android.app.Notification.EXTRA_TITLE);
+            CharSequence nx = no.extras.getCharSequence(android.app.Notification.EXTRA_TEXT);
+            if (!has(nt)) continue;
+            boolean media = no.extras.containsKey(android.app.Notification.EXTRA_MEDIA_SESSION)
+                    || android.app.Notification.CATEGORY_TRANSPORT.equals(no.category)
+                    || String.valueOf(no.extras.getString(android.app.Notification.EXTRA_TEMPLATE)).contains("MediaStyle");
+            if ((media && !statusWords(nt)) || (!statusWords(nt) && !nt.toString().equals(appLabel(p))))
+                return new CharSequence[]{nt, has(nx) && !statusWords(nx) ? nx : null};
+        }
+        CharSequence q = c.getQueueTitle();
+        if (has(q) && !statusWords(q)) return new CharSequence[]{q, null};
+        return null;
+    }
+
+    /**
+     * For the diary, when Android Auto's host plays: everything its session and the notifications of the Android Auto
+     * apps give, so a report shows where the song title is (only when it changes; no position, nothing personal).
+     */
+    private void logAutoDetail(MediaController c, MediaMetadata md) {
+        StringBuilder b = new StringBuilder(c.getPackageName()).append(" session:");
+        if (md == null) b.append(" no metadata");
+        else for (String k : md.keySet()) {
+            CharSequence v = md.getText(k);
+            b.append(' ').append(k.replace("android.media.metadata.", "")).append('=')
+                    .append(v == null ? "-" : v.length() > 40 ? v.subSequence(0, 40) + "..." : v);
+        }
+        b.append(" queue=").append(c.getQueueTitle());
+        PlaybackState st = c.getPlaybackState();
+        if (st != null) b.append(" actions=").append(Long.toHexString(st.getActions()));
+        for (android.service.notification.StatusBarNotification n : MediaListener.active()) {
+            if (!autoHost(n.getPackageName()) && !n.getPackageName().equals(c.getPackageName())) continue;
+            android.app.Notification no = n.getNotification();
+            if (no == null || no.extras == null) continue;
+            b.append(" | notice ").append(n.getPackageName()).append(": ")
+                    .append(no.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)).append(" / ")
+                    .append(no.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)).append(" [")
+                    .append(no.extras.getString(android.app.Notification.EXTRA_TEMPLATE)).append(']');
+        }
+        Diag.logChange("np-auto", b.toString());
+    }
+
     /** Called once a second: shows the app that is playing, its track and artist, and play/pause. */
     private void refreshNowPlaying() {
         if (npTitle == null || sessions == null) return;
@@ -424,8 +528,15 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             if ((t == null || t.length() == 0) && md != null) t = md.getText(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
             CharSequence a = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ARTIST);
             if ((a == null || a.length() == 0) && md != null) a = md.getText(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
-            String app = appLabel(best.getPackageName());
+            String pkg = best.getPackageName();
+            boolean aa = autoHost(pkg);
+            String app = aa ? "Android Auto" : appLabel(pkg);   // the host's own name ("CarLetter") meant nothing to the owner
             boolean hasTitle = t != null && t.length() > 0;
+            if (aa) logAutoDetail(best, md);
+            if (!hasTitle) {                                   // 2.28: the title from elsewhere (Android Auto's host gives none)
+                CharSequence[] f = findTitle(best, md);
+                if (f != null) { t = f[0]; if (!has(a)) a = f[1]; hasTitle = true; }
+            }
             title = hasTitle ? t.toString() : app;
             PlaybackState ps = best.getPlaybackState();
             boolean live = ps != null && ps.getState() == PlaybackState.STATE_PLAYING;
@@ -630,6 +741,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         if (compass != null) compass.setPosition(lat, lon);
         if (LocationManager.GPS_PROVIDER.equals(location.getProvider())) {
             Diag.logChange("gps-fix", "gps has a fix");   // the position itself is never written down
+            lastFixAt = android.os.SystemClock.elapsedRealtime();
             float raw = location.hasSpeed() ? location.getSpeed() * 3.6f : 0f;
             float kmh = steadySpeed(raw);
             Trip.onFix(this, location, kmh, raw);
@@ -649,7 +761,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             // Head units often have no magnetometer: use the GPS direction of travel instead.
             if (rotation == null && location.hasBearing() && kmh > 3f) showHeading(location.getBearing());
         }
-        if (!weatherLoaded) fetchWeather();
+        havePosition = true;
+        maybeWeather();
     }
 
     private float lastRawKmh = 0f;
@@ -665,6 +778,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         boolean r = v != null ? v : reverse.gpsReversing();
         if (r != reverseShown) {
             reverseShown = r;
+            if (r) wake();                                        // reversing: the screen comes back on
             Diag.log("reverse", r ? "showing the car reversing" : "showing the car going forward");
         }
         int k = r ? Math.max(shownSpeed, Math.round(lastRawKmh)) : shownSpeed;
@@ -685,7 +799,32 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         return shown;
     }
 
-    @Override public void onProviderEnabled(@NonNull String provider) {}
+    // GPS switched on after the screen opened (it can still be settling at boot): start listening then (2.28)
+    @Override public void onProviderEnabled(@NonNull String provider) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+            startLocation();
+    }
+
+    /**
+     * No GPS fix for 5 s (a car park, a tunnel): the speed goes to 0 and the wheels and the scene stop, instead of
+     * staying at the last speed until a fix comes back (2.28).
+     */
+    private long lastFixAt;
+
+    private void noFixNoSpeed() {
+        if (shownSpeed == 0 && lastRawKmh == 0f) return;
+        if (android.os.SystemClock.elapsedRealtime() - lastFixAt < 5000) return;
+        Diag.log("gps", "no fix for 5 s, speed shown as 0");
+        smoothSpeed = 0f;
+        lastRawKmh = 0f;
+        shownSpeed = 0;
+        set(txtSpeed, "0");
+        if (extras != null) extras.setSpeed(0);
+        CarView car = findViewById(R.id.car_view);
+        if (scene == null && car != null) car.setSpeed(0);
+        GaugeView gauge = findViewById(R.id.gauge_view);
+        if (gauge != null) gauge.setSpeed(0);
+    }
     @Override public void onProviderDisabled(@NonNull String provider) {}
     @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
 
@@ -719,10 +858,28 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
     // ---------- weather ----------
 
+    // 2.28: one request at a time, a failed one tried again after 20 s, the place's weather once a position is known
+    // (before, it kept the default city's), and fresh every 45 minutes. Before 2.28 every GPS fix without weather
+    // started another request and every failure its own endless retry: offline, thousands piled up within an hour.
+    private boolean weatherBusy, weatherHere;
+    private long weatherAt, weatherRetryAt;
+    private boolean havePosition;
+
+    private void maybeWeather() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (weatherBusy || now < weatherRetryAt) return;
+        if (!weatherLoaded || (havePosition && !weatherHere) || now - weatherAt > 45 * 60_000L) fetchWeather();
+    }
+
     private void fetchWeather() {
+        weatherBusy = true;
+        final boolean here = havePosition;
         new WeatherClient().fetch(lat, lon, new WeatherClient.Callback() {
             @Override
             public void onWeather(int tempC, int highC, int lowC, String condition, int weatherCode) {
+                weatherBusy = false;
+                weatherHere = here;
+                weatherAt = android.os.SystemClock.elapsedRealtime();
                 weatherLoaded = true;
                 Diag.logChange("weather", "loaded");
                 wTemp = tempC + "°"; wCond = condition; wHigh = highC + "°"; wLow = lowC + "°";
@@ -733,10 +890,166 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             }
             @Override public void onError() {
                 Diag.logChange("weather", "not loaded, will keep trying");
-                // no network yet (common just after the unit boots): try again shortly
-                ui.postDelayed(() -> { if (!weatherLoaded) fetchWeather(); }, 20000);
+                // no network yet (common just after the unit boots): the clock's tick tries again in 20 s
+                weatherBusy = false;
+                weatherRetryAt = android.os.SystemClock.elapsedRealtime() + 20000;
             }
         });
+    }
+
+    // ---------- blackout (2.28) ----------
+
+    /**
+     * The owner, 2026-12-24: "blackout the screen when I don't want light. And tapping again on the screen wakes it up."
+     * A tap on the clock (every theme has one) lays a black sheet over everything, turns the backlight as low as the
+     * unit allows and hides the system bars; the screen underneath stops drawing. A tap anywhere, any remote key,
+     * leaving the home screen or the car going into reverse wakes it.
+     */
+    private View blackout;
+
+    private void wireClock() {
+        View.OnClickListener off = v -> blackOut();
+        for (int id : new int[]{R.id.txt_time, R.id.txt_ampm, R.id.txt_date}) {
+            View t = findViewById(id);
+            if (t != null) { t.setOnClickListener(off); t.setFocusable(false); }
+        }
+        wireDials(findViewById(android.R.id.content), off);   // the watch dials of Chrono and Bauhaus are the clock there
+    }
+
+    private static void wireDials(View v, View.OnClickListener off) {
+        if (v instanceof DialClockView) { v.setOnClickListener(off); return; }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) wireDials(g.getChildAt(i), off);
+        }
+    }
+
+    private void blackOut() {
+        if (blackout != null || (annotate != null && annotate.isOpen())) return;
+        android.widget.FrameLayout decor = (android.widget.FrameLayout) getWindow().getDecorView();
+        View b = new View(this);
+        b.setBackgroundColor(0xFF000000);
+        b.setClickable(true);
+        b.setOnClickListener(v -> wake());
+        b.setContentDescription("Screen off. Tap to wake");
+        b.setAlpha(0f);
+        decor.addView(b, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        blackout = b;
+        b.animate().alpha(1f).setDuration(450).withEndAction(() -> {
+            if (blackout == b) findViewById(android.R.id.content).setVisibility(View.INVISIBLE);   // nothing draws under it
+        });
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF;
+        getWindow().setAttributes(lp);
+        androidx.core.view.WindowInsetsControllerCompat bars = androidx.core.view.WindowCompat.getInsetsController(getWindow(), decor);
+        bars.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        bars.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+        Diag.log("blackout", "on");
+    }
+
+    private void wake() {
+        if (blackout == null) return;
+        View b = blackout;
+        blackout = null;
+        findViewById(android.R.id.content).setVisibility(View.VISIBLE);
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        getWindow().setAttributes(lp);
+        android.view.View decor = getWindow().getDecorView();
+        androidx.core.view.WindowCompat.getInsetsController(getWindow(), decor).show(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+        b.setClickable(false);
+        b.animate().cancel();
+        b.animate().alpha(0f).setDuration(300).withEndAction(() -> ((android.view.ViewGroup) decor).removeView(b));
+        Diag.log("blackout", "off");
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        if (blackout != null) {                                    // any remote key wakes the screen, and does only that
+            if (e.getAction() == android.view.KeyEvent.ACTION_UP) wake();
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    // ---------- swipe to change the background (2.28) ----------
+
+    // The owner, 2026-12-24: "sliding the finger on the screen" changes the background. A sideways slide anywhere on the
+    // home screen (not on the pen, not in something that scrolls sideways, not while drawing) steps to the next
+    // background of the Backgrounds page, or back to the one before; the controls under the finger get a cancel.
+    private float swX, swY;
+    private boolean swTrack, swTaken;
+    private long swLast;
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (blackout != null || (annotate != null && annotate.isOpen())) return super.dispatchTouchEvent(e);
+        switch (e.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                swX = e.getRawX(); swY = e.getRawY(); swTaken = false;
+                swTrack = (annotate == null || !annotate.onPen(swX, swY))
+                        && !scrollsSideways(findViewById(android.R.id.content), swX, swY);
+                break;
+            case android.view.MotionEvent.ACTION_POINTER_DOWN:
+                if (!swTaken) swTrack = false;
+                break;
+            case android.view.MotionEvent.ACTION_MOVE:
+                if (swTrack && !swTaken) {
+                    float dx = e.getRawX() - swX, dy = e.getRawY() - swY;
+                    if (Math.abs(dx) > dp(48) && Math.abs(dx) > 2f * Math.abs(dy)) {
+                        swTaken = true;                           // from here the slide is ours: the button under it lets go
+                        android.view.MotionEvent c = android.view.MotionEvent.obtain(e);
+                        c.setAction(android.view.MotionEvent.ACTION_CANCEL);
+                        super.dispatchTouchEvent(c);
+                        c.recycle();
+                    }
+                }
+                if (swTaken) return true;
+                break;
+            case android.view.MotionEvent.ACTION_UP:
+                if (swTaken) {
+                    swTaken = false;
+                    float dx = e.getRawX() - swX;
+                    if (Math.abs(dx) > dp(100)) stepBackground(dx < 0 ? 1 : -1);
+                    return true;
+                }
+                break;
+            case android.view.MotionEvent.ACTION_CANCEL:
+                if (swTaken) { swTaken = false; return true; }
+                break;
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    /** Is there something under this point that scrolls sideways itself (a row of apps, a list)? */
+    private static boolean scrollsSideways(View v, float x, float y) {
+        if (v == null || v.getVisibility() != View.VISIBLE) return false;
+        int[] l = new int[2];
+        v.getLocationOnScreen(l);
+        if (x < l[0] || y < l[1] || x >= l[0] + v.getWidth() || y >= l[1] + v.getHeight()) return false;
+        if (v.canScrollHorizontally(1) || v.canScrollHorizontally(-1)) return true;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) if (scrollsSideways(g.getChildAt(i), x, y)) return true;
+        }
+        return false;
+    }
+
+    /** Slide left: the next background of this theme or layout; slide right: the one before (in the Backgrounds page's order). */
+    private void stepBackground(int dir) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - swLast < 800) return;                           // one change at a time while the screen is redrawn
+        swLast = now;
+        java.util.List<String[]> all = ThemeStore.backgroundOrder(this, ThemeStore.isDrive(appliedMode));
+        if (all.size() < 2) return;
+        int i = 0;
+        for (int k = 0; k < all.size(); k++) if (java.util.Objects.equals(all.get(k)[0], appliedBg)) { i = k; break; }
+        String[] next = all.get(((i + dir) % all.size() + all.size()) % all.size());
+        ThemeStore.saveBackground(this, appliedMode, next[0]);
+        Diag.log("background", "swiped to " + next[0]);
+        android.widget.Toast.makeText(this, next[1], android.widget.Toast.LENGTH_SHORT).show();
+        HomeExtras.captureFade(this);
+        recreate();
     }
 
     // ---------- lifecycle ----------
@@ -752,6 +1065,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             return;
         }
         Diag.log("home", "shown");
+        lightsStreak = 1; lampsStreak = 1;        // a change of the car's lights while away shows at the first check (2.28)
         getContentResolver().registerContentObserver(
                 Settings.System.getUriFor(ThemeStore.LIGHTS_SETTING), false, lightsObserver);
         ui.post(clockTick);
@@ -767,6 +1081,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     protected void onPause() {
         super.onPause();
         Diag.log("home", "left");
+        wake();                                                   // back on the home screen, it is never black
         getContentResolver().unregisterContentObserver(lightsObserver);
         ui.removeCallbacks(clockTick);
         watchSessions(false);

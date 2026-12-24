@@ -746,7 +746,13 @@ public class SceneView extends View {
             back = v instanceof SceneView ? (SceneView) v : null;
             if (back != null) back.frontView = this;
         } else if (!carBoxGiven && changed) {
-            post(() -> { findCar(); layoutCamera(); });
+            // only rebuild if the car really moved: onSizeChanged has just built the background (2.27 built it twice,
+            // decoding the photo and drawing the whole background again on the main thread at every start)
+            post(() -> {
+                float l0 = carBox.left, t0 = carBox.top, r0 = carBox.right, b0 = carBox.bottom;
+                findCar();
+                if (bg == null || carBox.left != l0 || carBox.top != t0 || carBox.right != r0 || carBox.bottom != b0) layoutCamera();
+            });
         }
     }
 

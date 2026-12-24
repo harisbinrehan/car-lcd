@@ -105,7 +105,9 @@ final class HomeExtras {
 
     /** Everything but the speed and the clock goes down to 30%; the views' own alpha is kept in a tag. */
     private void applyDim() {
-        View root = ((ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0);
+        // from the content itself: a static theme with a scenery has the picture first and its layout second (before 2.28
+        // only the picture was dimmed there and every control stayed bright)
+        View root = a.findViewById(android.R.id.content);
         Set<View> keep = new HashSet<>(), path = new HashSet<>();
         for (int id : new int[]{R.id.txt_speed, R.id.txt_time, R.id.txt_ampm}) {
             View k = a.findViewById(id);

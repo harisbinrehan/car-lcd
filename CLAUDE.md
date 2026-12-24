@@ -67,6 +67,33 @@ Developer options on the unit: long-press **Settings** in this launcher.
   blip doesn't flip the theme). GPS speed is smoothed (`steadySpeed`) to stop 0/1 flicker.
   Weather from Open-Meteo (`WeatherClient`, no API key). Now Playing via
   `MediaSessionManager.getActiveSessions` + `MediaListener` (a NotificationListenerService).
+  **2.28, the owner on 2026-12-24:**
+  - **Blackout:** a tap on the clock (`txt_time`, `txt_ampm`, `txt_date`, or the watch dial of Chrono / Bauhaus) lays a
+    black view over the decor, sets the window brightness to `BRIGHTNESS_OVERRIDE_OFF`, hides the system bars and makes
+    the content INVISIBLE (the scene stops drawing). A tap anywhere, any key, leaving the home screen (`onPause`) or
+    reversing wakes it (`MainActivity.blackOut` / `wake`). The clock is not a remote stop: any remote key wakes.
+  - **Swipe to change the background:** a sideways slide on the home screen (`dispatchTouchEvent`; not on the pen, not
+    over something that scrolls sideways, not while drawing) steps through `ThemeStore.backgroundOrder` (the Backgrounds
+    page's order: "Its own" for a static theme, Real, Animated, favourites first in each), saves it and `recreate()`s
+    with the cross-fade; a toast names it. The control under the finger gets a cancel, so a slide over a button never
+    opens it.
+  - **Android Auto in Now Playing:** the host `com.carletter.car` plays in a session with no title (reports showed
+    "playing: CarLetter") and ignored session commands. It is now shown as "Android Auto"; the title is looked for in the
+    session's description, then in the notifications of the host and of `com.imotor.phoneconnect` (`MediaListener.active`),
+    then the queue title (`findTitle`, skipping status words like "connected"); previous / next / play-pause go to it as
+    media buttons (`MediaController.dispatchMediaButtonEvent`, else `AudioManager.dispatchMediaKeyEvent`). The diary
+    logs everything its session and those notifications carry (`np-auto`), so a report after playing a song on Android
+    Auto shows where the title really is. Unproven until such a report.
+  - **Fixes from a review of the whole app:** weather is one request at a time, retried after 20 s from the clock's tick,
+    fetched for the real position once there is one and refreshed every 45 min (`maybeWeather`; before, offline, every
+    GPS fix started a request and every failure an endless retry chain, and the default city's weather stayed all
+    day); the speed goes to 0 after 5 s without a GPS fix (`noFixNoSpeed`); GPS starts when its provider comes on
+    later (`onProviderEnabled`); night dimming walks from the content view, so a static theme with a scenery dims its
+    controls (it dimmed only the picture); `Annotate.release()` takes its layout listener off before a rebuild (one
+    more piled up at every light/dark switch); SceneView no longer builds its background twice at start; a light/dark
+    change made while away shows at the first check on return; Updater keeps Android's install confirmation when it
+    could not open (another app in front) and shows it when the home screen returns, waits 15 min after a failed
+    check, and deletes the downloaded APK after the update.
 - `ThemeStore` — 37 static themes + 2 dynamic layouts (2.21; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `bg_<theme>` = the background chosen for a theme or layout, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature
