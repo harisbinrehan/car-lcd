@@ -89,6 +89,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             maybeWeather();
             noFixNoSpeed();
             updateGear();
+            if (glance != null) glance.tick(lat, lon);
+            parkedClock();
             ui.postDelayed(this, 1000);
         }
     };
@@ -183,8 +185,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
         setupNowPlaying();
         extras = new HomeExtras(this);
+        if (glance != null) glance.release();
+        glance = new Glance(this, findViewById(android.R.id.content));       // the next prayer under the date, and banners (2.29)
         if (annotate != null) annotate.release();
         annotate = new Annotate(this, findViewById(android.R.id.content));   // the pen button: draw on the screen
+        wireWeather();
         wireClock();
         if (blackout != null) findViewById(android.R.id.content).setVisibility(View.INVISIBLE);   // rebuilt while black
         scene = findViewById(R.id.scene_view);
@@ -551,6 +556,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         Diag.log("np", best == null ? "nothing playing" : best.getPackageName() + (playing ? " playing: " : " paused: ") + title);
         npTitle.setText(title);
         set(npSub, sub);
+        songLine = playing && best != null ? (a(sub) ? title + "  ·  " + sub : title) : "";
         if (npPlay != null) npPlay.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
     }
 
@@ -746,6 +752,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             float kmh = steadySpeed(raw);
             Trip.onFix(this, location, kmh, raw);
             reverse.onFix(raw, location.hasBearing(), location.getBearing());
+            Trip.here = new double[]{lat, lon};
             ThemeStore.saveSunPlace(this, lat, lon);      // for the sunrise / sunset mode (rounded, never logged)
             if (extras != null) extras.setSpeed((int) kmh);
             if (shownSpeed != (int) kmh) {
@@ -882,12 +889,13 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 weatherAt = android.os.SystemClock.elapsedRealtime();
                 weatherLoaded = true;
                 Diag.logChange("weather", "loaded");
-                wTemp = tempC + "°"; wCond = condition; wHigh = highC + "°"; wLow = lowC + "°";
+                wTemp = tempC + "°"; wCond = condition; wHigh = highC + "°"; wLow = lowC + "°"; wCode = weatherCode;
                 set(txtTemp, wTemp);
                 set(txtCond, wCond);
                 set(txtHigh, wHigh);
                 set(txtLow, wLow);
             }
+            @Override public void onRainSoon(int hoursAhead, int probability) { rainSoon(hoursAhead, probability); }
             @Override public void onError() {
                 Diag.logChange("weather", "not loaded, will keep trying");
                 // no network yet (common just after the unit boots): the clock's tick tries again in 20 s
@@ -895,6 +903,55 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 weatherRetryAt = android.os.SystemClock.elapsedRealtime() + 20000;
             }
         });
+    }
+
+    // ---------- 2.29: the next prayer, the forecast, the rain warning, the parked clock ----------
+
+    private Glance glance;
+    private Ambient ambient;
+    private long lastTouchAt = android.os.SystemClock.elapsedRealtime();
+    private boolean ambientEats;
+    private int wCode = -1;
+    private String songLine = "";
+    private long rainWarnedAt;
+
+    private static boolean a(String s) { return s != null && !s.isEmpty(); }
+
+    /** A tap on the weather (its picture, temperature or words) opens the forecast page. */
+    private void wireWeather() {
+        View.OnClickListener open = v -> startActivity(new Intent(this, ForecastActivity.class)
+                .putExtra(ForecastActivity.LAT, lat).putExtra(ForecastActivity.LON, lon));
+        for (int id : new int[]{R.id.img_weather, R.id.txt_temp, R.id.txt_cond, R.id.txt_high, R.id.txt_low}) {
+            View v = findViewById(id);
+            if (v != null && !v.hasOnClickListeners()) { v.setOnClickListener(open); v.setContentDescription("Weather: tap for the forecast"); }
+        }
+    }
+
+    /** Rain coming within three hours (and not raining now): a banner once, not again for three hours. */
+    private void rainSoon(int hoursAhead, int probability) {
+        long now = System.currentTimeMillis();
+        if (now - rainWarnedAt < 3 * 3600_000L || glance == null || blackout != null) return;
+        rainWarnedAt = now;
+        Diag.log("weather", "rain likely in " + hoursAhead + " h (" + probability + "%)");
+        String when = hoursAhead == 1 ? "within the hour" : "in about " + hoursAhead + " hours";
+        glance.showBanner(R.drawable.ic_cloud_rain, "Rain likely " + when, probability + "% chance  ·  tap for the forecast",
+                () -> startActivity(new Intent(this, ForecastActivity.class).putExtra(ForecastActivity.LAT, lat).putExtra(ForecastActivity.LON, lon)));
+    }
+
+    /** The parked clock: after some minutes still, untouched, on the home screen; ends when the car moves. */
+    private void parkedClock() {
+        if (ambient == null) ambient = new Ambient(this);
+        if (ambient.isShown()) {
+            if (shownSpeed >= 5 || reverseShown) { ambient.hide(); lastTouchAt = android.os.SystemClock.elapsedRealtime(); return; }
+            ambient.update(wTemp, wCond, wCode, songLine, lat, lon);
+            return;
+        }
+        int min = Ambient.minutes(this);
+        if (min <= 0 || blackout != null || shownSpeed > 0 || reverseShown || !hasWindowFocus()
+                || (annotate != null && annotate.isOpen())) return;
+        if (android.os.SystemClock.elapsedRealtime() - lastTouchAt < min * 60_000L) return;
+        ambient.show();
+        ambient.update(wTemp, wCond, wCode, songLine, lat, lon);
     }
 
     // ---------- blackout (2.28) ----------
@@ -965,6 +1022,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        lastTouchAt = android.os.SystemClock.elapsedRealtime();
+        if (ambient != null && ambient.isShown()) {                // the parked clock: any key brings the home screen back
+            if (e.getAction() == android.view.KeyEvent.ACTION_UP) ambient.hide();
+            return true;
+        }
         if (blackout != null) {                                    // any remote key wakes the screen, and does only that
             if (e.getAction() == android.view.KeyEvent.ACTION_UP) wake();
             return true;
@@ -983,6 +1045,16 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        lastTouchAt = android.os.SystemClock.elapsedRealtime();
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && ambient != null && ambient.isShown()) {
+            ambient.hide();                                       // the touch that ends the parked clock does nothing else
+            ambientEats = true;
+            return true;
+        }
+        if (ambientEats) {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP || e.getActionMasked() == android.view.MotionEvent.ACTION_CANCEL) ambientEats = false;
+            return true;
+        }
         if (blackout != null || (annotate != null && annotate.isOpen())) return super.dispatchTouchEvent(e);
         switch (e.getActionMasked()) {
             case android.view.MotionEvent.ACTION_DOWN:
@@ -1066,6 +1138,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
         Diag.log("home", "shown");
         lightsStreak = 1; lampsStreak = 1;        // a change of the car's lights while away shows at the first check (2.28)
+        lastTouchAt = android.os.SystemClock.elapsedRealtime();
         getContentResolver().registerContentObserver(
                 Settings.System.getUriFor(ThemeStore.LIGHTS_SETTING), false, lightsObserver);
         ui.post(clockTick);
@@ -1082,6 +1155,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         super.onPause();
         Diag.log("home", "left");
         wake();                                                   // back on the home screen, it is never black
+        if (ambient != null) ambient.hide();
         getContentResolver().unregisterContentObserver(lightsObserver);
         ui.removeCallbacks(clockTick);
         watchSessions(false);
@@ -1092,6 +1166,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     protected void onDestroy() {
         super.onDestroy();
         if (extras != null) extras.release();
+        if (glance != null) glance.release();
         Trip.save(this);
         ui.removeCallbacksAndMessages(null);
         if (locationManager != null) {

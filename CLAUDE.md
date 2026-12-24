@@ -94,6 +94,30 @@ Developer options on the unit: long-press **Settings** in this launcher.
     change made while away shows at the first check on return; Updater keeps Android's install confirmation when it
     could not open (another app in front) and shows it when the home screen returns, waits 15 min after a failed
     check, and deletes the downloaded APK after the update.
+  **2.29, the owner on 2026-12-25** ("prayer times nd other improvements. I don't need volume buttons. Also if you can add
+  some premium features look for ideas nd implement"):
+  - **Prayer times** (`Prayer`): worked out on the unit from `sun_lat`/`sun_lon` (the last position, ~10 km), the usual
+    declination / equation-of-time method; methods Karachi (default), MWL, ISNA, Umm al-Qura, Egypt (`pr_method`), Asr
+    Hanafi (default) or Shafi (`pr_asr`). Astronomical times: a mosque's timetable may add a few minutes. Hijri date from
+    Android's ICU Umm al-Qura calendar, moved a day either way by `pr_hijri`; in Ramadan Fajr shows as "Sehri ends" and
+    Maghrib as "Iftar". Checked for Lahore on 2026-12-25 against the formulas: Fajr 5:32, Sunrise 6:59, Dhuhr 12:02,
+    Asr 3:28, Maghrib 5:05, Isha 6:32, Qibla 260°.
+  - **`Glance`** (built in code over every layout): the next prayer as a chip under the date where that is free, else the
+    nearest free spot ("Asr now" for 20 min after it begins); a tap opens `PrayerActivity` (times, Hijri date with the
+    day adjustment, Qibla with a button to the compass, the choices). A banner slides in at the top when a prayer begins
+    (`f_prayer_alert`, on; `f_prayer_sound` a soft tone, off) and when rain is likely within 3 h (`WeatherClient` asks for
+    the hourly chance of rain; 60% or more, not raining now; once in 3 h). `f_prayer` hides the chip.
+  - **`ForecastActivity`**: a tap on the weather (icon, temperature, words, high / low) opens now (feels like, humidity,
+    wind, sunrise / sunset), 24 hours (rain %, a moon for clear night hours) and 7 days with range bars. One request.
+  - **Parked clock** (`Ambient`): after `ambient_min` minutes (5 by default; Off, 2, 5, 10, 15 in Car LCD settings)
+    standing still on the home screen untouched, a full-screen clock on deep night-blue with the date, Hijri date, next
+    prayer, weather and the song playing, drifting a little each minute; the screen under it stops drawing; the
+    backlight goes to 15% while the parking lights are on. A tap (which does nothing else), a key, 5 km/h, reversing or
+    leaving the home screen ends it.
+  - **Drive page**: fuel (km per litre, 22 by default; price per litre, a first + sets Rs 250; this trip's litres and
+    cost), Places (Home / Work kept on the unit with "Set to here" from `Trip.here`; Go starts Google Maps navigation,
+    else a map app), "Walk to it" for the parked spot, and Recent trips (`trip_hist`, the last 12 that ended, over 0.5 km).
+    None of these places is ever logged.
 - `ThemeStore` — 37 static themes + 2 dynamic layouts (2.21; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `bg_<theme>` = the background chosen for a theme or layout, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature

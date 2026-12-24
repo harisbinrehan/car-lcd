@@ -62,6 +62,12 @@ button is remapped, so nothing in the unit's own software is changed.
   thicknesses, **Whiteboard** (a board in white, black, chalkboard green, navy or cream; nothing fades on it until
   Clear), Undo, Clear and Done, which closes the drawing. Car LCD settings › Annotate switches the button off or on and
   sets the starting pen, colour, thickness and board.
+- **Prayer times (2.29):** the next prayer in a small chip under the date in every theme, worked out on the unit
+  from where the car is (Karachi method and Hanafi Asr by default; others on the prayer page), a banner when a prayer's
+  time begins, the Hijri date, Sehri and Iftar in Ramadan, and the Qibla. **Forecast:** tap the weather for the next 24
+  hours and 7 days, and a banner when rain is coming. **Parked clock:** after a few minutes standing still, a calm
+  full-screen clock with the date, prayer, weather and song. **Drive page:** fuel used and its cost, Home / Work with
+  one-tap navigation, "Walk to it" for the parked car, and recent trips. Blackout (2.28): tap the clock.
 - Ten themes where the car drives along a road through a moving world, set in Pakistan since 2.17: **Motorway** (the
   M-2: eucalyptus rows, kikar trees, the Salt Range, green motorway signs), **Lahore** (shop signboards, a mosque and
   minarets on the skyline, rickshaws and buses), **Makran** (the coastal highway: the Arabian Sea, sandstone pillars,

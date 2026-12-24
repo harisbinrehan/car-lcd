@@ -50,8 +50,39 @@ final class Trip {
         savedAt = System.currentTimeMillis();
     }
 
+    /** Where the car is now (memory only, for "Set to here" on the Drive page); null until GPS has a fix. */
+    static volatile double[] here;
+
+    /**
+     * 2.29: the trips that ended (by Start a new trip, or by a new day's driving), newest first, the last 12 kept in
+     * prefs `trip_hist` as {start, end, metres, drive ms, top km/h}. Short ones (under half a kilometre) are not kept.
+     */
+    private static void archive(Context c) {
+        if (metres < 500 || startedAt == 0) return;
+        try {
+            org.json.JSONArray old = new org.json.JSONArray(prefs(c).getString("trip_hist", "[]")), now = new org.json.JSONArray();
+            now.put(new org.json.JSONArray().put(startedAt).put(lastMovingAt).put(Math.round(metres)).put(driveMs).put(Math.round(topKmh)));
+            for (int i = 0; i < old.length() && now.length() < 12; i++) now.put(old.get(i));
+            prefs(c).edit().putString("trip_hist", now.toString()).apply();
+        } catch (Exception e) { Diag.err("trip", "history", e); }
+    }
+
+    /** The kept trips, newest first: each {start, end, metres, drive ms, top km/h}. */
+    static java.util.List<long[]> history(Context c) {
+        java.util.List<long[]> out = new java.util.ArrayList<>();
+        try {
+            org.json.JSONArray h = new org.json.JSONArray(prefs(c).getString("trip_hist", "[]"));
+            for (int i = 0; i < h.length(); i++) {
+                org.json.JSONArray r = h.getJSONArray(i);
+                out.add(new long[]{r.getLong(0), r.getLong(1), r.getLong(2), r.getLong(3), r.getLong(4)});
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
     static synchronized void reset(Context c) {
         load(c);
+        archive(c);
         metres = 0; driveMs = 0; topKmh = 0; startedAt = 0; last = null;
         save(c);
         Diag.log("trip", "reset");
@@ -68,6 +99,7 @@ final class Trip {
         if (moving) {
             if (lastMovingAt == 0 || now - lastMovingAt > RESET_AFTER_MS) {     // a new day's driving: a new trip
                 if (driveMs > 0) Diag.log("trip", "new trip after a long stop");
+                archive(c);
                 metres = 0; driveMs = 0; topKmh = 0; startedAt = now; last = null;
             }
             if (startedAt == 0) startedAt = now;

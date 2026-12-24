@@ -84,6 +84,20 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|navigation" />
 
+        <activity
+            android:name=".PrayerActivity"
+            android:launchMode="singleTop"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|navigation" />
+
+        <activity
+            android:name=".ForecastActivity"
+            android:launchMode="singleTop"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|navigation" />
+
         <service
             android:name=".MediaListener"
             android:exported="true"

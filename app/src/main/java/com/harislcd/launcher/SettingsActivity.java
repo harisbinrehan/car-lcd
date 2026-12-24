@@ -142,6 +142,27 @@ public class SettingsActivity extends AppCompatActivity {
         tp.setMargins(0, dp(10), 0, 0);
         drive.addView(trip, tp);
 
+        // ---- 2.29: prayer times and the parked clock
+        LinearLayout extra = card(left, "Prayer times and parked clock");
+        TextView pr = Ui.pill(this, "Prayer times, Qibla and Islamic date", false);
+        pr.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_prayer, 0, 0, 0);
+        pr.setCompoundDrawablePadding(dp(10));
+        pr.setOnClickListener(v -> startActivity(new Intent(this, PrayerActivity.class)));
+        extra.addView(pr, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56)));
+        extra.addView(sub("Parked clock: a calm full-screen clock after the car has stood still this long with nobody touching the screen"));
+        LinearLayout amb = new LinearLayout(this);
+        int am = getSharedPreferences("carlcd", MODE_PRIVATE).getInt("ambient_min", 5);
+        int[] ams = {0, 2, 5, 10, 15};
+        for (int i = 0; i < ams.length; i++) {
+            final int k = ams[i];
+            TextView p = Ui.pill(this, k == 0 ? "Off" : k + " min", k == am);
+            p.setTag("amb" + k);
+            p.setOnClickListener(v -> { getSharedPreferences("carlcd", MODE_PRIVATE).edit().putInt("ambient_min", k).apply();
+                Diag.log("settings", "parked clock " + k); rebuildAt("amb" + k); });
+            amb.addView(p, Ui.pillParams(this, i == 0 ? 0 : 8));
+        }
+        extra.addView(scrollRow(amb));
+
         // ---- look
         LinearLayout look = card(right, "Look");
         for (Object[] s : SWITCHES) if (s[0].equals("f_fade") || s[0].equals("f_glow")) toggle(look, s);

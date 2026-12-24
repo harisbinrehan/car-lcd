@@ -1,0 +1,5 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <!-- a crescent and star (2.29: the Hijri date on the prayer page) -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M14.5,2.5A9.5,9.5 0,1 0,21.5 17.2A7.6,7.6 0,1 1,14.5 2.5Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M17.8,6.2l0.75,1.9l2,0.1l-1.55,1.25l0.55,1.95l-1.75,-1.1l-1.7,1.1l0.5,-1.95l-1.55,-1.25l2,-0.1z"/>
+</vector>
