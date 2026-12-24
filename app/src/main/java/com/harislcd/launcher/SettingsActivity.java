@@ -95,7 +95,12 @@ public class SettingsActivity extends AppCompatActivity {
             Toast.makeText(this, n + (n == 1 ? " theme is back" : " themes are back") + " on the Themes page", Toast.LENGTH_LONG).show();
             build();
         });
-        themes.addView(restore, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56)));
+        // The two buttons side by side with a clear gap (2.27; they were stacked almost touching).
+        LinearLayout themeBtns = new LinearLayout(this);
+        themeBtns.setOrientation(LinearLayout.HORIZONTAL);
+        themeBtns.setGravity(Gravity.CENTER_VERTICAL);
+        themeBtns.addView(restore, Ui.pillParams(this, 0));
+        themes.addView(themeBtns);
         if (RealPhotos.LIST.length > 0 || Vehicles.CREDITS.length > 0) {
             // the Real backgrounds are other people's photographs, published under licences that ask for their names
             TextView credits = Ui.pill(this, "Photo credits", false);
@@ -110,9 +115,7 @@ public class SettingsActivity extends AppCompatActivity {
                 new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Photo credits").setMessage(sb)
                         .setPositiveButton("OK", null).show();
             });
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56));
-            cp.setMargins(0, dp(10), 0, 0);
-            themes.addView(credits, cp);
+            themeBtns.addView(credits, Ui.pillParams(this, 16));
         }
 
         // ---- driving

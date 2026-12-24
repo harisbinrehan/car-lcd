@@ -552,8 +552,18 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
      * Only switch once the new state has held for two checks in a row (about two seconds).
      */
     private int lightsStreak = 0;
+    // The car's lamps on the screen follow its real parking lights, steadied the same way (two checks in a row).
+    private Boolean carLamps = null;
+    private int lampsStreak = 0;
 
     private void followLights() {
+        boolean signal = ThemeStore.lightsOn(this);
+        if (carLamps == null) carLamps = signal;
+        else if (signal != carLamps) {
+            if (++lampsStreak >= 2) { lampsStreak = 0; carLamps = signal; Diag.log("lights", "car lamps " + (signal ? "on" : "off")); }
+        } else lampsStreak = 0;
+        CarView car = findViewById(R.id.car_view);
+        if (car != null) car.followLights(carLamps);
         boolean want = ThemeStore.isDark(this);
         boolean now = androidx.appcompat.app.AppCompatDelegate.getDefaultNightMode()
                 == androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES;

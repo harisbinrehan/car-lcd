@@ -773,8 +773,7 @@ public class SceneView extends View {
         getLocationInWindow(b);
         float l = a[0] - b[0] - v.getTranslationX(), t = a[1] - b[1] - v.getTranslationY();
         carBox.set(l, t, l + v.getWidth(), t + v.getHeight());
-        carView.setReverse(isReversingShown());
-        carView.holdLights(dark);
+        carView.setReverse(isReversingShown());   // its lamps follow the car's parking lights (MainActivity)
     }
 
     private void layoutCamera() {

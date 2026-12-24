@@ -74,7 +74,10 @@ Developer options on the unit: long-press **Settings** in this launcher.
   Favourite themes come first on the Themes page; a deleted theme is only hidden (the one in use cannot be
   deleted) and "Restore deleted themes" on the settings page brings them all back.
 - `Scale` — overrides density so every screen behaves like 1280x648 dp; fontScale fixed at 1.
-- `CarView` — the static car with tap zones: lights toggle (auto 9 s cycle resumes 10 s after a tap),
+- `CarView` — the static car with tap zones: lights toggle (2.27: the lamps follow the car's real parking lights,
+  `carletter_night_mode`, steadied over two checks by `MainActivity.followLights` → `CarView.followLights`, in every
+  theme and layout, never by day or night; a tap switches them until the parking lights next switch or the screen is
+  left; up to 2.26 they faded on and off by themselves every 9 s and the Drive layouts held them on at night),
   mirror fold (the head swings up about its hinge against the window), wheels spin, indicators flash
   with a relay rhythm (700 ms period, quick rise, slower fade; tap a fog lamp). D-pad OK toggles lights.
 - **Wheels and speed:** `CarView.setSpeed(kmh)` (called from `MainActivity.onLocationChanged`) turns the
@@ -137,7 +140,7 @@ Developer options on the unit: long-press **Settings** in this launcher.
   was fitted to the car picture's four tyre contact corners (`tools/gen/scene_fit.py`), so the road lies exactly under
   the wheels. The car is still the one forest picture, not moved across the screen: the world streams past it (forward:
   towards the vanishing point at the right; reverse: back towards the car), the wheels turn (backwards in reverse,
-  `CarView.setReverse`), it rocked a little on its springs until 2.24 (2.25: it glides level), and at night `CarView.holdLights` keeps the headlamps on.
+  `CarView.setReverse`), it rocked a little on its springs until 2.24 (2.25: it glides level), and the headlamps follow the parking lights (`CarView.followLights`; `holdLights` at night until 2.26).
   Reversing adds the reversing lights on the road, guide lines and sensor waves, and an "R". Sky, far landscape and road
   are drawn once into a bitmap; per frame only markings, roadside objects (deterministic rows: `Layer`, nothing to
   spawn, so reverse just works), traffic, lights and particles; 30 fps moving, 15 parked, fewer if a frame is slow.

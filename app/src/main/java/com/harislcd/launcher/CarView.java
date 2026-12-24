@@ -11,13 +11,13 @@ import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.animation.LinearInterpolator;
 
 /**
  * The car on the home screen. The picture itself never moves (in the Drive themes the world moves past it instead, see
  * SceneView); parts of it react to taps: the wheels spin,
  * the door mirror folds back and out again, a fog lamp starts the indicators, and anywhere else on the
- * car switches the lights. Left alone, the lights fade on and off by themselves.
+ * car switches the lights. Left alone, the lamps follow the car's real parking lights (MainActivity passes the
+ * unit's lights signal to followLights): on when they are on, off when they are off.
  */
 public class CarView extends View {
 
@@ -56,7 +56,7 @@ public class CarView extends View {
     private float wheelAngle = 0f, wheelSpeed = 0f;    // degrees, degrees per second
     private boolean spinning = false;
     private boolean reverse = false;                   // in reverse the wheels turn the other way
-    private boolean lightsHeld = false;                // the Drive themes keep the headlamps on at night
+    private boolean lightsHeld = false;                // the car's real parking lights are on (the unit's signal)
     private float driveKmh = 0f;                       // the car's real speed; the wheels turn in proportion to it
     private boolean paced = false;                     // a Drive scene redraws the car with its own frames
     // Degrees a second for each km/h at low speed: geared down from the real thing (a real wheel at 60 km/h turns nine
@@ -79,13 +79,7 @@ public class CarView extends View {
     private long lastFrame = 0;
     private float fold = 0f;                           // 0 = mirror out, 1 = folded in
 
-    private final ValueAnimator lightCycle = ValueAnimator.ofFloat(0f, 1f);
     private ValueAnimator lightFade, foldAnim;
-
-    private final Runnable resumeLights = () -> {
-        if (lightsHeld) { fadeLights(1f, null); return; }          // back to the held headlamps
-        fadeLights(0f, () -> { lightsManual = false; lightCycle.start(); });
-    };
     private final Runnable stopWheels = () -> spinning = false;
 
     // Indicators flash like a real flasher relay: about 85 times a minute, the bulb snapping on and
@@ -127,15 +121,10 @@ public class CarView extends View {
         blink = load("blink_" + theme);
         setPlate(ThemeStore.plate(c));
 
-        // automatic lights: off, fade on, hold, fade off (9 seconds a round)
-        lightCycle.setDuration(9000);
-        lightCycle.setInterpolator(new LinearInterpolator());
-        lightCycle.setRepeatCount(ValueAnimator.INFINITE);
-        lightCycle.addUpdateListener(an -> {
-            float t = an.getAnimatedFraction();
-            float v = t < 0.30f ? 0f : t < 0.40f ? (t - 0.30f) / 0.10f : t < 0.90f ? 1f : (1f - t) / 0.10f;
-            if (v != lightAlpha) { lightAlpha = v; invalidate(); }
-        });
+        // The lamps start as the car's parking lights are (the owner, 2026-12-24: on with them, off with them,
+        // never by day or night; before 2.27 they faded on and off by themselves every 9 seconds).
+        lightsHeld = ThemeStore.lightsOn(c);
+        lightAlpha = lightsHeld ? 1f : 0f;
     }
 
     private Bitmap load(String name) {
@@ -485,13 +474,10 @@ public class CarView extends View {
 
     @Override public boolean performClick() { return super.performClick(); }
 
-    /** Tap: lights on. Tap again: off. Ten seconds after the last tap the automatic cycle takes over again. */
+    /** Tap: lights on. Tap again: off. They stay so until the car's parking lights switch or the screen is left. */
     public void toggleLights() {
-        lightCycle.cancel();
-        removeCallbacks(resumeLights);
         lightsManual = true;
         fadeLights(lightAlpha < 0.5f ? 1f : 0f, null);
-        postDelayed(resumeLights, IDLE_MS);
     }
 
     private void fadeLights(float to, Runnable then) {
@@ -564,16 +550,14 @@ public class CarView extends View {
     }
 
     /**
-     * Holds the headlamps on (the Drive themes do this at night, when the car really drives with its lights on).
-     * A tap still switches them; let go, the automatic cycle comes back.
+     * The car's real parking lights (the unit's signal, steadied by MainActivity): the lamps go on and off with them.
+     * When they switch, they take over from a tap.
      */
-    public void holdLights(boolean hold) {
-        if (hold == lightsHeld) return;
-        lightsHeld = hold;
-        lightCycle.cancel();
-        removeCallbacks(resumeLights);
-        if (hold) { lightsManual = true; fadeLights(1f, null); }
-        else { lightsManual = false; fadeLights(0f, () -> { if (!lightsManual && isAttachedToWindow()) lightCycle.start(); }); }
+    public void followLights(boolean on) {
+        if (on == lightsHeld) return;
+        lightsHeld = on;
+        lightsManual = false;
+        fadeLights(on ? 1f : 0f, null);
     }
 
     /** How far the headlamps are on: 0 off, 1 fully on (the scene's beam on the road follows it). */
@@ -602,22 +586,19 @@ public class CarView extends View {
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
         if (visibility == VISIBLE) {
-            if (lightsHeld) { lightAlpha = 1f; invalidate(); }
-            else if (!lightsManual && !lightCycle.isStarted()) lightCycle.start();
+            if (!lightsManual) { lightAlpha = lightsHeld ? 1f : 0f; invalidate(); }
         } else {
-            lightCycle.cancel();
-            removeCallbacks(resumeLights);
+            if (lightFade != null) lightFade.cancel();
             removeCallbacks(stopWheels);
             stopIndicators();
             spinning = false; wheelSpeed = 0f; lastFrame = 0;
-            if (lightsManual && !lightsHeld) { lightsManual = false; lightAlpha = 0f; }
+            lightsManual = false; lightAlpha = lightsHeld ? 1f : 0f;     // back on the screen, they follow the car again
         }
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        lightCycle.cancel();
         if (lightFade != null) lightFade.cancel();
         if (foldAnim != null) foldAnim.cancel();
     }
