@@ -12,8 +12,9 @@ import android.view.View;
 /**
  * The compass, the same in every theme and in light and dark: a white rim, a silver band carrying the
  * ticks and the degree numbers (0-315), a white face with N/E/S/W (red N) and crosshair lines, and a long
- * orange/red needle with a grey tail that points where the car is heading (N is up). A small Kaaba sits
- * on the rim in the direction of Mecca, so when the needle points at it the car is facing the Qibla.
+ * orange/red needle with a grey tail. Since 2.30 the dial turns with the car (the owner, 2026-12-25): the
+ * needle always points up, to where the car is heading, and the ring, the letters and a small Kaaba on the
+ * rim (towards Mecca) turn round it, so the car faces the Qibla when the Kaaba reaches the top.
  * Small compasses drop the numbers, which would be too small to read, and keep everything else.
  */
 public class CompassView extends View {
@@ -32,6 +33,7 @@ public class CompassView extends View {
     private final Path path = new Path();
 
     private float heading = 0f;      // degrees, 0 = north
+    private float shown = 0f;        // the dial's turn as drawn: glides towards heading, so a GPS jump does not snap it
     private float qibla = Float.NaN; // bearing of Mecca from here, degrees; NaN until a position is known
     private double qiblaLat = 999, qiblaLon = 999;
     private int shadedFor = -1;
@@ -53,7 +55,7 @@ public class CompassView extends View {
         float h = (deg % 360f + 360f) % 360f;
         if (h == heading) return;
         heading = h;
-        invalidate();
+        postInvalidateOnAnimation();
     }
 
     /** Where the car is (a rough position is plenty): places the Kaaba marker on the rim. */
@@ -88,6 +90,9 @@ public class CompassView extends View {
             r -= sw * 1.5f;
         }
         boolean big = r / getResources().getDisplayMetrics().density >= 50f;   // 100dp and up shows the numbers
+        float left = ((heading - shown + 540f) % 360f) - 180f;          // the shorter way round, -180..180
+        if (Math.abs(left) < 0.2f) shown = heading;
+        else { shown = (shown + left * 0.18f + 360f) % 360f; postInvalidateOnAnimation(); }
 
         // white rim, silver band, white face
         if (shadedFor != (int) r) {
@@ -103,6 +108,9 @@ public class CompassView extends View {
         canvas.drawCircle(cx, cy, bandOut, edge);
         canvas.drawCircle(cx, cy, faceR, face);
 
+        // the ring turns against the heading, so north is where north really is and the car's way is up
+        canvas.save();
+        canvas.rotate(-shown, cx, cy);
         // ticks on the band; on a big compass the numbers too, turned to follow the ring
         int step = big ? 15 : 45;
         for (int d = 0; d < 360; d += step) {
@@ -140,10 +148,14 @@ public class CompassView extends View {
         float dg = cr * 0.6f;
         canvas.drawLine(cx - dg, cy - dg, cx + dg, cy + dg, line);
         canvas.drawLine(cx - dg, cy + dg, cx + dg, cy - dg, line);
+        canvas.restore();
 
-        // needle: orange / red point, grey tail
+        // the car's way: a small mark at the top of the rim
+        float mw = r * 0.06f;
+        tri(cx, cy - r * 0.90f, cx - mw, cy - r * 0.995f, cx + mw, cy - r * 0.995f, RED, canvas);
+
+        // needle: orange / red point up (where the car is heading), grey tail
         canvas.save();
-        canvas.rotate(heading, cx, cy);
         float len = r * (big ? 0.74f : 0.72f), w = r * (big ? 0.055f : 0.085f);
         tri(cx, cy - len, cx - w, cy, cx, cy, ORANGE, canvas);
         tri(cx, cy - len, cx + w, cy, cx, cy, RED, canvas);
@@ -161,19 +173,19 @@ public class CompassView extends View {
             text.setStyle(pass == 0 ? Paint.Style.STROKE : Paint.Style.FILL);
             text.setStrokeWidth(r * 0.07f);
             text.setFakeBoldText(true);
-            text.setColor(pass == 0 ? 0xFFFFFFFF : RED);
-            canvas.drawText("N", cx, cy - L - off, text);
-            text.setFakeBoldText(!big);
-            text.setColor(pass == 0 ? 0xFFFFFFFF : INK);
-            canvas.drawText("E", cx + L, cy - off, text);
-            canvas.drawText("S", cx, cy + L - off, text);
-            canvas.drawText("W", cx - L, cy - off, text);
+            String[] names = {"N", "E", "S", "W"};
+            for (int k = 0; k < 4; k++) {                               // each where it lies now, kept upright
+                text.setFakeBoldText(k == 0 || !big);
+                text.setColor(pass == 0 ? 0xFFFFFFFF : k == 0 ? RED : INK);
+                double rad = Math.toRadians(k * 90 - shown);
+                canvas.drawText(names[k], cx + (float) Math.sin(rad) * L, cy - (float) Math.cos(rad) * L - off, text);
+            }
         }
         text.setStyle(Paint.Style.FILL);
 
         // the Kaaba on the rim, towards Mecca
         if (!Float.isNaN(qibla)) {
-            double rad = Math.toRadians(qibla);
+            double rad = Math.toRadians(qibla - shown);
             float s = r * (big ? 0.30f : 0.36f), at = r - s * 0.54f;
             kaaba(canvas, cx + (float) Math.sin(rad) * at, cy - (float) Math.cos(rad) * at, s);
         }

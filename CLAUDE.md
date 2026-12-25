@@ -440,8 +440,12 @@ Developer options on the unit: long-press **Settings** in this launcher.
   heading text opens `CompassActivity`. `layouts.py`'s `compass(s)` writes the icon (60 dp, or 76 dp where the dial was
   100 dp or more); `compass_view` is still declared in `ids.xml` so the code that drives a dial stays harmless.
 - `CompassView` — the owner's reference design, identical in every theme **and in both light and dark**
-  (white rim, silver band, white face, red N, long orange/red needle = heading, N up). Sizes under
+  (white rim, silver band, white face, red N, long orange/red needle). Sizes under
   100 dp drop the degree numbers. `setPosition(lat, lon)` places the **Kaaba (Qibla) marker** on the rim.
+  **Heading up since 2.30** (the owner on 2026-12-25: "Why qibla remains at same position ... make the dial turn with
+  the car"): the needle always points up (the car's way, a red mark on the rim above it) and the ring, the letters
+  (kept upright) and the Kaaba turn against the heading, gliding to it (`shown`) so a GPS jump does not snap it; the
+  car faces the Qibla when the Kaaba is at the top. On the unit it turns only while driving (GPS bearing).
   Used by `CompassActivity` (and no home layout since 2.17).
 - `CompassActivity` — the big compass: the same dial at 520 dp, the heading in large letters, the Qibla
   bearing and "Turn left/right N°". Starts from the heading and position the home screen passes in, then

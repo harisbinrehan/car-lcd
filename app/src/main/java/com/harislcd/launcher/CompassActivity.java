@@ -100,8 +100,8 @@ public class CompassActivity extends AppCompatActivity implements LocationListen
         locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
         rotation = sensorManager == null ? null : sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-        note.setText(rotation == null ? "The heading comes from GPS, so it updates while the car is moving."
-                : "N is up; the needle shows where the car is heading.");
+        note.setText(rotation == null ? "The top of the dial is where the car is heading. It comes from GPS, so the dial turns while the car is moving."
+                : "The top of the dial is where the car is heading: turn until the Kaaba is at the top.");
 
         // start from what the home screen was showing
         compass.setPosition(getIntent().getDoubleExtra(LAT, 0), getIntent().getDoubleExtra(LON, 0));
