@@ -38,6 +38,7 @@ public class BackgroundsActivity extends AppCompatActivity {
         if (layout == null || ThemeStore.label(layout) == null) layout = ThemeStore.theme(this);
         key = layout;
         setTheme(ThemeStore.style(this, ThemeStore.theme(this)));
+        ThemeStore.applyAccent(this);
         ThemeStore.applyNight(this);
         super.onCreate(savedInstanceState);
         dynamic = ThemeStore.isDrive(key);

@@ -9,15 +9,26 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- 2.31: the welcome over another app when the car starts (asked for on the settings page) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- suggesting the owner's phone hotspot to Android (Settings > Internet from the phone) -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- the Engine page: an ELM327 OBD adapter over Bluetooth (Obd); BLUETOOTH_CONNECT is asked at run time on Android 12+ -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- the music page's waves follow the sound playing (Visualizer); asked for only when the owner turns them on -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission"
         xmlns:tools="http://schemas.android.com/tools" />
 
     <uses-feature android:name="android.hardware.sensor.compass" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:name=".App"
@@ -83,6 +94,12 @@
             android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|navigation" />
+        <activity
+            android:name=".SportActivity"
+            android:launchMode="singleTop"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|navigation" />
 
         <activity
             android:name=".PrayerActivity"
@@ -93,6 +110,21 @@
 
         <activity
             android:name=".ForecastActivity"
+            android:launchMode="singleTop"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|navigation" />
+
+        <activity
+            android:windowSoftInputMode="stateHidden|adjustPan"
+            android:name=".EngineActivity"
+            android:launchMode="singleTop"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|navigation" />
+
+        <activity
+            android:name=".MusicActivity"
             android:launchMode="singleTop"
             android:exported="false"
             android:screenOrientation="sensorLandscape"

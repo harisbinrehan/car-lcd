@@ -105,6 +105,10 @@ T = {
     "bauhaus": dict(label="Bauhaus",
         light=("#E8E6E1", "#DCD9D1", "#F5F4F0", "#CFCBC2", "#1B1B1A", "#55534E", "#2B2B2A", "#9A6400"),
         dark=("#171716", "#0E0E0D", "#232321", "#3A3936", "#F2F1EC", "#A9A69E", "#E8E6DF", "#FFC21A")),
+    # 2.31: a custom head-unit screen (the owner's picture): graphite cards, a rail of apps, a big live map; signal red
+    "atlas": dict(label="Atlas",
+        light=("#EEF0F3", "#E1E4EA", "#FFFFFF", "#D5D9E0", "#101318", "#4A5160", "#C4271D", "#1F5FAF"),
+        dark=("#07080A", "#111318", "#15181D", "#272B33", "#F4F6F9", "#A9AFBA", "#FF5A4E", "#5AB0FF")),
     # 2.15, the animated Drive themes (SceneView draws the world; these are the frosted cards over it). bg/bg2 only
     # show for a moment before the scene's first frame. The cards are see-through, so "solid" is what they look like.
     # a country highway lined with trees

@@ -49,6 +49,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
     private static final String[] DIRS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
 
+    /** The home screen while it is in front (for the welcome and goodbye of 2.31), else null. */
+    static MainActivity front;
+
     // default location (used until GPS gives a fix): Lahore
     private double lat = 31.52, lon = 74.36;   // city-level default until GPS has a fix
 
@@ -64,12 +67,15 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private float smoothSpeed = 0f;
     private int shownSpeed = 0;
     private String appliedMode = "classic";   // the theme this screen was built with
+    private String appliedAccent = "";        // and the accent colour (2.31)
     private String appliedBg;                 // and its background (null: a static theme's own)
     private String appliedBgTime;             // 2.25: day, night or auto for the background (Themes page)
 
     private TextView txtTime, txtAmpm, txtGreeting, txtDate, txtSpeed, txtHeadingCard, txtHeadingDeg;
+    private TextView txtDriveTime;    // 2.31, Atlas: this trip's driving time in its strip
     private TextView txtTemp, txtCond, txtHigh, txtLow;
     private CompassView compass;
+    private MapTile mapTile;                 // 2.31: the map in the Android Auto tile
     private HomeExtras extras;
     private Annotate annotate;
     private SceneView scene;                  // the moving world of the Drive themes, null in the others
@@ -105,7 +111,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         appliedMode = ThemeStore.theme(this);
+        appliedAccent = ThemeStore.accent(this);
         setTheme(ThemeStore.style(this, appliedMode));
+        ThemeStore.applyAccent(this);
         ThemeStore.applyNight(this);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -156,6 +164,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         txtAmpm = findViewById(R.id.txt_ampm);
         txtGreeting = findViewById(R.id.txt_greeting);
         txtDate = findViewById(R.id.txt_date);
+        txtDriveTime = findViewById(R.id.txt_drive_time);
         clockOnScene();
         txtSpeed = findViewById(R.id.txt_speed);
         txtHeadingCard = findViewById(R.id.txt_heading_card);
@@ -187,6 +196,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         extras = new HomeExtras(this);
         if (glance != null) glance.release();
         glance = new Glance(this, findViewById(android.R.id.content));       // the next prayer under the date, and banners (2.29)
+        glance.setWeather(wTemp, wCond);
         if (annotate != null) annotate.release();
         annotate = new Annotate(this, findViewById(android.R.id.content));   // the pen button: draw on the screen
         wireWeather();
@@ -222,6 +232,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         set(findViewById(R.id.txt_theme), "Themes");
         findViewById(R.id.item_theme).setOnClickListener(v -> startActivity(new Intent(this, ThemesActivity.class)));
         findViewById(R.id.item_settings).setOnClickListener(v -> openSettings());
+        // 2.31, Atlas: Home / Work on the map start the navigation to the places kept on the Drive page
+        placeButton(R.id.btn_place_home, "home", "Home");
+        placeButton(R.id.btn_place_work, "work", "Work");
         // long-press Settings: jump to Developer options (where Wireless debugging lives)
         findViewById(R.id.item_settings).setOnLongClickListener(v -> {
             try {
@@ -240,6 +253,16 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         launchOn(R.id.tile_bt, PKG_BT);
         // these two have no normal launcher entry of their own, so open the exact screen
         componentOn(R.id.tile_auto, PKG_AUTO, PKG_AUTO + ".AndroidAuto");
+        mapTile = MapTile.attach(this, findViewById(R.id.tile_auto));
+        if (mapTile != null) {
+            if (havePosition) mapTile.setPosition(lat, lon, Float.NaN);
+            else try {                       // until the first fix: the last place Android knows, for the map only
+                LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+                Location last = lm == null ? null : lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+                if (last == null && lm != null) last = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+                if (last != null) mapTile.setPosition(last.getLatitude(), last.getLongitude(), Float.NaN);
+            } catch (SecurityException | IllegalArgumentException ignored) { }
+        }
         componentOn(R.id.tile_eq, PKG_EQ, PKG_EQ + ".MainActivity");
         launchOn(R.id.tile_youtube, PKG_YOUTUBE);
     }
@@ -258,6 +281,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         builtNight = night;
         Diag.log("home", "rebuilt for " + (night == android.content.res.Configuration.UI_MODE_NIGHT_YES ? "dark" : "light"));
         getTheme().applyStyle(ThemeStore.style(this, appliedMode), true);
+        ThemeStore.applyAccent(this);             // its shade follows the cards: bright on dark ones
         windowFromTheme();
         if (extras != null) extras.release();
         buildScreen();
@@ -367,197 +391,35 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             if (player == null) { launch(PKG_MUSIC); return; }
             control(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
         });
-        if (root != null) root.setOnClickListener(v -> openPlayer());
+        // 2.31: a tap on the card opens the full-screen music page (its "Open" button goes to the player's own screen)
+        if (root != null) root.setOnClickListener(v -> {
+            Diag.log("open", "music page");
+            startActivity(new Intent(this, MusicActivity.class));
+        });
     }
 
-    /**
-     * Opens the screen of whatever is playing. A media session can belong to a background app with no
-     * launcher entry (the unit's Android Auto host, com.carletter.car), so try the session's own screen
-     * first, then the app's launcher entry, then Android Auto for the phone-link apps, then Music.
-     */
-    private void openPlayer() {
-        MediaController p = player;
-        if (p == null) { launch(PKG_MUSIC); return; }
-        String pkg = p.getPackageName();
-        try {
-            android.app.PendingIntent pi = p.getSessionActivity();
-            if (pi != null) { pi.send(); Diag.log("player", "open " + pkg + " by its own screen"); return; }
-        } catch (Exception e) { Diag.err("player", "own screen of " + pkg, e); }
-        Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
-        if (i != null) {
-            try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Diag.log("player", "open " + pkg); return; }
-            catch (Exception e) { Diag.err("player", "open " + pkg, e); }
-        }
-        if (pkg.startsWith("com.carletter") || pkg.equals(PKG_AUTO)) {
-            try {
-                startActivity(new Intent(Intent.ACTION_MAIN).setClassName(PKG_AUTO, PKG_AUTO + ".AndroidAuto")
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                Diag.log("player", "open Android Auto for " + pkg);
-                return;
-            } catch (Exception e) { Diag.err("player", "Android Auto for " + pkg, e); }
-        }
-        Diag.log("player", "no screen for " + pkg + ", opening Music");
-        launch(PKG_MUSIC);
-    }
 
-    /** The unit's Android Auto: its host app (com.carletter.car, no launcher entry) or the phone-link app. */
-    private static boolean autoHost(String pkg) { return pkg != null && (pkg.startsWith("com.carletter") || pkg.equals(PKG_AUTO)); }
-
-    /**
-     * Previous, next, play / pause. Android Auto's host ignored these as session commands (the owner, 2026-12-24:
-     * "I can not change the songs"), so it gets them as media buttons, the way the steering-wheel keys reach it: first
-     * to its own session, else to whichever player Android routes media keys to. Every other player gets the commands.
-     */
+    /** Previous, next, play / pause, to whichever player is playing (see Player.control). */
     private void control(int key) {
-        MediaController p = player;
-        if (p == null) return;
-        String pkg = p.getPackageName();
-        if (autoHost(pkg)) {
-            long t = android.os.SystemClock.uptimeMillis();
-            android.view.KeyEvent down = new android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_DOWN, key, 0);
-            android.view.KeyEvent up = new android.view.KeyEvent(t, t + 40, android.view.KeyEvent.ACTION_UP, key, 0);
-            boolean sent = false;
-            try { sent = p.dispatchMediaButtonEvent(down) && p.dispatchMediaButtonEvent(up); } catch (Exception ignored) {}
-            if (!sent) {
-                android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
-                if (am != null) { am.dispatchMediaKeyEvent(down); am.dispatchMediaKeyEvent(up); }
-            }
-            Diag.log("np", "key " + android.view.KeyEvent.keyCodeToString(key) + " to " + pkg + (sent ? "" : " (through Android's media keys)"));
-        } else {
-            MediaController.TransportControls tc = p.getTransportControls();
-            if (key == android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS) tc.skipToPrevious();
-            else if (key == android.view.KeyEvent.KEYCODE_MEDIA_NEXT) tc.skipToNext();
-            else {
-                PlaybackState st = p.getPlaybackState();
-                if (st != null && st.getState() == PlaybackState.STATE_PLAYING) tc.pause(); else tc.play();
-            }
-        }
+        Player.control(this, player, key);
         npSoon();
     }
 
-    private static boolean has(CharSequence s) { return s != null && s.toString().trim().length() > 0; }
-
-    /** Words that mark a notification as the app's own status ("Android Auto connected"), not a song. */
-    private static boolean statusWords(CharSequence s) {
-        String l = s.toString().toLowerCase(Locale.US);
-        for (String w : new String[]{"android auto", "carletter", "car letter", "running", "connect", "service", "projection",
-                "carplay", "airplay", "bluetooth", "usb", "wifi", "wi-fi", "hotspot", "tap to", "touch to"})
-            if (l.contains(w)) return true;
-        return false;
-    }
-
-    /**
-     * The song when a player's session gives no title (Android Auto's host): the session's description, its media
-     * notification or that of the phone-link app, then the queue's title. {title, artist}, or null.
-     */
-    private CharSequence[] findTitle(MediaController c, MediaMetadata md) {
-        if (md != null && md.getDescription() != null && has(md.getDescription().getTitle())
-                && !statusWords(md.getDescription().getTitle()))
-            return new CharSequence[]{md.getDescription().getTitle(), md.getDescription().getSubtitle()};
-        String own = c.getPackageName();
-        for (android.service.notification.StatusBarNotification n : MediaListener.active()) {
-            String p = n.getPackageName();
-            if (!p.equals(own) && !autoHost(p)) continue;
-            android.app.Notification no = n.getNotification();
-            if (no == null || no.extras == null) continue;
-            CharSequence nt = no.extras.getCharSequence(android.app.Notification.EXTRA_TITLE);
-            CharSequence nx = no.extras.getCharSequence(android.app.Notification.EXTRA_TEXT);
-            if (!has(nt)) continue;
-            boolean media = no.extras.containsKey(android.app.Notification.EXTRA_MEDIA_SESSION)
-                    || android.app.Notification.CATEGORY_TRANSPORT.equals(no.category)
-                    || String.valueOf(no.extras.getString(android.app.Notification.EXTRA_TEMPLATE)).contains("MediaStyle");
-            if ((media && !statusWords(nt)) || (!statusWords(nt) && !nt.toString().equals(appLabel(p))))
-                return new CharSequence[]{nt, has(nx) && !statusWords(nx) ? nx : null};
-        }
-        CharSequence q = c.getQueueTitle();
-        if (has(q) && !statusWords(q)) return new CharSequence[]{q, null};
-        return null;
-    }
-
-    /**
-     * For the diary, when Android Auto's host plays: everything its session and the notifications of the Android Auto
-     * apps give, so a report shows where the song title is (only when it changes; no position, nothing personal).
-     */
-    private void logAutoDetail(MediaController c, MediaMetadata md) {
-        StringBuilder b = new StringBuilder(c.getPackageName()).append(" session:");
-        if (md == null) b.append(" no metadata");
-        else for (String k : md.keySet()) {
-            CharSequence v = md.getText(k);
-            b.append(' ').append(k.replace("android.media.metadata.", "")).append('=')
-                    .append(v == null ? "-" : v.length() > 40 ? v.subSequence(0, 40) + "..." : v);
-        }
-        b.append(" queue=").append(c.getQueueTitle());
-        PlaybackState st = c.getPlaybackState();
-        if (st != null) b.append(" actions=").append(Long.toHexString(st.getActions()));
-        for (android.service.notification.StatusBarNotification n : MediaListener.active()) {
-            if (!autoHost(n.getPackageName()) && !n.getPackageName().equals(c.getPackageName())) continue;
-            android.app.Notification no = n.getNotification();
-            if (no == null || no.extras == null) continue;
-            b.append(" | notice ").append(n.getPackageName()).append(": ")
-                    .append(no.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)).append(" / ")
-                    .append(no.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)).append(" [")
-                    .append(no.extras.getString(android.app.Notification.EXTRA_TEMPLATE)).append(']');
-        }
-        Diag.logChange("np-auto", b.toString());
-    }
-
-    /** Called once a second: shows the app that is playing, its track and artist, and play/pause. */
+    /** Called when a player reports a change, and every 3 s: shows the app that is playing, its track and play/pause. */
     private void refreshNowPlaying() {
         if (npTitle == null || sessions == null) return;
-        MediaController best = null;
-        try {
-            // whatever is playing wins; otherwise the first source that could be started
-            // (a disconnected Bluetooth source reports an error state and is skipped)
-            int bestScore = -1;
-            for (MediaController c : sessions.getActiveSessions(listenerName)) {
-                PlaybackState st = c.getPlaybackState();
-                int state = st == null ? PlaybackState.STATE_NONE : st.getState();
-                int score = state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING ? 3
-                        : state == PlaybackState.STATE_PAUSED ? 2
-                        : state == PlaybackState.STATE_ERROR ? 0 : 1;
-                if (score > bestScore) { bestScore = score; best = c; }
-            }
-            if (bestScore == 0) best = null;
-            Diag.logChange("np-access", "now-playing access ok");
-        } catch (SecurityException e) {
-            best = null;   // notification access has not been granted to the launcher
-            Diag.logChange("np-access", "no now-playing access (notification listener not allowed)");
-        }
+        MediaController best = Player.pick(this);
         player = best;
-        String title = "Nothing playing", sub = "Tap play to open Music";
-        boolean playing = false;
-        MediaMetadata md = null;
-        if (best != null) {
-            md = best.getMetadata();
-            CharSequence t = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_TITLE);
-            if ((t == null || t.length() == 0) && md != null) t = md.getText(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
-            CharSequence a = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ARTIST);
-            if ((a == null || a.length() == 0) && md != null) a = md.getText(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
-            String pkg = best.getPackageName();
-            boolean aa = autoHost(pkg);
-            String app = aa ? "Android Auto" : appLabel(pkg);   // the host's own name ("CarLetter") meant nothing to the owner
-            boolean hasTitle = t != null && t.length() > 0;
-            if (aa) logAutoDetail(best, md);
-            if (!hasTitle) {                                   // 2.28: the title from elsewhere (Android Auto's host gives none)
-                CharSequence[] f = findTitle(best, md);
-                if (f != null) { t = f[0]; if (!has(a)) a = f[1]; hasTitle = true; }
-            }
-            title = hasTitle ? t.toString() : app;
-            PlaybackState ps = best.getPlaybackState();
-            boolean live = ps != null && ps.getState() == PlaybackState.STATE_PLAYING;
-            sub = a != null && a.length() > 0 ? a + " · " + app : (hasTitle ? app : (live ? "Playing" : "Tap play to start"));
-            PlaybackState st = best.getPlaybackState();
-            playing = st != null && st.getState() == PlaybackState.STATE_PLAYING;
-        }
-        if (extras != null) extras.setArt(art(md), title);
-        String key = title + "|" + sub + "|" + playing;
+        Player.Track t = Player.read(this, best);
+        if (extras != null) extras.setArt(Player.art(t.md), t.title);
+        String key = t.key();
         if (key.equals(npShown)) return;
         npShown = key;
-        Diag.log("np", best == null ? "nothing playing" : best.getPackageName() + (playing ? " playing: " : " paused: ") + title);
-        npTitle.setText(title);
-        set(npSub, sub);
-        songLine = playing && best != null ? (a(sub) ? title + "  ·  " + sub : title) : "";
-        if (npPlay != null) npPlay.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
+        Diag.log("np", best == null ? "nothing playing" : best.getPackageName() + (t.playing ? " playing: " : " paused: ") + t.title);
+        npTitle.setText(t.title);
+        set(npSub, t.sub);
+        songLine = t.playing && best != null ? (a(t.sub) ? t.title + "  ·  " + t.sub : t.title) : "";
+        if (npPlay != null) npPlay.setImageResource(t.playing ? R.drawable.ic_pause : R.drawable.ic_play);
     }
 
     // ---------- Now Playing change notices ----------
@@ -598,24 +460,6 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 watch(null);
             }
         } catch (SecurityException e) { /* no notification access yet: the slow look reports it */ }
-    }
-
-    /** The artwork of what is playing, if the app gives one. */
-    private static android.graphics.Bitmap art(MediaMetadata md) {
-        if (md == null) return null;
-        for (String k : new String[]{MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON}) {
-            android.graphics.Bitmap b = md.getBitmap(k);
-            if (b != null && b.getWidth() > 1) return b;
-        }
-        return null;
-    }
-
-    private String appLabel(String pkg) {
-        try {
-            return String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)));
-        } catch (Exception e) {
-            return pkg;
-        }
     }
 
     // ---------- app launching ----------
@@ -694,6 +538,18 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
     }
 
+    /** A Home / Work button: navigates to that place, or opens the Drive page to set it if it is not set yet. */
+    private void placeButton(int id, String key, String name) {
+        View b = findViewById(id);
+        if (b == null) return;
+        b.setOnClickListener(v -> {
+            if (!DriveActivity.navigateToPlace(this, key, name)) {
+                Toast.makeText(this, name + " is not set yet: set it on the Drive page", Toast.LENGTH_LONG).show();
+                startActivity(new Intent(this, DriveActivity.class));
+            }
+        });
+    }
+
     // ---------- clock ----------
 
     private void updateClock() {
@@ -701,7 +557,13 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         Date now = new Date();
         set(txtTime, new SimpleDateFormat("h:mm", Locale.US).format(now));
         set(txtAmpm, new SimpleDateFormat("a", Locale.US).format(now).toUpperCase(Locale.US));
-        set(txtDate, new SimpleDateFormat("EEEE, MMMM d", Locale.US).format(now));
+        // a layout's narrow date (Atlas's strip) says it in a shorter form: "Wed 30 Dec"
+        boolean narrow = txtDriveTime != null;
+        set(txtDate, new SimpleDateFormat(narrow ? "EEE d MMM" : "EEEE, MMMM d", Locale.US).format(now));
+        if (txtDriveTime != null) {
+            long min = Trip.driveMs / 60_000;
+            set(txtDriveTime, min >= 60 ? (min / 60) + " h " + (min % 60) + " min" : min + " min");
+        }
         int hour = Integer.parseInt(new SimpleDateFormat("H", Locale.US).format(now));
         String part = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : hour < 21 ? "Good evening" : "Good night";
         set(txtGreeting, part);
@@ -767,7 +629,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             updateGear();
             // Head units often have no magnetometer: use the GPS direction of travel instead.
             if (rotation == null && location.hasBearing() && kmh > 3f) showHeading(location.getBearing());
-        }
+            if (mapTile != null) {
+                if (location.hasBearing() && kmh > 3f) mapTile.setPosition(lat, lon, location.getBearing());
+                else { mapTile.setPosition(lat, lon, Float.NaN); if (kmh < 1f) mapTile.stopped(); }
+            }
+        } else if (mapTile != null) mapTile.setPosition(lat, lon, Float.NaN);
         havePosition = true;
         maybeWeather();
     }
@@ -894,6 +760,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 set(txtCond, wCond);
                 set(txtHigh, wHigh);
                 set(txtLow, wLow);
+                if (glance != null) glance.setWeather(wTemp, wCond);
             }
             @Override public void onRainSoon(int hoursAhead, int probability) { rainSoon(hoursAhead, probability); }
             @Override public void onError() {
@@ -1023,6 +890,10 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         lastTouchAt = android.os.SystemClock.elapsedRealtime();
+        if (Welcome.showing()) {                                   // 2.31: a key skips the welcome or goodbye
+            if (e.getAction() == android.view.KeyEvent.ACTION_UP) Welcome.hide();
+            return true;
+        }
         if (ambient != null && ambient.isShown()) {                // the parked clock: any key brings the home screen back
             if (e.getAction() == android.view.KeyEvent.ACTION_UP) ambient.hide();
             return true;
@@ -1046,6 +917,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent e) {
         lastTouchAt = android.os.SystemClock.elapsedRealtime();
+        if (Welcome.showing()) return super.dispatchTouchEvent(e);   // 2.31: its own tap skips it
         if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && ambient != null && ambient.isShown()) {
             ambient.hide();                                       // the touch that ends the parked clock does nothing else
             ambientEats = true;
@@ -1131,12 +1003,15 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         super.onResume();
         if (!ThemeStore.theme(this).equals(appliedMode)                     // changed on the Themes page
                 || !java.util.Objects.equals(ThemeStore.background(this, appliedMode), appliedBg)
-                || !ThemeStore.bgTime(this).equals(appliedBgTime)) {
+                || !ThemeStore.bgTime(this).equals(appliedBgTime)
+                || !ThemeStore.accent(this).equals(appliedAccent)) {
             HomeExtras.captureFade(this);
             recreate();
             return;
         }
         Diag.log("home", "shown");
+        front = this;
+        Welcome.maybeShow(this);                  // 2.31: the welcome, when the car has just started
         lightsStreak = 1; lampsStreak = 1;        // a change of the car's lights while away shows at the first check (2.28)
         lastTouchAt = android.os.SystemClock.elapsedRealtime();
         getContentResolver().registerContentObserver(
@@ -1154,6 +1029,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     protected void onPause() {
         super.onPause();
         Diag.log("home", "left");
+        if (front == this) front = null;
         wake();                                                   // back on the home screen, it is never black
         if (ambient != null) ambient.hide();
         getContentResolver().unregisterContentObserver(lightsObserver);

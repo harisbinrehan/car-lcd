@@ -28,6 +28,20 @@ button is remapped, so nothing in the unit's own software is changed.
 - Everything is reachable with a remote (arrow keys + OK).
 - Hold **Settings** to open Developer options.
 
+**New in 2.31**
+- **Welcome and goodbye**: when the car starts, the car rises out of the dark with its lights on and a greeting (your
+  name spoken, a chime or your own sound); when it is switched off, the lights blink and today's drive is shown.
+- **Full-screen music**: tap Now Playing for the song full screen over glowing waves, with big buttons.
+- **Sport timer** (Drive page): 0–60 / 0–100 km/h times and your best.
+- **Engine page** (Drive page): with an ELM327 OBD adapter (Bluetooth or Wi-Fi), live RPM, temperatures, battery and
+  more, and check-engine codes in plain words.
+- **Map on the Android Auto tile**: a live map of where you are (OpenStreetMap); a tap still opens Android Auto.
+- **The chip under the clock**: hold it to choose what it shows (next prayer, trip, temperature, engine readings).
+- **Accent colour** for any theme (Car LCD settings › Look).
+- **Atlas**, a new theme: apps on a rail at the left, the car with the speed and a strip of drive time, date and
+  weather, and a big live map (tap: Android Auto) with Home / Work above the player.
+- **Dust on the road** can be switched off (Car LCD settings › Look).
+
 **Dynamic themes (2.15, as layouts since 2.19): animated**
 - Since 2.19 the Themes page has two sections, **Static themes** and **Dynamic themes**. Since 2.21 there are two
   dynamic layouts, **Glass · Front** and **Glass · Behind** (the car seen from the front or from behind); a tap on one
@@ -97,7 +111,7 @@ button is remapped, so nothing in the unit's own software is changed.
 - Tap the scene (not the car) for a demo: drive, tap again: reverse, tap again: stop.
 
 **Themes page** (Themes button on Home and on the Apps page)
-- 37 static themes, each with its own layout (and the dynamic layouts, above): Classic, Crimson, Ivory, Gold, Forest, Violet, Silver, Sky,
+- 38 static themes, each with its own layout (and the dynamic layouts, above): Classic, Crimson, Ivory, Gold, Forest, Violet, Silver, Sky,
   Noir, Amber, Nordic, Midnight, Mocha, Carbon, and since 2.11 ten after the world's best-loved
   interfaces: Glass, Halo, Nocturne, Wave, Lagoon, Trail, Tonal, Panorama, Dusk, Campfire (each with its
   own background pattern since 2.12).
@@ -109,6 +123,8 @@ button is remapped, so nothing in the unit's own software is changed.
   **Kumiko** (Japanese lattice, serif type, vermilion), **Aero** (glossy sky, green hill and bubbles),
   **Gazette** (a newspaper front page), **Starlight** (a starlit headliner over the car) and **Bauhaus**
   (a plain clock with a yellow seconds hand and round buttons, no car).
+- Since 2.31, **Atlas**: apps on a rail, the car in the middle with the speed and a strip of drive time, date and
+  weather, a big live map with Home / Work, and the player.
   Each card shows a preview of that theme.
 - Star a theme to keep it at the front; delete the ones you don't want (Settings › Restore deleted
   themes brings them back). The theme in use can't be deleted.
@@ -180,7 +196,7 @@ gradle :app:assembleDebug        # Gradle 8.2, AGP 8.1.4
 Plain Java + Android Views (no Kotlin/Compose), about 10 MB (pictures are WebP), about 46 MB of memory in use.
 
 ## Regenerating themes
-The theme colours of 2.11, 2.12, 2.14 and 2.15, the 37 non-classic home layouts, the car images, the wheel / mirror / indicator overlays and
+The theme colours of 2.11, 2.12, 2.14 and 2.15, the 38 non-classic home layouts, the car images, the wheel / mirror / indicator overlays and
 `CarParts.java` are generated. Do not edit them by hand; change the generator and rerun:
 ```sh
 cd tools/gen
@@ -199,6 +215,10 @@ python3 real.py ../../app/src/main/res ../../app/src/main/java/com/harislcd/laun
 ```
 `tools/test/` holds the emulator test scripts (theme sweep, car tap test, remote walk). Set `ADB`
 to your adb binary (default `adb`); screenshots go to `CARLCD_WORK` (default `/tmp/carlcd`).
+
+## Map
+The map on the Android Auto tile is © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, shown
+from tile.openstreetmap.org and kept on the unit (at most 12 MB).
 
 ## Photo credits
 The Real backgrounds are photographs from Wikimedia Commons, colour-graded for Car LCD (and, where no night photo was

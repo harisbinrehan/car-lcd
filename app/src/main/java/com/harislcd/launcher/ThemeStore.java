@@ -54,6 +54,8 @@ final class ThemeStore {
             {"gazette", "Gazette"},
             {"starlight", "Starlight"},
             {"bauhaus", "Bauhaus"},
+            // 2.31: after the owner's picture of a custom head-unit screen (rail, car, big live map, player)
+            {"atlas", "Atlas"},
     };
 
     /**
@@ -345,6 +347,48 @@ final class ThemeStore {
     static void saveMode(Context c, String mode) { prefs(c).edit().putString("mode", mode).apply(); }
 
     /** The colours of a theme; a dynamic layout takes its background's. */
+    // ---------- the accent colour (2.31) ----------
+
+    /** key, name, colour on light cards, colour on dark cards (the same as res/values/accents.xml). */
+    static final Object[][] ACCENTS = {
+            {"", "Theme's own", 0, 0},
+            {"red", "Red", 0xFFC62828, 0xFFFF6B6B},
+            {"ice", "Ice blue", 0xFF0277BD, 0xFF7DD3FC},
+            {"amber", "Amber", 0xFFA15C00, 0xFFFFC24D},
+            {"violet", "Violet", 0xFF6D3FD6, 0xFFB794FF},
+            {"green", "Green", 0xFF1B7F3B, 0xFF5EE38D},
+    };
+
+    static String accent(Context c) { return c.getSharedPreferences("carlcd", Context.MODE_PRIVATE).getString("accent", ""); }
+
+    static void setAccent(Context c, String key) {
+        c.getSharedPreferences("carlcd", Context.MODE_PRIVATE).edit().putString("accent", key).apply();
+    }
+
+    /** True if the screen is in its dark form (the bright shade of the accent then). The cards' own colour can't say:
+     *  the glass themes' cards are see-through white over a dark screen. */
+    static boolean darkCards(Context c) {
+        return (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** Lays the chosen accent over the theme just set (call right after setTheme, and again after a light/dark switch). */
+    static void applyAccent(android.app.Activity a) {
+        String k = accent(a);
+        if (k.isEmpty()) return;
+        boolean dark = darkCards(a);
+        int st;
+        switch (k) {
+            case "red": st = dark ? R.style.AccentRedOnDark : R.style.AccentRedOnLight; break;
+            case "ice": st = dark ? R.style.AccentIceOnDark : R.style.AccentIceOnLight; break;
+            case "amber": st = dark ? R.style.AccentAmberOnDark : R.style.AccentAmberOnLight; break;
+            case "violet": st = dark ? R.style.AccentVioletOnDark : R.style.AccentVioletOnLight; break;
+            case "green": st = dark ? R.style.AccentGreenOnDark : R.style.AccentGreenOnLight; break;
+            default: return;
+        }
+        a.getTheme().applyStyle(st, true);
+    }
+
     static int style(Context c, String theme) {
         String key = isDrive(theme) ? background(c, theme) : theme;
         return style(isReal(key) ? realBase(key) : key);
@@ -388,6 +432,7 @@ final class ThemeStore {
             case "gazette": return R.style.Theme_CarLCD_Gazette;
             case "starlight": return R.style.Theme_CarLCD_Starlight;
             case "bauhaus": return R.style.Theme_CarLCD_Bauhaus;
+            case "atlas": return R.style.Theme_CarLCD_Atlas;
             case "highway": return R.style.Theme_CarLCD_Highway;
             case "metro": return R.style.Theme_CarLCD_Metro;
             case "coast": return R.style.Theme_CarLCD_Coast;
@@ -452,6 +497,7 @@ final class ThemeStore {
             case "gazette": return R.layout.activity_main_gazette;
             case "starlight": return R.layout.activity_main_starlight;
             case "bauhaus": return R.layout.activity_main_bauhaus;
+            case "atlas": return R.layout.activity_main_atlas;
             default: return R.layout.activity_main;
         }
     }

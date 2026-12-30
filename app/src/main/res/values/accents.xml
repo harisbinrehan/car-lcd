@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.31: the accent colour the owner picks in Car LCD settings (pref "accent"), laid over any theme by
+     ThemeStore.applyAccent. "OnLight" for the light form of a theme, "OnDark" for the dark form; each keeps at least 4.5:1
+     against its cards and under its own text. The same colours are in ThemeStore.ACCENTS (for the settings dots). -->
+<resources>
+    <style name="AccentRedOnLight"><item name="cAccent">#C62828</item><item name="cOnAccent">#FFFFFF</item><item name="cGlow">#33C62828</item></style>
+    <style name="AccentRedOnDark"><item name="cAccent">#FF6B6B</item><item name="cOnAccent">#1A0A0A</item><item name="cGlow">#33FF6B6B</item></style>
+    <style name="AccentIceOnLight"><item name="cAccent">#0277BD</item><item name="cOnAccent">#FFFFFF</item><item name="cGlow">#330277BD</item></style>
+    <style name="AccentIceOnDark"><item name="cAccent">#7DD3FC</item><item name="cOnAccent">#04121C</item><item name="cGlow">#337DD3FC</item></style>
+    <style name="AccentAmberOnLight"><item name="cAccent">#A15C00</item><item name="cOnAccent">#FFFFFF</item><item name="cGlow">#33A15C00</item></style>
+    <style name="AccentAmberOnDark"><item name="cAccent">#FFC24D</item><item name="cOnAccent">#1C1200</item><item name="cGlow">#33FFC24D</item></style>
+    <style name="AccentVioletOnLight"><item name="cAccent">#6D3FD6</item><item name="cOnAccent">#FFFFFF</item><item name="cGlow">#336D3FD6</item></style>
+    <style name="AccentVioletOnDark"><item name="cAccent">#B794FF</item><item name="cOnAccent">#120A24</item><item name="cGlow">#33B794FF</item></style>
+    <style name="AccentGreenOnLight"><item name="cAccent">#1B7F3B</item><item name="cOnAccent">#FFFFFF</item><item name="cGlow">#331B7F3B</item></style>
+    <style name="AccentGreenOnDark"><item name="cAccent">#5EE38D</item><item name="cOnAccent">#04180B</item><item name="cGlow">#335EE38D</item></style>
+</resources>

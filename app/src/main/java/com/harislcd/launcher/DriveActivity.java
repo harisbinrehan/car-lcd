@@ -37,6 +37,7 @@ public class DriveActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         setTheme(ThemeStore.style(this, ThemeStore.theme(this)));
+        ThemeStore.applyAccent(this);
         ThemeStore.applyNight(this);
         super.onCreate(savedInstanceState);
         Trip.load(this);
@@ -48,6 +49,18 @@ public class DriveActivity extends AppCompatActivity {
         TextView reset = Ui.pill(this, "Start a new trip", false);
         reset.setOnClickListener(v -> { Trip.reset(this); refresh(); buildTrips(); Toast.makeText(this, "New trip started", Toast.LENGTH_SHORT).show(); });
         head.addView(reset, Ui.pillParams(this, 10));
+        // 2.31: the big speed and the 0-100 timer
+        TextView sport = Ui.pill(this, "Sport", false);
+        sport.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_speed, 0, 0, 0);
+        sport.setCompoundDrawablePadding(dp(8));
+        sport.setOnClickListener(v -> startActivity(new Intent(this, SportActivity.class)));
+        head.addView(sport, Ui.pillParams(this, 10));
+        // 2.31: the engine's own readings and fault codes through an OBD adapter
+        TextView engine = Ui.pill(this, "Engine", false);
+        engine.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_engine, 0, 0, 0);
+        engine.setCompoundDrawablePadding(dp(8));
+        engine.setOnClickListener(v -> startActivity(new Intent(this, EngineActivity.class)));
+        head.addView(engine, Ui.pillParams(this, 10));
         root.addView(head);
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
@@ -260,14 +273,24 @@ public class DriveActivity extends AppCompatActivity {
     }
 
     /** Turn-by-turn in Google Maps where it is installed, else any map app at that spot. */
-    private void navigate(double[] p, String name, boolean walk) {
+    private void navigate(double[] p, String name, boolean walk) { navigate(this, p, name, walk); }
+
+    static void navigate(android.content.Context c, double[] p, String name, boolean walk) {
         Uri nav = Uri.parse(String.format(Locale.US, "google.navigation:q=%.6f,%.6f%s", p[0], p[1], walk ? "&mode=w" : ""));
         Diag.log("drive", "navigate to " + name);
-        try { startActivity(new Intent(Intent.ACTION_VIEW, nav).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; }
+        try { c.startActivity(new Intent(Intent.ACTION_VIEW, nav).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; }
         catch (Exception ignored) {}
         Uri geo = Uri.parse(String.format(Locale.US, "geo:%.6f,%.6f?q=%.6f,%.6f(%s)", p[0], p[1], p[0], p[1], Uri.encode(name)));
-        try { startActivity(new Intent(Intent.ACTION_VIEW, geo).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-        catch (Exception e) { Toast.makeText(this, "No map app on this unit", Toast.LENGTH_SHORT).show(); }
+        try { c.startActivity(new Intent(Intent.ACTION_VIEW, geo).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Exception e) { Toast.makeText(c, "No map app on this unit", Toast.LENGTH_SHORT).show(); }
+    }
+
+    /** 2.31: navigation to Home or Work (key "home" / "work") from the home screen; false if that place is not set. */
+    static boolean navigateToPlace(android.content.Context c, String key, String name) {
+        android.content.SharedPreferences p = c.getSharedPreferences("carlcd", MODE_PRIVATE);
+        if (!p.contains("place_" + key + "_lat")) return false;
+        navigate(c, new double[]{p.getFloat("place_" + key + "_lat", 0f), p.getFloat("place_" + key + "_lon", 0f)}, name, false);
+        return true;
     }
 
     private TextView stat(LinearLayout grid, String name, boolean first) {

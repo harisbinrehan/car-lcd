@@ -37,11 +37,101 @@ final class Glance {
     private int lastAlerted = -1;
     private long lastAlertDay = -1;
     private final List<View> skip = new ArrayList<>();
+    private final List<Rect> panels = new ArrayList<>();   // cards: the chip goes inside one or beside it, never across its edge
 
     Glance(Activity a, FrameLayout content) {
         this.a = a;
         this.content = content;
-        if (ThemeStore.flag(a, "f_prayer", true)) addChip();
+        show = a.getSharedPreferences("carlcd", Activity.MODE_PRIVATE).getString("glance_show", "prayer");
+        if (index(show) < 0) show = "prayer";
+        if (!show.equals("prayer") || ThemeStore.flag(a, "f_prayer", true)) addChip();
+    }
+
+    // ---------- what the chip shows (2.31: hold it, or hold OK on the remote, to choose) ----------
+
+    /** key, name in the chooser, icon. */
+    static final Object[][] SHOWS = {
+            {"prayer", "Next prayer", R.drawable.ic_prayer},
+            {"trip", "This trip: distance", R.drawable.ic_nav},
+            {"drive", "This trip: time driving", R.drawable.ic_nav},
+            {"avg", "This trip: average speed", R.drawable.ic_speed},
+            {"temp", "Outside temperature", R.drawable.ic_cloud},
+            {"coolant", "Engine: coolant (OBD adapter)", R.drawable.ic_engine},
+            {"volts", "Engine: battery (OBD adapter)", R.drawable.ic_engine},
+            {"rpm", "Engine: RPM (OBD adapter)", R.drawable.ic_engine},
+    };
+    private String show;
+    private String temp = "", cond = "";
+    private long obdAsked;
+
+    private static int index(String key) {
+        for (int i = 0; i < SHOWS.length; i++) if (SHOWS[i][0].equals(key)) return i;
+        return -1;
+    }
+
+    private boolean engine() { return show.equals("coolant") || show.equals("volts") || show.equals("rpm"); }
+
+    /** The weather the home screen has, for "Outside temperature". */
+    void setWeather(String temp, String cond) {
+        this.temp = temp == null ? "" : temp;
+        this.cond = cond == null ? "" : cond;
+    }
+
+    private void choose() {
+        String[] names = new String[SHOWS.length];
+        for (int i = 0; i < SHOWS.length; i++) names[i] = (String) SHOWS[i][1];
+        new androidx.appcompat.app.AlertDialog.Builder(a).setTitle("Show on this tile")
+                .setSingleChoiceItems(names, index(show), (d, w) -> {
+                    d.dismiss();
+                    String k = (String) SHOWS[w][0];
+                    if (k.equals(show)) return;
+                    show = k;
+                    a.getSharedPreferences("carlcd", Activity.MODE_PRIVATE).edit().putString("glance_show", k).apply();
+                    Diag.log("glance", "shows " + k);
+                    if (chip != null) { content.removeView(chip); chip = null; chipText = null; }
+                    compact = false;
+                    addChip();
+                })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private void open() {
+        Class<?> page = show.equals("prayer") ? PrayerActivity.class : show.equals("temp") ? ForecastActivity.class
+                : engine() ? EngineActivity.class : DriveActivity.class;
+        Diag.log("glance", "opened " + page.getSimpleName());
+        a.startActivity(new Intent(a, page));
+    }
+
+    /** The chip's words for a mode other than the prayer: the full form, or the short form where space is tight. */
+    private String words(boolean full) {
+        switch (show) {
+            case "trip": {
+                String km = String.format(java.util.Locale.US, Trip.metres < 100_000 ? "%.1f km" : "%.0f km", Trip.metres / 1000.0);
+                return full ? "This trip  " + km : "Trip " + km;
+            }
+            case "drive": {
+                long min = Trip.driveMs / 60_000;
+                String t = min >= 60 ? (min / 60) + " h " + String.format(java.util.Locale.US, "%02d", min % 60) + " min" : min + " min";
+                return full ? "Driving  " + t : t;
+            }
+            case "avg": {
+                double v = Trip.avgKmh();
+                String t = v > 0 ? Math.round(v) + " km/h" : "\u2014 km/h";
+                return full ? "Average  " + t : "Avg " + t;
+            }
+            case "temp":
+                if (temp.isEmpty()) return full ? "Outside  \u2014" : "\u2014";
+                return full && !cond.isEmpty() ? "Outside " + temp + "  \u00b7  " + cond : "Outside " + temp;
+            default: {
+                String name = show.equals("coolant") ? "Coolant" : show.equals("volts") ? "Battery" : "RPM";
+                double v = Obd.value(show);
+                if (!Obd.chosen(a)) return full ? name + "  \u00b7  tap to set up" : name + " \u2014";
+                if (Double.isNaN(v)) return full ? name + "  \u2014  \u00b7  " + (Obd.connected() ? "no reading" : "not connected") : name + " \u2014";
+                String t = show.equals("coolant") ? Math.round(v) + " \u00b0C" : show.equals("volts")
+                        ? String.format(java.util.Locale.US, "%.1f V", v) : String.format(java.util.Locale.US, "%,d", Math.round(v));
+                return show.equals("rpm") ? t + " rpm" : name + "  " + t;
+            }
+        }
     }
 
     private int dp(float v) { return Ui.dp(a, v); }
@@ -68,9 +158,11 @@ final class Glance {
         chip.setElevation(dp(3));
         chip.setFocusable(true);
         chip.setClickable(true);
-        chip.setOnClickListener(v -> openPrayers());
+        chip.setOnClickListener(v -> open());
+        chip.setOnLongClickListener(v -> { choose(); return true; });
+        if (!show.equals("prayer")) Trip.load(a);
         ImageView icon = new ImageView(a);
-        icon.setImageResource(R.drawable.ic_prayer);
+        icon.setImageResource((Integer) SHOWS[index(show)][2]);
         icon.setColorFilter(accent);
         chip.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
         chipText = new TextView(a);
@@ -83,8 +175,18 @@ final class Glance {
         Paint p = new Paint();
         p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17, a.getResources().getDisplayMetrics()));
         boolean ramadan = Prayer.isRamadan(a);
-        float longest = p.measureText(ramadan ? "Sehri ends 12:59 AM  ·  in 10 h 59 min" : "Maghrib 12:59 PM  ·  in 10 h 59 min");
-        float shortest = p.measureText(ramadan ? "Sehri ends 12:59 AM" : "Maghrib 12:59 PM");
+        String[] widest = {ramadan ? "Sehri ends 12:59 AM  ·  in 10 h 59 min" : "Maghrib 12:59 PM  ·  in 10 h 59 min",
+                ramadan ? "Sehri ends 12:59 AM" : "Maghrib 12:59 PM"};
+        switch (show) {
+            case "trip": widest = new String[]{"This trip  888.8 km", "Trip 888.8 km"}; break;
+            case "drive": widest = new String[]{"Driving  88 h 88 min", "88 h 88 min"}; break;
+            case "avg": widest = new String[]{"Average  188 km/h", "Avg 188 km/h"}; break;
+            case "temp": widest = new String[]{"Outside 48°  ·  Thunderstorm", "Outside 48°"}; break;
+            case "prayer": break;
+            default: widest = new String[]{"Battery  \u2014  ·  not connected", "Battery \u2014"};
+        }
+        float longest = p.measureText(widest[0]);
+        float shortest = p.measureText(widest[1]);
         fullW = Math.round(longest) + dp(14 + 24 + 10 + 18 + 4);
         shortW = Math.round(shortest) + dp(14 + 24 + 10 + 18 + 4);
         content.addView(chip, new FrameLayout.LayoutParams(fullW, dp(44), Gravity.TOP | Gravity.START));
@@ -96,12 +198,19 @@ final class Glance {
         long now = System.currentTimeMillis();
         int cur = Prayer.current(a, lat, lon, now, 20 * 60_000L);
         long[] next = Prayer.next(a, lat, lon, now);
-        if (chipText != null) {
+        if (chipText != null && !show.equals("prayer")) {
+            if (engine() && Obd.chosen(a) && now - obdAsked > 10_000) { obdAsked = now; Obd.start(a); }
+            String s = words(!compact);
+            if (!s.contentEquals(chipText.getText())) {
+                chipText.setText(s);
+                chip.setContentDescription(s + ". Tap to open, hold to choose what this shows");
+            }
+        } else if (chipText != null) {
             String s = cur >= 0 ? Prayer.label(a, cur) + " now" + (compact ? "" : "  ·  " + Prayer.clock(Prayer.times(a, lat, lon, now)[cur]))
                     : Prayer.label(a, (int) next[0]) + " " + Prayer.clock(next[1]) + (compact ? "" : "  ·  in " + Prayer.in(next[1] - now));
             if (!s.contentEquals(chipText.getText())) {
                 chipText.setText(s);
-                chip.setContentDescription("Next prayer: " + s + ". Tap for all prayer times");
+                chip.setContentDescription("Next prayer: " + s + ". Tap for all prayer times, hold to choose what this shows");
             }
         }
         // the banner at the start of a prayer (not Sunrise), once, while the home screen is in front
@@ -140,6 +249,7 @@ final class Glance {
         if (chip == null || content.getWidth() == 0) return;
         int cw = content.getWidth(), ch = content.getHeight();
         List<Rect> taken = new ArrayList<>();
+        panels.clear();
         collect(content, taken, cw * ch);
         // the full chip where it fits, else the short one (the prayer and its time, no countdown)
         for (int w : new int[]{fullW, shortW}) {
@@ -187,10 +297,17 @@ final class Glance {
         return x < 0 ? null : new int[]{x, y};
     }
 
-    private static boolean free(List<Rect> taken, int x, int y, int w, int h, int gap, int cw, int ch) {
+    private boolean free(List<Rect> taken, int x, int y, int w, int h, int gap, int cw, int ch) {
         if (x < 0 || y < 0 || x + w > cw || y + h > ch) return false;
         Rect r = new Rect(x - gap, y - gap, x + w + gap, y + h + gap);
         for (Rect t : taken) if (Rect.intersects(r, t)) return false;
+        Rect c = new Rect(x, y, x + w, y + h);
+        for (Rect p : panels) {
+            if (!Rect.intersects(r, p)) continue;
+            Rect in = new Rect(p);
+            in.inset(gap / 2, gap / 2);
+            if (!in.contains(c)) return false;            // across a card's edge
+        }
         return true;
     }
 
@@ -206,6 +323,9 @@ final class Glance {
         if (v == chip || v == banner || skip.contains(v) || v.getVisibility() != View.VISIBLE || v.getWidth() == 0) return;
         if (v instanceof ViewGroup && !(v.isClickable() || v.isFocusable())) {
             ViewGroup g = (ViewGroup) v;
+            if (g.getBackground() != null && g != content && g.getWidth() * g.getHeight() < screenArea * 0.45f
+                    && !(g.getBackground() instanceof android.graphics.drawable.ColorDrawable
+                    && ((android.graphics.drawable.ColorDrawable) g.getBackground()).getAlpha() == 0)) panels.add(rectOf(g));
             for (int i = 0; i < g.getChildCount(); i++) collect(g.getChildAt(i), out, screenArea);
             return;
         }

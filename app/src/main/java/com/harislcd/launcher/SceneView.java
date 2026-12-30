@@ -219,6 +219,7 @@ public class SceneView extends View {
     private float nextCar = 3f;
     private String vehTest;                             // debug builds only: vehicles parked for the tests
     private boolean trafficOn = true;                   // 2.24: the owner can switch the traffic off (Themes page, f_traffic)
+    private boolean dustOn = true;                      // 2.31: and the dust, spray and blowing sand (Car LCD settings, f_dust)
 
     private CarView carView;
     // 2.25: the car glides. 2.15 to 2.24 shook it on its springs while moving and kicked it at every joint in the road
@@ -1620,6 +1621,7 @@ public class SceneView extends View {
         super.onWindowVisibilityChanged(visibility);
         lastNanos = 0;
         if (visibility == VISIBLE) trafficOn = ThemeStore.flag(getContext(), "f_traffic", true);   // set on the Themes page
+        if (visibility == VISIBLE) dustOn = ThemeStore.flag(getContext(), "f_dust", true);         // set in Car LCD settings
         if (visibility == VISIBLE && BuildConfig.DEBUG)                 // tests: "idx lane z same;..." parks vehicles
             vehTest = getContext().getSharedPreferences("carlcd", Context.MODE_PRIVATE).getString("veh_test", null);
         if (visibility == VISIBLE) kick(); else removeCallbacks(tick);
@@ -1839,6 +1841,7 @@ public class SceneView extends View {
                 break;
             }
             case DUNES: case KARAKORAM: {                                   // sand or grit blown across the road
+                if (!dustOn) break;
                 gap = 7f;
                 int sc = world == DUNES ? (dark ? 0x50786250 : 0x8CEBCB96) : (dark ? 0x40685C4E : 0x66CDB894);
                 k0 = (long) Math.floor((dist + zmin(90f, 30f)) / gap); k1 = (long) Math.ceil((dist + zmax(90f, 30f)) / gap);
@@ -2086,7 +2089,7 @@ public class SceneView extends View {
     }
 
     private void stepSpray(float dt) {
-        if (sprayColor == 0) return;
+        if (sprayColor == 0 || !dustOn) { sN = 0; return; }
         int j = 0;
         float drag = Math.min(1f, dt * (world == MONSOON ? 3f : 1.8f)), grav = world == MONSOON ? -6f : world == ALPINE ? -2.5f : -0.9f;
         for (int i = 0; i < sN; i++) {
@@ -3737,7 +3740,7 @@ public class SceneView extends View {
 
     /** Behind the car: the farther half of the particles; the front copy draws the nearer half over the car. */
     private void drawParticles(Canvas c, boolean nearHalf) {
-        if (ptN == 0) return;
+        if (ptN == 0 || particles == P_DUST && !dustOn) return;
         float d = getResources().getDisplayMetrics().density, drift = vel * 0.012f;
         for (int i = 0; i < ptN; i++) {
             float z = ptZ[i];

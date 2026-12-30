@@ -61,6 +61,7 @@ public class ThemesActivity extends AppCompatActivity {
         dynamic = savedInstanceState != null ? savedInstanceState.getBoolean("dynamic") : ThemeStore.isDrive(current);
         final String mode = ThemeStore.mode(this);
         setTheme(ThemeStore.style(this, current));
+        ThemeStore.applyAccent(this);
         ThemeStore.applyNight(this);
         super.onCreate(savedInstanceState);
 

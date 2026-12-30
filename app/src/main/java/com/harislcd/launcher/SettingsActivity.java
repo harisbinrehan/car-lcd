@@ -27,6 +27,10 @@ public class SettingsActivity extends AppCompatActivity {
             {"f_focus", "Driving focus", "Above 10 km/h, Apps, Themes and Settings step aside and Now Playing gets bigger.", true},
             {"f_fade", "Smooth changes", "Theme and light / dark changes fade over instead of jumping.", true},
             {"f_glow", "Album-art glow", "A soft light along the bottom of the screen in the colour of the song's artwork.", true},
+            {"f_map", "Map on the Android Auto tile", "A live map of where you are inside the Android Auto tile (a tap still "
+                    + "opens Android Auto). The map comes from OpenStreetMap over the internet and is kept on the unit.", true},
+            {"f_dust", "Dust and spray on the road", "In the moving backgrounds: the dust, snow or water the wheels throw "
+                    + "up, sand blowing across the road and dust in the desert air.", true},
             {"f_chime", "Speed warning sound", "A short chime when the car goes over the speed limit above.", false},
             {"f_annotate", "Pen button", "A round pen on the home screen: tap it and draw on the screen with a finger, like "
                     + "Google Meet's annotate. Drag it to put it anywhere.", true},
@@ -48,6 +52,7 @@ public class SettingsActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         setTheme(ThemeStore.style(this, ThemeStore.theme(this)));
+        ThemeStore.applyAccent(this);
         ThemeStore.applyNight(this);
         super.onCreate(savedInstanceState);
         LinearLayout root = new LinearLayout(this);
@@ -64,6 +69,19 @@ public class SettingsActivity extends AppCompatActivity {
         root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
         build();
+        String focus = getIntent().getStringExtra("focus");          // back where it was after the accent changed
+        if (focus != null) {
+            getIntent().removeExtra("focus");
+            scroll.post(() -> {
+                View v = page.findViewWithTag(focus);
+                if (v == null) return;
+                android.graphics.Rect r = new android.graphics.Rect();
+                v.getDrawingRect(r);
+                page.offsetDescendantRectToMyCoords(v, r);
+                scroll.scrollTo(0, Math.max(0, r.top - dp(160)));
+                v.requestFocus();
+            });
+        }
     }
 
     @Override protected void onResume() { super.onResume(); ui.post(netTick); Updater.continueIfWaiting(this); }
@@ -112,6 +130,7 @@ public class SettingsActivity extends AppCompatActivity {
                     sb.append("\nThe traffic on the road: photographs from Wikimedia Commons, cut out, number plates blanked.\n");
                     for (String[] r : Vehicles.CREDITS) sb.append("\n").append(r[0]).append(": ").append(r[1]).append("\n");
                 }
+                sb.append("\nThe map on the Android Auto tile: \u00a9 OpenStreetMap contributors (openstreetmap.org/copyright).\n");
                 new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Photo credits").setMessage(sb)
                         .setPositiveButton("OK", null).show();
             });
@@ -163,9 +182,112 @@ public class SettingsActivity extends AppCompatActivity {
         }
         extra.addView(scrollRow(amb));
 
+        // ---- 2.31: the welcome when the car starts, the goodbye when it is switched off
+        LinearLayout wel = card(left, "Welcome and goodbye");
+        android.content.SharedPreferences wp = getSharedPreferences("carlcd", MODE_PRIVATE);
+        String nm = Welcome.name(this);
+        TextView name = Ui.pill(this, nm.isEmpty() ? "Your name: not set" : "Your name: " + nm, false);
+        name.setTag("w_name");
+        name.setOnClickListener(v -> askName());
+        wel.addView(name, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56)));
+        toggle(wel, new Object[]{"welcome", "Welcome on start", "When the car starts: your initial glows in, your car rises out of the "
+                + "dark with its lamps on, and a greeting plays over the music.", true});
+        wel.addView(sub("When"));
+        LinearLayout gaps = new LinearLayout(this);
+        int gp = Welcome.gap(this);
+        int[] gv = {0, 30, 120};
+        String[] gn = {"Every start", "After 30 min off", "After 2 h off"};
+        for (int i = 0; i < gv.length; i++) {
+            final int k = gv[i];
+            TextView p = Ui.pill(this, gn[i], k == gp);
+            p.setTag("w_gap" + k);
+            p.setOnClickListener(v -> { wp.edit().putInt("welcome_gap", k).apply(); rebuildAt("w_gap" + k); });
+            gaps.addView(p, Ui.pillParams(this, i == 0 ? 0 : 8));
+        }
+        wel.addView(scrollRow(gaps));
+        wel.addView(sub("Sound"));
+        LinearLayout snd = new LinearLayout(this);
+        String cur = Welcome.sound(this);
+        String[] sk = {"voice", "chime", "own", "none"};
+        String[] sn = {"Your name spoken", "Chime", "Your own sound", "None"};
+        for (int i = 0; i < sk.length; i++) {
+            final String k = sk[i];
+            TextView p = Ui.pill(this, sn[i], k.equals(cur));
+            p.setTag("w_snd" + k);
+            p.setOnClickListener(v -> {
+                if (k.equals("own") && Welcome.ownSound(this).length() == 0) { pickSound(); return; }
+                wp.edit().putString("welcome_sound", k).apply();
+                rebuildAt("w_snd" + k);
+            });
+            snd.addView(p, Ui.pillParams(this, i == 0 ? 0 : 8));
+        }
+        wel.addView(scrollRow(snd));
+        TextView sndNote = sub(Welcome.ownSound(this).length() > 0 ? "Your own sound is kept (up to 20 seconds plays)." : "");
+        wel.addView(sndNote);
+        if ("voice".equals(cur)) Welcome.voiceAvailable(this, ok -> sndNote.setText(ok
+                ? "The unit says \u201c" + WelcomeView.greeting() + (nm.isEmpty() ? "" : ", " + nm) + "\u201d in its own voice."
+                : "This unit has no voice installed, so the chime plays instead."));
+        LinearLayout wb = new LinearLayout(this);
+        TextView file = Ui.pill(this, Welcome.ownSound(this).length() > 0 ? "Choose another sound" : "Choose a sound file", false);
+        file.setOnClickListener(v -> pickSound());
+        wb.addView(file, Ui.pillParams(this, 0));
+        TextView tryW = Ui.pill(this, "Try the welcome", true);
+        tryW.setOnClickListener(v -> Welcome.show(this, WelcomeView.WELCOME));
+        wb.addView(tryW, Ui.pillParams(this, 8));
+        wel.addView(scrollRow(wb));
+        toggle(wel, new Object[]{"goodbye", "Goodbye on switch-off", "The car's lamps blink as if locking, today's drive shows, then "
+                + "the screen fades to black. Needs a unit that stays on a few seconds after the key.", true});
+        LinearLayout gb = new LinearLayout(this);
+        TextView tryG = Ui.pill(this, "Try the goodbye", false);
+        tryG.setOnClickListener(v -> Welcome.show(this, WelcomeView.GOODBYE));
+        gb.addView(tryG, Ui.pillParams(this, 0));
+        boolean over = Welcome.canOverlay(this);
+        TextView ov = Ui.pill(this, over ? "Shows over other apps: allowed" : "Allow it over other apps", false);
+        ov.setEnabled(!over);
+        ov.setAlpha(over ? 0.6f : 1f);
+        ov.setOnClickListener(v -> {
+            try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    android.net.Uri.parse("package:" + getPackageName()))); }
+            catch (Exception e) { openSystem(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION); }
+        });
+        gb.addView(ov, Ui.pillParams(this, 8));
+        wel.addView(scrollRow(gb));
+        wel.addView(sub(over ? "The welcome shows even when the car starts in Android Auto or the radio."
+                : "Without this, the welcome waits for the home screen (it won't show over Android Auto)."));
+
         // ---- look
         LinearLayout look = card(right, "Look");
-        for (Object[] s : SWITCHES) if (s[0].equals("f_fade") || s[0].equals("f_glow")) toggle(look, s);
+        for (Object[] s : SWITCHES) if (s[0].equals("f_fade") || s[0].equals("f_glow") || s[0].equals("f_map") || s[0].equals("f_dust")) toggle(look, s);
+        look.addView(sub("Accent colour (icons, buttons, dials; every theme)"));
+        LinearLayout acc = new LinearLayout(this);
+        String curAcc = ThemeStore.accent(this);
+        boolean darkCards = ThemeStore.darkCards(this);
+        for (int i = 0; i < ThemeStore.ACCENTS.length; i++) {
+            Object[] ac = ThemeStore.ACCENTS[i];
+            final String k = (String) ac[0];
+            TextView p = Ui.pill(this, (String) ac[1], k.equals(curAcc));
+            p.setTag("acc_" + k);
+            // a dot of the colour it gives in this theme (the theme's own accent for "Theme's own")
+            int dot = k.isEmpty() ? (curAcc.isEmpty() ? ThemeStore.color(this, R.attr.cAccent) : themeAccent())
+                    : (Integer) ac[darkCards ? 3 : 2];
+            android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+            d.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            d.setColor(dot);
+            d.setStroke(Ui.dp(this, 2), k.equals(curAcc) ? ThemeStore.color(this, R.attr.cOnAccent) : ThemeStore.color(this, R.attr.cHair));
+            d.setSize(Ui.dp(this, 18), Ui.dp(this, 18));
+            p.setCompoundDrawablesWithIntrinsicBounds(d, null, null, null);
+            p.setCompoundDrawablePadding(Ui.dp(this, 10));
+            p.setContentDescription("Accent colour " + ac[1] + (k.equals(curAcc) ? ", chosen" : ""));
+            p.setOnClickListener(v -> {
+                if (k.equals(ThemeStore.accent(this))) return;
+                ThemeStore.setAccent(this, k);
+                Diag.log("accent", k.isEmpty() ? "theme's own" : k);
+                getIntent().putExtra("focus", "acc_" + k);
+                recreate();                       // this page takes the new colour at once; the others when they open
+            });
+            acc.addView(p, Ui.pillParams(this, i == 0 ? 0 : 8));
+        }
+        look.addView(scrollRow(acc));
 
         // ---- annotate: the pen on the home screen, and what it starts with
         LinearLayout ann = card(right, "Annotate");
@@ -312,6 +434,50 @@ public class SettingsActivity extends AppCompatActivity {
         }
     }
 
+    private static final int PICK_SOUND = 7101;
+
+    private void pickSound() {
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), PICK_SOUND);
+        } catch (Exception e) {
+            try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("audio/*"), PICK_SOUND); }
+            catch (Exception e2) { Toast.makeText(this, "No app on this unit can pick a sound file", Toast.LENGTH_LONG).show(); }
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_SOUND || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        int sec = Welcome.keepOwnSound(this, data.getData());
+        if (sec < 0) { Toast.makeText(this, "That file could not be read as a sound", Toast.LENGTH_LONG).show(); return; }
+        getSharedPreferences("carlcd", MODE_PRIVATE).edit().putString("welcome_sound", "own").apply();
+        Diag.log("settings", "own welcome sound, " + sec + " s");
+        Toast.makeText(this, sec > 20 ? "Kept. It is " + sec + " s long, so the first 20 seconds play" : "Kept. It plays when the car starts",
+                Toast.LENGTH_LONG).show();
+        rebuildAt("w_sndown");
+    }
+
+    private void askName() {
+        EditText e = field("Your name, e.g. Ali", false);
+        e.setText(Welcome.name(this));
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        LinearLayout box = new LinearLayout(this);
+        box.setPadding(dp(24), dp(12), dp(24), 0);
+        box.addView(e, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56)));
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Your name")
+                .setMessage("Used for the welcome and goodbye, and kept only on this unit.")
+                .setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    String n = e.getText().toString().trim();
+                    if (n.length() > 24) n = n.substring(0, 24);
+                    getSharedPreferences("carlcd", MODE_PRIVATE).edit().putString("user_name", n).apply();
+                    Diag.log("settings", n.isEmpty() ? "name cleared" : "name set");      // never the name itself
+                    rebuildAt("w_name");
+                })
+                .setNegativeButton("Cancel", null).show();
+    }
+
     private LinearLayout column() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -332,6 +498,14 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     /** Builds the page again and puts the remote's focus back on the control with this tag. */
+    /** The theme's own accent, without the chosen one laid over it. */
+    private int themeAccent() {
+        android.content.res.Resources.Theme t = getResources().newTheme();
+        t.applyStyle(ThemeStore.style(this, ThemeStore.theme(this)), true);
+        android.util.TypedValue v = new android.util.TypedValue();
+        return t.resolveAttribute(R.attr.cAccent, v, true) ? v.data : ThemeStore.color(this, R.attr.cAccent);
+    }
+
     private void rebuildAt(String tag) {
         build();
         View again = page.findViewWithTag(tag);

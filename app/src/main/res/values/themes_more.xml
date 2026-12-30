@@ -415,6 +415,24 @@
         <item name="cTick2">@color/bauhaus_cTick2</item>
         <item name="cAccent2">@color/bauhaus_cAccent2</item>
     </style>
+    <style name="Theme.CarLCD.Atlas">
+        <item name="cScreenTop">@color/atlas_cScreenTop</item>
+        <item name="cScreenBottom">@color/atlas_cScreenBottom</item>
+        <item name="cRail">@color/atlas_cRail</item>
+        <item name="cCard">@color/atlas_cCard</item>
+        <item name="cTile">@color/atlas_cTile</item>
+        <item name="cHair">@color/atlas_cHair</item>
+        <item name="cFg">@color/atlas_cFg</item>
+        <item name="cSoft">@color/atlas_cSoft</item>
+        <item name="cMuted">@color/atlas_cMuted</item>
+        <item name="cAccent">@color/atlas_cAccent</item>
+        <item name="cOnAccent">@color/atlas_cOnAccent</item>
+        <item name="cGlow">@color/atlas_cGlow</item>
+        <item name="cDial">@color/atlas_cDial</item>
+        <item name="cTick">@color/atlas_cTick</item>
+        <item name="cTick2">@color/atlas_cTick2</item>
+        <item name="cAccent2">@color/atlas_cAccent2</item>
+    </style>
     <style name="Theme.CarLCD.Highway">
         <item name="cScreenTop">@color/highway_cScreenTop</item>
         <item name="cScreenBottom">@color/highway_cScreenBottom</item>

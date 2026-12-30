@@ -118,7 +118,59 @@ Developer options on the unit: long-press **Settings** in this launcher.
     cost), Places (Home / Work kept on the unit with "Set to here" from `Trip.here`; Go starts Google Maps navigation,
     else a map app), "Walk to it" for the parked spot, and Recent trips (`trip_hist`, the last 12 that ended, over 0.5 km).
     None of these places is ever logged.
-- `ThemeStore` — 37 static themes + 2 dynamic layouts (2.21; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
+  **2.31, the owner on 2026-12-30** (an advert reel of a paid head-unit launcher: "all these new features in our
+  application"; the owner picked all eight; then "make sure everything works and is fully responsive ... production
+  ready"). Our own versions in Car LCD's look; nothing of that product's design, pictures or sounds is copied:
+  - **Welcome / goodbye** (`Welcome`, `WelcomeView`): at boot, screen-on or the unit's ACC signal, a badge glows in, the
+    car rises out of the dark with its lamps lit and a greeting plays: the owner's name spoken by the unit's
+    text-to-speech (pref `user_name`, typed on the unit, never committed or logged), a chime, the owner's own sound
+    file, or none (`welcome_sound`), over the music without pausing it. `welcome_gap`: every start, after 30 min or 2 h
+    off. Goodbye (`goodbye`): the lamps blink as when locking, this trip's time and distance, a fade to black; only if
+    the unit stays on a few seconds after the key is off. Shown over other apps (Android Auto, radio) with "Display over
+    other apps" (SYSTEM_ALERT_WINDOW), else when the home screen shows; a tap or any key ends it. Android's own Settings
+    app hides overlays, so test it over another app. Debug: `am broadcast -a com.harislcd.launcher.TEST_WELCOME --es
+    what welcome|goodbye`.
+  - **Full-screen music** (`MusicActivity`, `Player`, `WaveView`): a tap on Now Playing (any theme) opens the song
+    full screen: artwork, title, artist, the app, a progress bar (tap or drag to seek where the player allows), 96/120 dp
+    previous / play / next, over a field of glowing dots that rise and fall in waves in the artwork's colours. "Waves:
+    follow the music" (pref `waves_sound`) asks for the microphone permission (needed by Android's `Visualizer`, which
+    only reads the unit's own output); without it the waves move by themselves. `Player` is the Now Playing logic shared
+    with the home screen (Android Auto's host included). No volume buttons (the owner in 2.29).
+  - **Sport timer** (`SportActivity`, from the Drive page): a big speed, 0–60 / 0–80 / 0–100 km/h timed from moving
+    off, best times kept (`sport_best_*`); the OBD speed and RPM when an adapter is connected, else GPS.
+  - **Engine page** (`EngineActivity`, `Obd`, `Elm`, `ObdCodes`, from the Drive page): an ELM327 adapter over Bluetooth
+    (paired, SPP) or Wi-Fi (`obd_kind`, `obd_bt`, `obd_host`, default 192.168.0.10:35000). Gauges (RPM dial, speed,
+    coolant, intake, load, throttle, battery volts, fuel, outside air and more, only the PIDs the car answers), check
+    engine codes in plain words (clear only when stopped), warnings (coolant, battery). `Obd` keeps reading after the
+    page closes (for Sport and the home chip), retrying with a back-off up to 30 s. Test without a car:
+    `python3 tools/test/fake_elm.py --port 35000`, from the emulator at 10.0.2.2:35000; `tools/test/ElmTest.java`.
+  - **Map on the Android Auto tile** (`MapTile`, switch `f_map`, on): the tile keeps its icon, words and tap (Android
+    Auto) and shows a live street map of where the car is behind them, with an arrow turned to the GPS bearing (a dot
+    standing still) in the free corner, and "© OpenStreetMap". Squares from tile.openstreetmap.org (zoom 16; a proper
+    User-Agent, only 200 image responses kept: CARTO's basemaps now answer a key-required placeholder with 200),
+    cached in `cache/map` under 12 MB, coloured to the theme (greyed by day, inverted by night). The position is never
+    logged. Credited in Car LCD settings › Photo credits and the README.
+  - **Tiles you choose**: the home chip of 2.29 (`Glance`) shows what the owner picks by holding it (or holding OK on
+    a remote): next prayer (default), this trip's distance, driving time or average, outside temperature, or the engine's
+    coolant, battery or RPM (pref `glance_show`); a tap opens the matching page. The chip is never placed across a
+    card's edge (before, it lay over the left card's edge in Kumiko).
+  - **Accent colour** (Car LCD settings › Look, pref `accent`): Theme's own, red, ice blue, amber, violet, green, laid
+    over any theme with `ThemeStore.applyAccent` right after `setTheme` on every page (and after a light/dark switch):
+    styles in `values/accents.xml`, a dark shade in a theme's light form and a bright one in its dark form (`darkCards`
+    follows night mode: the glass themes' see-through cards made a colour test pick the wrong shade).
+  - **Atlas** (key `atlas`, the 38th static theme; the owner's picture of a custom head-unit screen: "Make sure this
+    layout is included"): a rail on the left (clock, Radio, Bluetooth, Music, YouTube, Equalizer, Apps, Themes,
+    Settings); the car in the middle under "Toyota / Vitz Hybrid", the speed under it and a strip of this trip's
+    driving time (`txt_drive_time`, which also makes `txt_date` the short "Wed 30 Dec"), the date and the weather; on
+    the right a big live map that is the Android Auto tile (MapTile; in a map with room the car goes near the middle,
+    not into a corner) with the heading and Home / Work (`btn_place_home/work`: navigation to the places kept on the
+    Drive page, `DriveActivity.navigateToPlace`; not set yet: a toast and the Drive page), and the player under it.
+    No volume. Inside the map a remote's direction search always finds the map itself, so the way in and out is set
+    with `nextFocus*` in `layouts.py`. Our own design and colours (graphite, signal red); nothing of that product's.
+  - **Dust on / off** (Car LCD settings › Look, pref `f_dust`, on): in the moving backgrounds, the dust, snow or spray
+    the wheels throw up (`stepSpray`), sand blowing across the road (Cholistan, Karakoram) and the dust in the desert
+    air (`P_DUST`). `SceneView` reads it whenever its window shows again.
+- `ThemeStore` — 38 static themes + 2 dynamic layouts (2.21; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `bg_<theme>` = the background chosen for a theme or layout, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature
   switches `f_dim` `f_focus` `f_fade` `f_glow` `f_chime`, `speed_limit`, `bg_time` (2.25), `bg_favs` = favourite backgrounds (2.26)); maps theme to style and layout.
@@ -267,7 +319,7 @@ Developer options on the unit: long-press **Settings** in this launcher.
     is one of 18 worlds (20 since 2.25; `ThemeStore.WORLDS`, the old world keys plus eight new) kept per layout in `bg_<layout>`
     (`defaultWorld` if none). An old Drive theme key in prefs turns into `dyn_glass_<its 2.18 pose>` with that world
     (`ThemeStore.theme`). The style (colours) of a dynamic layout is its world's palette (`ThemeStore.style(Context, theme)`,
-    which every page now calls). The 37 other themes are the **static** ones; since 2.19 a static theme can also have a
+    which every page now calls). The 38 other themes are the **static** ones; since 2.19 a static theme can also have a
     world behind it as a still picture (`MainActivity.addScenery`: the world drawn once by `Previews.still`, under a veil
     of the theme's `cScreenTop`; its own background and `BackdropView` pattern make way).
   - **Vista** (removed in 2.21; was `activity_main_vista.xml`, the `VISTA` block of `layouts.py`): clock and date top left, a glass player
@@ -572,7 +624,7 @@ cars/parts/palettes/layouts, then previews.
   (car parts in every theme; an odd single-theme failure is usually timing, rerun that theme),
   `dpadwalk.py` (remote reachability), `unit.sh` (flaky-link adb).
   They use `$ADB` (default `adb`) and write screenshots to `$CARLCD_WORK` (default `/tmp/carlcd`).
-- Check every change in **all 37 static themes and both dynamic layouts x light and dark** (with a few backgrounds) for clipping, and with a remote (D-pad):
+- Check every change in **all 38 static themes and both dynamic layouts x light and dark** (with a few backgrounds) for clipping, and with a remote (D-pad):
   every control must be reachable and show a focus ring.
 - Things only the real unit can prove: radio/Android Auto/Bluetooth playback and station
   switching, the parking-light signal, GPS speed/heading, the physical Home button, remote hold.

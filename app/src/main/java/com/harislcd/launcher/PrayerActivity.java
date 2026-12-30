@@ -40,6 +40,7 @@ public class PrayerActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         setTheme(ThemeStore.style(this, ThemeStore.theme(this)));
+        ThemeStore.applyAccent(this);
         ThemeStore.applyNight(this);
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("carlcd", MODE_PRIVATE);

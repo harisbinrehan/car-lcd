@@ -8,5 +8,6 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         Diag.init(this);
+        Welcome.init(this);          // 2.31: the welcome when the car starts, the goodbye when it is switched off
     }
 }

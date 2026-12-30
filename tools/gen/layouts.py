@@ -500,6 +500,42 @@ bhright=L([L([date(20,MED),SP(),wmini('android:layout_marginEnd="6dp"'),mini("th
           "vertical",w="0dp",h="match_parent",extra=f'{W1()} {ms(12)}')
 save("bauhaus",root("L",[bhleft,bhright],"horizontal"))
 
+# ATLAS (2.31, the owner's picture of a custom head-unit screen: "Make sure this layout is included"): a rail of apps on the
+# left with the clock at its top; the car in the middle under its name, the speed under it and a strip of drive time,
+# date and weather; on the right a big live map (the Android Auto tile: MapTile draws the street map in it, a tap opens
+# Android Auto) with the heading and Home / Work, and the player under it. No volume (the owner in 2.29).
+def railbtn(k): return sq(k,28,13,w="match_parent",h="0dp",extra=W1(),bg=BL)
+TINT='android:tint="?attr/cFg"'
+def stat(icon_,val,lab,vid=None,lid=None,iid=None):
+    return L([F([I(icon_,26,id=iid,extra=f'{GC} {TINT if not iid else ""}')],w="48dp",h="48dp",extra='android:background="@drawable/tile_bg"'),
+              L([T(val,22,id=vid,extra=f'{MED} android:maxLines="1"'),T(lab,13,"cMuted",id=lid,extra=f'{mt(4)} android:maxLines="1" android:ellipsize="end"')],"vertical",w="0dp",extra=f'{W1()} {ms(12)}')],
+             w="0dp",h="match_parent",extra=f'{W1()} android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="8dp"')
+# the remote: inside the map a direction search always finds the map itself first, so the way in and out is set here
+def place(id_,ic,lab,other,side):
+    return L([I(ic,24,extra=TINT),T(lab,16,extra=f'{ms(8)} {MED}')],w="wrap_content",h="56dp",id=id_,
+             extra=f'android:gravity="center_vertical" android:paddingStart="18dp" android:paddingEnd="20dp" android:background="@drawable/pill_card_bg" {CLICK} {ms(10)} '
+                   f'android:nextFocusUp="@+id/tile_auto" android:nextFocusDown="@+id/np_play" android:nextFocus{side}="@+id/{other}"')
+atrail=L([L([clock(30,13)],h="64dp",extra='android:gravity="center"'),V("match_parent","1dp","?attr/cHair",'android:layout_marginStart="14dp" android:layout_marginEnd="14dp" android:layout_marginBottom="6dp"')]
+         +[railbtn(k) for k in ["radio","bt","music","yt","eq","apps","theme","set"]],
+         "vertical",w="128dp",h="match_parent",extra=f'{CARD} android:padding="8dp"')
+atname=L([label("Toyota"),T("Vitz Hybrid",26,extra=f'{MED} {mt(4)}')],"vertical",h="64dp",extra='android:paddingStart="8dp" android:paddingTop="6dp"')
+atcar=F([V("520dp","300dp","@drawable/halo",GC),car("atlas",GC)],h="0dp",extra=W1())
+atspeed=L(speed(64,18),w="wrap_content",extra='android:layout_gravity="center_horizontal" android:gravity="bottom" android:layout_marginBottom="10dp"')
+atstrip=L([stat("ic_timer","0 min","Drive time",vid="txt_drive_time"),div(48,0),
+           stat("ic_calendar","Wed 30 Dec","Date",vid="txt_date"),div(48,0),
+           stat("ic_sun","--°","",vid="txt_temp",lid="txt_cond",iid="img_weather")],h="96dp",extra=CARD)
+atcentre=L([atname,atcar,atspeed,atstrip],"vertical",w="0dp",h="match_parent",extra=f'{W1()} android:layout_marginStart="12dp" android:layout_marginEnd="12dp"')
+atmap=F([L([compass(60,'android:nextFocusDown="@+id/tile_auto"'),hrow(20,14,ms(2))],w="wrap_content",h="60dp",extra='android:layout_gravity="top|start" android:layout_margin="12dp" android:paddingEnd="20dp" android:gravity="center_vertical" android:background="@drawable/pill_card_bg"'),
+         L([I("ic_aa",34),T("Android Auto",18,extra=f'{ms(12)} {MED}')],w="wrap_content",extra='android:layout_gravity="bottom|start" android:layout_marginStart="18dp" android:layout_marginBottom="84dp" android:gravity="center_vertical"'),
+         L([place("btn_place_home","ic_home","Home","btn_place_work","Right"),place("btn_place_work","ic_work","Work","btn_place_home","Left")],w="wrap_content",extra='android:layout_gravity="bottom|start" android:layout_margin="12dp" android:layout_marginStart="2dp"')],
+        h="0dp",id="tile_auto",extra=f'{W1()} android:background="@drawable/tile_bg" {CLICK} android:contentDescription="Android Auto" android:nextFocusUp="@+id/btn_compass" android:nextFocusDown="@+id/btn_place_home"')
+atnp=L([L([F([I("ic_music",30,id="np_art",extra=GC)],w="64dp",h="64dp",extra='android:background="@drawable/tile_bg"'),
+           L([nptv("np_title","Nothing playing",20,"cFg",MED+MARQ),nptv("np_sub","Tap play to start",15,"cMuted",mt(4))],"vertical",w="0dp",extra=f'{W1()} {ms(14)}')],extra='android:gravity="center_vertical"'),
+        L([npbtn("np_prev","ic_prev"),npplay(),npbtn("np_next","ic_next")],w="wrap_content",extra=f'android:layout_gravity="center_horizontal" android:gravity="center_vertical" {mt(8)}')],
+       "vertical",h="196dp",id="np_root",extra=f'{mt(12)} android:padding="16dp" android:background="@drawable/card_focus_bg" android:clickable="true" android:focusable="false"')
+atright=L([atmap,atnp],"vertical",w="400dp",h="match_parent")
+save("atlas",root("L",[atrail,atcentre,atright],"horizontal"))
+
 p=f"{R}/layout/activity_main.xml"; c=open(p).read()
 
 # DRIVE (2.15, redone in 2.16): one arrangement for the nine animated Drive themes. SceneView fills the screen with a
