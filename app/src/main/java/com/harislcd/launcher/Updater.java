@@ -145,11 +145,13 @@ final class Updater {
         h.setReadTimeout(15000);
         h.setRequestProperty("Accept", "application/vnd.github+json, application/json, application/octet-stream");
         h.setRequestProperty("User-Agent", "car-lcd-updater");
-        int status = h.getResponseCode();
-        if (status == 404) throw new Exception("No release published yet");
-        if (status == 403 || status == 429) throw new Exception("GitHub is busy, try again in an hour");
-        if (status != 200) throw new Exception("GitHub answered " + status);
-        return new JSONObject(read(h.getInputStream()));
+        try {
+            int status = h.getResponseCode();
+            if (status == 404) throw new Exception("No release published yet");
+            if (status == 403 || status == 429) throw new Exception("GitHub is busy, try again in an hour");
+            if (status != 200) throw new Exception("GitHub answered " + status);
+            return new JSONObject(read(h.getInputStream()));
+        } finally { h.disconnect(); }                        // 2.35: the connection was held after every check
     }
 
     /** Reads either latest.json ({code, name, notes, url, size}) or GitHub's own description of a release. */

@@ -188,6 +188,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
     /** Lays out the home screen and wires every control (from onCreate, and again in place on a light / dark change). */
     private void buildScreen() {
+        hiddenCar = null;
         setContentView(ThemeStore.layout(appliedMode));
         appliedBg = ThemeStore.background(this, appliedMode);
         appliedBgTime = ThemeStore.bgTime(this);
@@ -268,7 +269,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         findViewById(R.id.item_apps).setOnClickListener(v -> startActivity(new Intent(this, AppsActivity.class)));
         set(findViewById(R.id.txt_theme), "Themes");
         findViewById(R.id.item_theme).setOnClickListener(v -> startActivity(new Intent(this, ThemesActivity.class)));
-        findViewById(R.id.item_settings).setOnClickListener(v -> openSettings());
+        // 2.35 (the owner: the home screen's Settings should open our settings): Car LCD settings, which has a button to
+        // the unit's own settings at the top; holding it still opens Developer options
+        findViewById(R.id.item_settings).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         // 2.31, Atlas: Home / Work on the map start the navigation to the places kept on the Drive page
         placeButton(R.id.btn_place_home, "home", "Home");
         placeButton(R.id.btn_place_work, "work", "Work");
@@ -290,6 +293,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         launchOn(R.id.tile_bt, PKG_BT);
         // these two have no normal launcher entry of their own, so open the exact screen
         componentOn(R.id.tile_auto, PKG_AUTO, PKG_AUTO + ".AndroidAuto");
+        if (mapTile != null) mapTile.release();                 // the screen before a light/dark rebuild
         mapTile = MapTile.attach(this, findViewById(R.id.tile_auto));
         if (mapTile != null) {
             if (havePosition) mapTile.setPosition(lat, lon, Float.NaN);
@@ -372,14 +376,15 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
      * background and pattern make way for it.
      */
     /**
-     * 2.32 (the owner: "give an option to remove the car"): in a static theme the car can be taken off the home screen
-     * (`f_car`, Car LCD settings › Look). It is only made invisible, so nothing else moves, and so are the plain
-     * decoration views beside it (the halo or floor glow under it). Returns whether a car shows.
+     * 2.32 (the owner: "give an option to remove the car"): the car can be taken off the home screen (`f_car`, Car LCD
+     * settings › Look); since 2.35 in the dynamic layouts too (the owner: "it should be removed in both"), where the
+     * moving scene drops its lamps' beam, reversing aids and spray with it. It is only made invisible, so nothing else
+     * moves, and so are the plain decoration views beside it (the halo or floor glow under it). Returns whether a car shows.
      */
     private boolean showCar() {
         View car = findViewById(R.id.car_view);
         if (car == null) return false;
-        if (ThemeStore.isDrive(appliedMode) || ThemeStore.flag(this, "f_car", true)) return true;
+        if (ThemeStore.flag(this, "f_car", true)) return true;
         car.setVisibility(View.INVISIBLE);
         if (car.getParent() instanceof android.view.ViewGroup) {
             android.view.ViewGroup g = (android.view.ViewGroup) car.getParent();
@@ -388,7 +393,52 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 if (v.getClass() == View.class && v.getBackground() != null) v.setVisibility(View.INVISIBLE);
             }
         }
+        // 2.35: the card the car stood in (Nordic, Trail, ...) no longer stands empty: when it held only the car, or the
+        // car filled a good part of it, it lets the background through (over a picture, Scrim then shades the words
+        // left in it). Sizes are known only once laid out; this runs before the scenery's own listener.
+        hiddenCar = car;
+        final android.view.ViewTreeObserver.OnGlobalLayoutListener[] once = new android.view.ViewTreeObserver.OnGlobalLayoutListener[1];
+        once[0] = () -> {
+            if (car.getWidth() == 0) return;
+            car.getViewTreeObserver().removeOnGlobalLayoutListener(once[0]);
+            clearCarCard();
+        };
+        car.getViewTreeObserver().addOnGlobalLayoutListener(once[0]);
         return false;
+    }
+
+    private View hiddenCar;                   // 2.35: the car made invisible, until its card has been cleared
+
+    /** Once laid out, a card the hidden car filled lets the background through (called by whichever listener runs first). */
+    private void clearCarCard() {
+        View carV = hiddenCar;
+        if (carV == null || carV.getWidth() == 0) return;
+        hiddenCar = null;
+        {
+            android.view.ViewParent up = carV.getParent();
+            View root = findViewById(android.R.id.content);
+            for (int k = 0; k < 3 && up instanceof android.view.ViewGroup && up != root; k++) {
+                android.view.ViewGroup g = (android.view.ViewGroup) up;
+                if (g.getBackground() != null && Scrim.solid(g.getBackground())) {
+                    long cardA = (long) g.getWidth() * g.getHeight(), carA = (long) carV.getWidth() * carV.getHeight();
+                    long screenA = (long) root.getWidth() * root.getHeight();
+                    if (cardA < screenA * 0.8f && (onlyDecor(g, carV) || carA >= cardA * 0.3f)) g.setBackground(null);
+                    break;
+                }
+                up = g.getParent();
+            }
+        }
+    }
+
+    /** Holds nothing but the car and plain decorations (no words, no controls)? */
+    private static boolean onlyDecor(View v, View car) {
+        if (v == car) return true;
+        if (v instanceof TextView || v.isClickable() || v instanceof GaugeView || v instanceof DialClockView || v instanceof SceneView) return false;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) if (!onlyDecor(g.getChildAt(i), car)) return false;
+        }
+        return true;
     }
 
     /**
@@ -416,15 +466,32 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         hidePatterns(layoutRoot);
         android.widget.ImageView pic = new android.widget.ImageView(this);
         pic.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-        int veil = ThemeStore.color(this, R.attr.cScreenTop);
-        pic.setForeground(new android.graphics.drawable.ColorDrawable((veil & 0x00FFFFFF) | 0x73000000));
         content.addView(pic, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));
         boolean dark = SceneView.isNight(this);
-        content.post(() -> {
-            int w = content.getWidth() > 0 ? content.getWidth() : getResources().getDisplayMetrics().widthPixels;
-            int h = content.getHeight() > 0 ? content.getHeight() : getResources().getDisplayMetrics().heightPixels;
+        // 2.35: no flat veil over the whole picture (it washed every photo out, "slightly blurred" to the owner): the
+        // theme's own screen colour comes back softly only under the words and icons that stand straight on it (Scrim)
+        final android.view.ViewTreeObserver.OnGlobalLayoutListener[] once = new android.view.ViewTreeObserver.OnGlobalLayoutListener[1];
+        once[0] = () -> {
+            if (content.getWidth() == 0 || layoutRoot.getWidth() == 0) return;
+            layoutRoot.getViewTreeObserver().removeOnGlobalLayoutListener(once[0]);
+            clearCarCard();                                   // before the shading looks for words standing on the picture
+            int w = content.getWidth(), h = content.getHeight();
             if (blur) Previews.stillBlurred(pic, this, world, dark, w, h); else Previews.still(pic, this, world, dark, w, h);
-        });
+            try {
+                int veil = ThemeStore.color(this, R.attr.cScreenTop);
+                boolean darkTheme = ThemeStore.isDark(this);
+                android.graphics.Bitmap sc = Scrim.make(w, h, Scrim.loose(layoutRoot, content), veil,
+                        darkTheme ? 0x38 : 0x20, darkTheme ? 0xC0 : 0xB4, getResources().getDisplayMetrics().density);
+                android.graphics.drawable.BitmapDrawable d = new android.graphics.drawable.BitmapDrawable(getResources(), sc);
+                d.setFilterBitmap(true);
+                pic.setForeground(d);
+            } catch (Throwable e) {
+                Diag.err("home", "scrim", e);
+                int veil = ThemeStore.color(this, R.attr.cScreenTop);
+                pic.setForeground(new android.graphics.drawable.ColorDrawable((veil & 0x00FFFFFF) | 0x73000000));
+            }
+        };
+        layoutRoot.getViewTreeObserver().addOnGlobalLayoutListener(once[0]);
     }
 
     private static void hidePatterns(View v) {
@@ -575,13 +642,6 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
     }
 
-    private void openSettings() {
-        Intent i = getPackageManager().getLaunchIntentForPackage(PKG_SETTINGS);
-        if (i == null) i = new Intent(Settings.ACTION_SETTINGS);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try { startActivity(i); Diag.log("open", "settings"); } catch (Exception e) { Diag.err("open", "settings", e); }
-    }
-
     /**
      * Auto mode follows the car's lights, but the unit's lights signal can blip for a moment.
      * Only switch once the new state has held for two checks in a row (about two seconds).
@@ -646,10 +706,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     // ---------- location / speed ----------
 
     private void ensureLocationPermission() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-                != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this,
-                    new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 1);
+        if (!Loc.granted(this)) {
+            ActivityCompat.requestPermissions(this, Loc.PERMS, 1);     // both: Android 12+ refuses precise alone
         } else {
             startLocation();
         }
@@ -658,22 +716,16 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == 1 && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            startLocation();
-        }
+        if (requestCode == 1 && Loc.granted(this)) startLocation();     // precise or only approximate
     }
 
     private void startLocation() {
-        if (locationManager == null) return;
-        try {
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0f, this);
-            }
-            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000, 0f, this);
-            }
-            Diag.log("gps", "listening, gps " + (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ? "on" : "off"));
-        } catch (SecurityException e) { Diag.err("gps", "listening", e); }
+        if (locationManager == null || !Loc.granted(this)) return;
+        if (Loc.listen(locationManager, this, 1000, 5000)) {
+            boolean on = false;
+            try { on = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER); } catch (Exception ignored) {}
+            Diag.log("gps", "listening, gps " + (on ? "on" : "off"));
+        }
     }
 
     @Override
@@ -746,11 +798,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         return shown;
     }
 
-    // GPS switched on after the screen opened (it can still be settling at boot): start listening then (2.28)
-    @Override public void onProviderEnabled(@NonNull String provider) {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
-            startLocation();
-    }
+    // GPS switched on after the screen opened (it can still be settling at boot); since 2.35 the listener is registered
+    // on it from the start, so this only notes it
+    @Override public void onProviderEnabled(@NonNull String provider) { Diag.log("gps", provider + " came on"); }
 
     /**
      * No GPS fix for 5 s (a car park, a tunnel): the speed goes to 0 and the wheels and the scene stop, instead of
@@ -1122,6 +1172,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         super.onDestroy();
         if (extras != null) extras.release();
         if (glance != null) glance.release();
+        if (mapTile != null) mapTile.release();
         Trip.save(this);
         ui.removeCallbacksAndMessages(null);
         if (locationManager != null) {

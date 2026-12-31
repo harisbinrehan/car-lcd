@@ -64,6 +64,10 @@ final class MapTile extends Drawable {
         @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
     };
     private static final ExecutorService NET = Executors.newSingleThreadExecutor();
+    // 2.35: squares are read from the disk on their own thread, never while drawing (a decode took 5-10 ms on the unit)
+    private static final ExecutorService DISK = Executors.newSingleThreadExecutor();
+    private static final Set<String> READING = new HashSet<>();
+    private static final Map<String, Long> NOT_KEPT = new HashMap<>();   // squares not on the disk, looked for when
     private static final Set<String> QUEUED = new HashSet<>();
     private static final Map<String, Long> FAILED = new HashMap<>();
     private static final Handler UI = new Handler(Looper.getMainLooper());
@@ -391,6 +395,10 @@ final class MapTile extends Drawable {
 
     /** A square at zoom z from memory or the unit; with fetch, asked for when it is not there (and its wider square). */
     @Nullable
+    /**
+     * The square from memory, or null: then (2.35) it is looked for on the disk on the DISK thread and the map redraws when
+     * it is there; one not kept is fetched (if fetch) and not looked for again for a few seconds.
+     */
     private Bitmap tile(int z, int x, int y, boolean fetch) {
         int n = 1 << z;
         if (y < 0 || y >= n) return null;
@@ -398,29 +406,53 @@ final class MapTile extends Drawable {
         String key = z + "/" + x + "/" + y;
         Bitmap b = MEM.get(key);
         if (b != null) return b;
-        File f = new File(dir, z + "_" + x + "_" + y + ".png");
-        if (f.isFile()) {
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inPreferredConfig = Bitmap.Config.RGB_565;
-            b = BitmapFactory.decodeFile(f.getPath(), o);
-            if (b != null) {
-                MEM.put(key, b);
-                //noinspection ResultOfMethodCallIgnored
-                f.setLastModified(System.currentTimeMillis());     // seen now: the trim keeps it
-                return b;
+        long now = SystemClock.elapsedRealtime();
+        synchronized (READING) {
+            if (READING.contains(key)) return null;
+            Long gone = NOT_KEPT.get(key);
+            if (gone != null && now - gone < (fetch ? 3_000 : 10_000)) return null;
+            READING.add(key);
+        }
+        final int fx = x;
+        final File f = new File(dir, z + "_" + x + "_" + y + ".png");
+        DISK.execute(() -> {
+            Bitmap got = null;
+            if (f.isFile()) {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inPreferredConfig = Bitmap.Config.RGB_565;
+                got = BitmapFactory.decodeFile(f.getPath(), o);
+                if (got != null) {
+                    MEM.put(key, got);
+                    //noinspection ResultOfMethodCallIgnored
+                    f.setLastModified(System.currentTimeMillis());     // seen now: the trim keeps it
+                } else {
+                    //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+                }
             }
-            //noinspection ResultOfMethodCallIgnored
-            f.delete();
-        }
-        if (fetch) {
-            fetch(key, f, z, x, y);
-            // the wider square too (one for about 16 of these), so a road driven while online can be shown offline
-            int k = z - FALLBACK_KEEP, wx = x >> k, wy = y >> k;
-            if (k > 0 && !new File(dir, FALLBACK_KEEP + "_" + wx + "_" + wy + ".png").isFile())
-                fetch(FALLBACK_KEEP + "/" + wx + "/" + wy, new File(dir, FALLBACK_KEEP + "_" + wx + "_" + wy + ".png"), FALLBACK_KEEP, wx, wy);
-        }
+            synchronized (READING) {
+                READING.remove(key);
+                if (got == null) NOT_KEPT.put(key, SystemClock.elapsedRealtime()); else NOT_KEPT.remove(key);
+                if (NOT_KEPT.size() > 400) NOT_KEPT.clear();
+            }
+            if (got != null) { redraw(); return; }
+            if (fetch) {
+                fetch(key, f, z, fx, y);
+                // the wider square too (one for about 16 of these), so a road driven while online can be shown offline
+                int k = z - FALLBACK_KEEP, wx = fx >> k, wy = y >> k;
+                File wf = new File(dir, FALLBACK_KEEP + "_" + wx + "_" + wy + ".png");
+                if (k > 0 && !wf.isFile()) fetch(FALLBACK_KEEP + "/" + wx + "/" + wy, wf, FALLBACK_KEEP, wx, wy);
+            }
+        });
         return null;
     }
+
+    private volatile boolean dead;           // 2.35: the screen it drew on is gone; queued work no longer redraws it
+
+    /** The home screen is closing (MainActivity.onDestroy). */
+    void release() { dead = true; }
+
+    private void redraw() { if (!dead) UI.post(() -> { if (!dead) invalidateSelf(); }); }
 
     private void fetch(String key, File f, int z, int x, int y) {
         synchronized (QUEUED) {
@@ -459,12 +491,15 @@ final class MapTile extends Drawable {
             final boolean done = ok;
             boolean was = netDown;
             netDown = !ok;
-            if (was != netDown) UI.post(this::invalidateSelf);
+            if (was != netDown) redraw();
             synchronized (QUEUED) {
                 QUEUED.remove(key);
                 if (done) FAILED.remove(key); else FAILED.put(key, SystemClock.elapsedRealtime());
             }
-            if (done) UI.post(this::invalidateSelf);
+            if (done) {
+                synchronized (READING) { NOT_KEPT.remove(key); }
+                redraw();
+            }
         });
     }
 

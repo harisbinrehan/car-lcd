@@ -156,12 +156,7 @@ public class CompassActivity extends AppCompatActivity implements LocationListen
         super.onResume();
         if (sensorManager != null && rotation != null) sensorManager.registerListener(this, rotation, SensorManager.SENSOR_DELAY_UI);
         if (locationManager == null) return;
-        try {
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
-                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0f, this);
-            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
-                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000, 0f, this);
-        } catch (SecurityException ignored) { }                         // no location permission: the dial stays as it opened
+        if (Loc.granted(this)) Loc.listen(locationManager, this, 1000, 5000);   // without permission the dial stays as it opened
     }
 
     @Override

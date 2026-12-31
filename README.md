@@ -42,6 +42,17 @@ button is remapped, so nothing in the unit's own software is changed.
   weather, and a big live map (tap: Android Auto) with Home / Work above the player.
 - **Dust on the road** can be switched off (Car LCD settings › Look).
 
+**New in 2.35**
+- The Settings tile on the home screen opens Car LCD settings; its "Unit settings" button opens the unit's own.
+- "The car on the home screen" off now hides the car in the moving layouts too (its lights, guide lines and dust go
+  with it).
+- With the car hidden, a theme's photo shows sharp and whole: only the words standing right on it get a soft shade to
+  stay readable, and a card that held only the car no longer stands empty.
+- Location works when Android allows only approximate location, and GPS starts even when it comes on after the home
+  screen; the map reads its pictures without stuttering the screen; the first spoken greeting is no longer lost; a
+  trip no longer restarts when the unit sets its clock mid-drive; and other fixes from a review of the whole app.
+- Android Auto's song: also looked for in the words of the host app's own notification layout.
+
 **New in 2.34**
 - Atlas: the photo is never smoothed over at the sides any more; in front the landmark stands whole beside the car and the
   photo carries on sharp to the edges, and behind the real photo fills the view over the car.

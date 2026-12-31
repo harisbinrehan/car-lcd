@@ -57,6 +57,45 @@ final class Welcome {
     private static View inActivity;                 // or the view laid over the home screen
     private static TextToSpeech tts;
     private static boolean ttsReady, ttsFailed;
+    // 2.35: one engine only; work asked for while it starts waits here (before, a second engine was started over the
+    // first, the greeting went to the one not ready and was not heard, and the first was never shut down)
+    private static final List<Runnable> ttsWaiting = new ArrayList<>();
+    private static final List<Runnable> ttsFailWaiting = new ArrayList<>();
+
+    /** Runs ready once the speech engine is up (now if it is), or failed if there is none. On the main thread. */
+    private static void withTts(Context c, Runnable ready, Runnable failed) {
+        if (ttsFailed) { ui.post(failed); return; }
+        if (tts != null && ttsReady) { ui.post(ready); return; }
+        ttsWaiting.add(ready);
+        ttsFailWaiting.add(failed);
+        if (tts != null) return;                                   // starting: it runs them when it is up
+        try {
+            tts = new TextToSpeech(c.getApplicationContext(), status -> ui.post(() -> {
+                List<Runnable> run;
+                if (status == TextToSpeech.SUCCESS) {
+                    ttsReady = true;
+                    try { tts.setAudioAttributes(attrs(AudioAttributes.CONTENT_TYPE_SPEECH)); } catch (Exception ignored) {}
+                    run = new ArrayList<>(ttsWaiting);
+                } else {
+                    ttsFailed = true;
+                    Diag.log("welcome", "no voice on this unit, playing the chime");
+                    try { tts.shutdown(); } catch (Exception ignored) {}
+                    tts = null;
+                    run = new ArrayList<>(ttsFailWaiting);
+                }
+                ttsWaiting.clear();
+                ttsFailWaiting.clear();
+                for (Runnable r : run) r.run();
+            }));
+        } catch (Exception e) {
+            ttsFailed = true;
+            tts = null;
+            List<Runnable> run = new ArrayList<>(ttsFailWaiting);
+            ttsWaiting.clear();
+            ttsFailWaiting.clear();
+            for (Runnable r : run) ui.post(r);
+        }
+    }
     private static MediaPlayer mp;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("carlcd", Context.MODE_PRIVATE); }
@@ -277,7 +316,8 @@ final class Welcome {
         v.requestFocus();
         inActivity = v;
         v.onDone(() -> {
-            v.animate().alpha(0f).setDuration(250).withEndAction(() -> { decor.removeView(v); if (inActivity == v) inActivity = null; }).start();
+            if (inActivity == v) inActivity = null;          // 2.35: over at once, so a welcome owed next is not dropped
+            v.animate().alpha(0f).setDuration(250).withEndAction(() -> decor.removeView(v)).start();
         });
         Diag.log("welcome", (mode == WelcomeView.WELCOME ? "welcome" : "goodbye") + " shown" + (why.isEmpty() ? "" : " (" + why + ")"));
         why = "";
@@ -357,21 +397,7 @@ final class Welcome {
         String n = name(c).trim();
         // no comma before the name: the engines read one as a pause ("Good afternoon ... Haris", the owner in 2.33)
         String words = WelcomeView.greeting() + (n.isEmpty() ? "" : " " + n);
-        if (ttsFailed) { chime(false); return; }
-        if (tts != null && ttsReady) { say(app, words, delay); return; }
-        try {
-            tts = new TextToSpeech(app, status -> {
-                if (status == TextToSpeech.SUCCESS) {
-                    ttsReady = true;
-                    try { tts.setAudioAttributes(attrs(AudioAttributes.CONTENT_TYPE_SPEECH)); } catch (Exception ignored) {}
-                    say(app, words, delay);
-                } else {
-                    ttsFailed = true;
-                    Diag.log("welcome", "no voice on this unit, playing the chime");
-                    chime(false);
-                }
-            });
-        } catch (Exception e) { ttsFailed = true; chime(false); }
+        withTts(app, () -> say(app, words, delay), () -> chime(false));
     }
 
     private static void say(Context c, String words, long delay) {
@@ -446,18 +472,8 @@ final class Welcome {
     /** Whether the chosen voice is one of the unit's own men's / women's voices (for the settings page). */
     static void describeVoice(Context c, java.util.function.Consumer<String> then) {
         String key = voice(c);
-        Runnable go = () -> { try { then.accept(useVoice(c, tts, key)); } catch (Exception e) { then.accept(""); } };
-        if (tts != null && ttsReady) { ui.post(go); return; }
-        if (ttsFailed) { then.accept(""); return; }
-        try {
-            tts = new TextToSpeech(c.getApplicationContext(), status -> {
-                if (status == TextToSpeech.SUCCESS) {
-                    ttsReady = true;
-                    try { tts.setAudioAttributes(attrs(AudioAttributes.CONTENT_TYPE_SPEECH)); } catch (Exception ignored) {}
-                    ui.post(go);
-                } else { ttsFailed = true; ui.post(() -> then.accept("")); }
-            });
-        } catch (Exception e) { ttsFailed = true; then.accept(""); }
+        withTts(c, () -> { try { then.accept(useVoice(c, tts, key)); } catch (Exception e) { then.accept(""); } },
+                () -> then.accept(""));
     }
 
     private static void own(Context c) {
@@ -512,16 +528,20 @@ final class Welcome {
             if (in == null) return -1;
             byte[] b = new byte[16384];
             int r, total = 0;
-            while ((r = in.read(b)) > 0) { out.write(b, 0, r); total += r; if (total > 12_000_000) break; }
+            while ((r = in.read(b)) > 0) {
+                out.write(b, 0, r);
+                total += r;
+                if (total > 12_000_000) { out.close(); to.delete(); return -2; }   // 2.35: refused, not cut off
+            }
         } catch (Exception e) { Diag.err("welcome", "keep sound", e); to.delete(); return -1; }
+        android.media.MediaMetadataRetriever m = new android.media.MediaMetadataRetriever();
         try {
-            android.media.MediaMetadataRetriever m = new android.media.MediaMetadataRetriever();
             m.setDataSource(to.getAbsolutePath());
             String d = m.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
-            m.release();
             if (d == null) { to.delete(); return -1; }
             if (!to.renameTo(ownSound(c))) { to.delete(); return -1; }
             return Math.round(Long.parseLong(d) / 1000f);
         } catch (Exception e) { to.delete(); return -1; }
+        finally { try { m.release(); } catch (Exception ignored) {} }
     }
 }

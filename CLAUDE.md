@@ -229,6 +229,33 @@ Developer options on the unit: long-press **Settings** in this launcher.
     under 6 h old until a fresh one loads (`MainActivity.lastWeather`).
   - **Android Auto's song:** still only "Android Auto · Playing". The host's session and notifications carry no title we
     found; needs a report (`np-auto` in the diary) sent right after playing a song on Android Auto.
+  **2.35, the owner on 2026-12-31** (in Hindi: the home Settings should open our settings; the car should be removable in
+  the dynamic themes too; with the car removed the background "is slightly blurred, it should be actual"; recheck every
+  theme light and dark, they look "forcibly fitted"; Android Auto's map and song; no UI or other bugs; release):
+  - **Settings tile** (`item_settings`) opens `SettingsActivity`; its header has a "Unit settings" pill
+    (`openUnitSettings`: the unit's Settings app, else `ACTION_SETTINGS`). Holding the tile still opens Developer options.
+  - **The car off everywhere:** `f_car` hides the car in the dynamic layouts too (`showCar` no longer skips them);
+    `SceneView.carOn` drops the beam, reversing lights, guide lines, sensor waves, the "R" and the wheel spray; the
+    previews are drawn without it (`-nocar` in the cache key). In a static theme the card the car stood in loses its
+    background when it held only the car or the car filled 30% or more of it (`clearCarCard`, once laid out).
+  - **No veil over a static theme's picture** (`addScenery`): the flat 45% veil of `cScreenTop` (what the owner saw as
+    blur) is replaced by `Scrim`: only where words, icons and buttons stand straight on the picture (not on a card of
+    their own: `Scrim.loose`), a soft pad of the theme's colour (quarter-size mask, rounded, box-blurred) is laid over
+    the picture; the rest stays the photo as it is (a light 0x20 / dark 0x38 tint).
+  - **From a review of the whole app:** location asks for precise and approximate (Android 12+ refuses precise alone)
+    and listens to GPS even before it is on (`Loc`: Android tells a listener a provider came on only if it was already
+    registered); MapTile reads squares on a DISK thread, never while drawing, remembers squares not kept for a few
+    seconds and stops redrawing a closed screen (`release`); one text-to-speech engine with waiting work (`withTts`: a
+    second engine started over the first lost the first greeting); the welcome ends on time even when not drawn (else
+    welcomes owed meanwhile were dropped); Glance / Annotate take back their posted Runnables; the update check
+    disconnects; the forecast shows its error; the own sound is copied off the main thread and a file over 12 MB is
+    refused, not cut; a trip no longer restarts when the clock is set mid-drive (monotonic clock once it has moved);
+    previews of a closed page are skipped.
+  - **Android Auto's song:** `Player.drawnTexts` builds a notification's own layout (RemoteViews) off screen and reads its
+    words when the host's notification has no title field; the diary's `np-auto` line lists them (`drawn=`). Unproven:
+    still needs a report sent while Android Auto plays. The map needs internet, which the unit lacks while wireless
+    Android Auto uses its Wi-Fi (2.34 shows what it kept).
+  - `tools/test/emu.sh set` takes `EXTRA` (raw pref lines), used for car-off sweeps.
 - `ThemeStore` — 38 static themes + 4 dynamic layouts (2 since 2.21, Atlas's two since 2.32; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `bg_<theme>` = the background chosen for a theme or layout, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature
@@ -562,7 +589,7 @@ Developer options on the unit: long-press **Settings** in this launcher.
   bearing and "Turn left/right N°". Starts from the heading and position the home screen passes in, then
   listens to GPS (and the rotation sensor where there is one) itself. A tap on the dial or Back closes it.
 - `ThemesActivity` — Static / Dynamic sections of cards with previews, a background, a star and a delete button each,
-  + mode pills and the Settings pill. `BackgroundsActivity` — the backgrounds of one theme or layout. `SettingsActivity` — Car LCD's own settings (the home Settings tile still opens the unit's):
+  + mode pills and the Settings pill. `BackgroundsActivity` — the backgrounds of one theme or layout. `SettingsActivity` — Car LCD's own settings (since 2.35 the home Settings tile opens it, and its "Unit settings" pill opens the unit's):
   restore deleted themes, speed warning limit + chime, feature switches, phone hotspot, version/update check,
   Send report. `DriveActivity` — trip computer and last parked spot (a tap on the speed opens it; the speed's
   touch area is grown to 96x72 dp with a TouchDelegate). `Ui` — shared pills/headers for these code-built pages.

@@ -84,6 +84,14 @@ final class WelcomeView extends View {
 
     long length() { return mode == WELCOME ? 6600 : 7200; }
 
+    // 2.35: it ends on time even when it is not drawn (the home screen went behind Android Auto while it played); before,
+    // it counted as showing until the home screen came back and every welcome owed meanwhile was dropped
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        postDelayed(this::finish, length() + 400);
+    }
+
     void finish() {
         if (finished) return;
         finished = true;

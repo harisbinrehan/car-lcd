@@ -29,8 +29,8 @@ public class SettingsActivity extends AppCompatActivity {
             {"f_glow", "Album-art glow", "A soft light along the bottom of the screen in the colour of the song's artwork.", true},
             {"f_map", "Map on the Android Auto tile", "A live map of where you are inside the Android Auto tile (a tap still "
                     + "opens Android Auto). The map comes from OpenStreetMap over the internet and is kept on the unit.", true},
-            {"f_car", "The car on the home screen", "In the static themes. With the car the background photo behind it is "
-                    + "softly blurred, so the car stands out; without it the photo is sharp.", true},
+            {"f_car", "The car on the home screen", "In every theme and moving layout. Off, the background shows whole and "
+                    + "sharp; on, a static theme's photo is softly blurred behind the car so the car stands out.", true},
             {"f_dust", "Dust and spray on the road", "In the moving backgrounds: the dust, snow or water the wheels throw "
                     + "up, sand blowing across the road and dust in the desert air.", true},
             {"f_chime", "Speed warning sound", "A short chime when the car goes over the speed limit above.", false},
@@ -61,7 +61,15 @@ public class SettingsActivity extends AppCompatActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundResource(R.drawable.screen_bg);
         root.setPadding(dp(28), dp(16), dp(28), 0);
-        root.addView(Ui.header(this, "CAR LCD SETTINGS"));
+        LinearLayout head = Ui.header(this, "CAR LCD SETTINGS");
+        // 2.35: the home screen's Settings opens this page; the unit's own settings are one tap away here
+        TextView unit = Ui.pill(this, "Unit settings", false);
+        unit.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_settings, 0, 0, 0);
+        unit.setCompoundDrawablePadding(dp(10));
+        unit.setContentDescription("The head unit's own Android settings");
+        unit.setOnClickListener(v -> openUnitSettings());
+        head.addView(unit, Ui.pillParams(this, 0));
+        root.addView(head);
         ScrollView scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         page = new LinearLayout(this);
@@ -585,13 +593,22 @@ public class SettingsActivity extends AppCompatActivity {
             return;
         }
         if (requestCode != PICK_SOUND || resultCode != RESULT_OK || data == null || data.getData() == null) return;
-        int sec = Welcome.keepOwnSound(this, data.getData());
-        if (sec < 0) { Toast.makeText(this, "That file could not be read as a sound", Toast.LENGTH_LONG).show(); return; }
-        getSharedPreferences("carlcd", MODE_PRIVATE).edit().putString("welcome_sound", "own").apply();
-        Diag.log("settings", "own welcome sound, " + sec + " s");
-        Toast.makeText(this, sec > 20 ? "Kept. It is " + sec + " s long, so the first 20 seconds play" : "Kept. It plays when the car starts",
-                Toast.LENGTH_LONG).show();
-        rebuildAt("w_sndown");
+        // 2.35: copied off the main thread (a file on a slow drive or a USB stick could freeze the page)
+        android.net.Uri from = data.getData();
+        Toast.makeText(this, "Reading the sound…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            int sec = Welcome.keepOwnSound(getApplicationContext(), from);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (sec == -2) { Toast.makeText(this, "That sound is too big. Pick one under 12 MB", Toast.LENGTH_LONG).show(); return; }
+                if (sec < 0) { Toast.makeText(this, "That file could not be read as a sound", Toast.LENGTH_LONG).show(); return; }
+                getSharedPreferences("carlcd", MODE_PRIVATE).edit().putString("welcome_sound", "own").apply();
+                Diag.log("settings", "own welcome sound, " + sec + " s");
+                Toast.makeText(this, sec > 20 ? "Kept. It is " + sec + " s long, so the first 20 seconds play" : "Kept. It plays when the car starts",
+                        Toast.LENGTH_LONG).show();
+                rebuildAt("w_sndown");
+            });
+        }, "own-sound").start();
     }
 
     private void askName() {
@@ -654,6 +671,14 @@ public class SettingsActivity extends AppCompatActivity {
         build();
         View again = page.findViewWithTag(tag);
         if (again != null) again.requestFocus();
+    }
+
+    private void openUnitSettings() {
+        Intent i = getPackageManager().getLaunchIntentForPackage("com.android.settings");
+        if (i == null) i = new Intent(android.provider.Settings.ACTION_SETTINGS);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(i); Diag.log("open", "unit settings"); }
+        catch (Exception e) { Diag.err("open", "unit settings", e); Toast.makeText(this, "Can't open the unit's settings", Toast.LENGTH_SHORT).show(); }
     }
 
     private LinearLayout card(LinearLayout parent, String title) {

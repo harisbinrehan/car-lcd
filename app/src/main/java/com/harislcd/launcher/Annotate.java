@@ -48,7 +48,10 @@ final class Annotate {
     private android.view.ViewTreeObserver.OnGlobalLayoutListener relayout;
 
     /** Before the home screen is built again: lets go of the content's layout notices. */
+    private final Runnable placeLater = this::placePen;   // one Runnable, so release() can take it back (2.35)
+
     void release() {
+        if (content != null) content.removeCallbacks(placeLater);
         if (content == null || relayout == null) return;
         content.getViewTreeObserver().removeOnGlobalLayoutListener(relayout);
         content.removeCallbacks(recheck);
@@ -86,7 +89,7 @@ final class Annotate {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(60), dp(60), Gravity.TOP | Gravity.START);
         content.addView(pen, lp);
         pen.setVisibility(View.INVISIBLE);
-        content.postDelayed(this::placePen, 350);     // after the layout has settled
+        content.postDelayed(placeLater, 350);     // after the layout has settled
         // the weather, a song title or the speed can arrive later and move the layout: the button then steps aside
         // again if something now covers it (only where the owner has not put it themselves)
         relayout = () -> {

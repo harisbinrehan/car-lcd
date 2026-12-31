@@ -91,7 +91,7 @@ final class Player {
         boolean aa = autoHost(pkg);
         t.app = aa ? "Android Auto" : appLabel(c, pkg);       // the host's own name ("CarLetter") meant nothing to the owner
         boolean hasTitle = has(title);
-        if (aa) logAutoDetail(best, md);
+        if (aa) logAutoDetail(c, best, md);
         if (!hasTitle) {                                     // 2.28: the title from elsewhere (Android Auto's host gives none)
             CharSequence[] f = findTitle(c, best, md);
             if (f != null) { title = f[0]; if (!has(a)) a = f[1]; hasTitle = true; }
@@ -216,7 +216,16 @@ final class Player {
             if (no == null || no.extras == null) continue;
             CharSequence nt = no.extras.getCharSequence(android.app.Notification.EXTRA_TITLE);
             CharSequence nx = no.extras.getCharSequence(android.app.Notification.EXTRA_TEXT);
-            if (!has(nt)) continue;
+            if (!has(nt) || statusWords(nt)) {
+                // 2.35: many head-unit apps draw their notification from a layout of their own (RemoteViews), and its
+                // words are in no field: the layout is built here and its texts read, the first real one the song
+                java.util.List<String> t = drawnTexts(ctx, n);
+                String label = appLabel(ctx, p);
+                java.util.List<String> real = new java.util.ArrayList<>();
+                for (String x : t) if (!statusWords(x) && !x.equals(label) && !x.matches("[0-9:/ .-]*")) real.add(x);
+                if (!real.isEmpty()) return new CharSequence[]{real.get(0), real.size() > 1 ? real.get(1) : null};
+                continue;
+            }
             boolean media = no.extras.containsKey(android.app.Notification.EXTRA_MEDIA_SESSION)
                     || android.app.Notification.CATEGORY_TRANSPORT.equals(no.category)
                     || String.valueOf(no.extras.getString(android.app.Notification.EXTRA_TEMPLATE)).contains("MediaStyle");
@@ -228,11 +237,49 @@ final class Player {
         return null;
     }
 
+    private static String drawnKey;
+    private static java.util.List<String> drawnCache = new java.util.ArrayList<>();
+
+    /** The words a notification's own layout shows (its RemoteViews built off screen); cached per posting. */
+    static java.util.List<String> drawnTexts(Context ctx, android.service.notification.StatusBarNotification n) {
+        String key = n.getKey() + "@" + n.getPostTime();
+        if (key.equals(drawnKey)) return drawnCache;
+        java.util.List<String> out = new java.util.ArrayList<>();
+        android.app.Notification no = n.getNotification();
+        if (no != null && android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            @SuppressWarnings("deprecation")
+            android.widget.RemoteViews[] all = {no.bigContentView, no.contentView};
+            for (android.widget.RemoteViews rv : all) {
+                if (rv == null) continue;
+                try {
+                    android.widget.FrameLayout host = new android.widget.FrameLayout(ctx);
+                    android.view.View v = rv.apply(ctx, host);
+                    collectTexts(v, out);
+                } catch (Throwable e) { Diag.logChange("np-auto-rv", "layout not read: " + e.getClass().getSimpleName()); }
+                if (!out.isEmpty()) break;
+            }
+        }
+        drawnKey = key;
+        drawnCache = out;
+        return out;
+    }
+
+    private static void collectTexts(android.view.View v, java.util.List<String> out) {
+        if (v instanceof android.widget.TextView) {
+            CharSequence t = ((android.widget.TextView) v).getText();
+            if (t != null && t.toString().trim().length() > 0 && v.getVisibility() == android.view.View.VISIBLE)
+                out.add(t.toString().trim());
+        } else if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount() && out.size() < 12; i++) collectTexts(g.getChildAt(i), out);
+        }
+    }
+
     /**
      * For the diary, when Android Auto's host plays: everything its session and the notifications of the Android Auto
      * apps give, so a report shows where the song title is (only when it changes; no position, nothing personal).
      */
-    private static void logAutoDetail(MediaController c, MediaMetadata md) {
+    private static void logAutoDetail(Context ctx, MediaController c, MediaMetadata md) {
         StringBuilder b = new StringBuilder(c.getPackageName()).append(" session:");
         if (md == null) b.append(" no metadata");
         else for (String k : md.keySet()) {
@@ -251,6 +298,10 @@ final class Player {
                     .append(no.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)).append(" / ")
                     .append(no.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)).append(" [")
                     .append(no.extras.getString(android.app.Notification.EXTRA_TEMPLATE)).append(']');
+            {
+                java.util.List<String> t = drawnTexts(ctx, n);
+                if (!t.isEmpty()) b.append(" drawn=").append(t.size() > 6 ? t.subList(0, 6) : t);
+            }
         }
         Diag.logChange("np-auto", b.toString());
     }

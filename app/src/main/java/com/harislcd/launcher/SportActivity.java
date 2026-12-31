@@ -309,10 +309,7 @@ public class SportActivity extends AppCompatActivity implements LocationListener
     @Override
     protected void onResume() {
         super.onResume();
-        try {
-            if (lm != null && lm.isProviderEnabled(LocationManager.GPS_PROVIDER))
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0, 0f, this);   // every fix the receiver gives
-        } catch (SecurityException e) { gps.setText("No location permission"); }
+        if (!Loc.granted(this) || !Loc.listen(lm, this, 0, 0)) gps.setText("No location permission");   // every fix it gives
         ui.post(tick);
     }
 

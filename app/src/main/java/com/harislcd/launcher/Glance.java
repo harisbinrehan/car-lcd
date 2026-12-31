@@ -28,6 +28,7 @@ import java.util.List;
 final class Glance {
     private final Activity a;
     private final FrameLayout content;
+    private final Runnable place = this::placeChip;     // one Runnable, so release() can take it back (2.35)
     private LinearLayout chip;
     private TextView chipText;
     private int fullW, shortW;          // the chip's width with the countdown, and without it (where the full one has no room)
@@ -191,7 +192,7 @@ final class Glance {
         shortW = Math.round(shortest) + dp(14 + 24 + 10 + 18 + 4);
         content.addView(chip, new FrameLayout.LayoutParams(fullW, dp(44), Gravity.TOP | Gravity.START));
         chip.setVisibility(View.INVISIBLE);
-        content.postDelayed(this::placeChip, 250);       // before the pen (350 ms), which then keeps clear of it
+        content.postDelayed(place, 250);       // before the pen (350 ms), which then keeps clear of it
     }
 
     void tick(double lat, double lon) {
@@ -242,7 +243,7 @@ final class Glance {
 
     void release() {
         if (tone != null) { tone.release(); tone = null; }
-        content.removeCallbacks(this::placeChip);
+        content.removeCallbacks(place);
     }
 
     private void placeChip() {

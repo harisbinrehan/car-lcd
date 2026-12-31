@@ -228,6 +228,7 @@ public class SceneView extends View {
     private String vehTest;                             // debug builds only: vehicles parked for the tests
     private boolean trafficOn = true;                   // 2.24: the owner can switch the traffic off (Themes page, f_traffic)
     private boolean dustOn = true;                      // 2.31: and the dust, spray and blowing sand (Car LCD settings, f_dust)
+    private boolean carOn = true;                       // 2.35: the car can be hidden (f_car): no beam, spray or reversing aids
 
     private CarView carView;
     // 2.25: the car glides. 2.15 to 2.24 shook it on its springs while moving and kicked it at every joint in the road
@@ -1767,6 +1768,7 @@ public class SceneView extends View {
         lastNanos = 0;
         if (visibility == VISIBLE) trafficOn = ThemeStore.flag(getContext(), "f_traffic", true);   // set on the Themes page
         if (visibility == VISIBLE) dustOn = ThemeStore.flag(getContext(), "f_dust", true);         // set in Car LCD settings
+        if (visibility == VISIBLE) carOn = ThemeStore.flag(getContext(), "f_car", true);
         if (visibility == VISIBLE && BuildConfig.DEBUG)                 // tests: "idx lane z same;..." parks vehicles
             vehTest = getContext().getSharedPreferences("carlcd", Context.MODE_PRIVATE).getString("veh_test", null);
         if (visibility == VISIBLE) kick(); else removeCallbacks(tick);
@@ -2234,7 +2236,7 @@ public class SceneView extends View {
     }
 
     private void stepSpray(float dt) {
-        if (sprayColor == 0 || !dustOn) { sN = 0; return; }
+        if (sprayColor == 0 || !dustOn || !carOn) { sN = 0; return; }
         int j = 0;
         float drag = Math.min(1f, dt * (world == MONSOON ? 3f : 1.8f)), grav = world == MONSOON ? -6f : world == ALPINE ? -2.5f : -0.9f;
         for (int i = 0; i < sN; i++) {
@@ -3775,6 +3777,7 @@ public class SceneView extends View {
     // ---------- the car's own lights, reversing aids ----------
 
     private void drawCarLights(Canvas c) {
+        if (!carOn) return;
         boolean rev = isReversingShown();
         // the beam on the road only while the car's headlamps are on (2.21: it used to follow the dark theme, so it stayed
         // on the road when the lamps were tapped off), and as bright as they are while they fade
@@ -3822,7 +3825,7 @@ public class SceneView extends View {
     private void drawBadge(Canvas c) {
         float d = getResources().getDisplayMetrics().density;
         String note = demo == 1 ? "DEMO · DRIVING" : demo == 2 ? "DEMO · REVERSING" : null;
-        if (isReversingShown() && pt(0.8f, 1.9f, -2.5f)) {
+        if (carOn && isReversingShown() && pt(0.8f, 1.9f, -2.5f)) {
             float x = psx + 30 * d, y = psy - 10 * d, r = 26 * d;
             fill(0xE6FFFFFF);
             c.drawCircle(x, y, r, p);

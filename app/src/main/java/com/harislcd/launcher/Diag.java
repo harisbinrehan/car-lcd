@@ -177,7 +177,8 @@ final class Diag {
                 .append(", 12/24 ").append(setting(c, Settings.System.TIME_12_24)).append('\n');
         b.append("**State** internet ").append(online(c) ? "yes" : "no")
                 .append(", now-playing access ").append(listenerOn(c) ? "yes" : "no")
-                .append(", location permission ").append(c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ? "yes" : "no")
+                .append(", location permission ").append((c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ? "precise"
+                        : Loc.granted(c) ? "approximate" : "no"))
                 .append(", running ").append(SystemClock.elapsedRealtime() / 60000).append(" min since boot")
                 .append(", memory free ").append(Runtime.getRuntime().freeMemory() / 1048576).append(" of ")
                 .append(Runtime.getRuntime().maxMemory() / 1048576).append(" MB\n");

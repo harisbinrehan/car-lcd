@@ -26,6 +26,7 @@ final class Trip {
     static long driveMs = 0;
     static float topKmh = 0;
     static long startedAt = 0, lastMovingAt = 0;
+    private static long lastMovingMono = 0;   // 2.35: when it last moved since boot, on the monotonic clock
     private static Location last;              // the previous fix while moving
     private static long lastFixAt = 0, savedAt = 0, stoppedSince = 0;   // lastFixAt on the monotonic clock
     private static boolean parkedSaved = true;
@@ -97,7 +98,11 @@ final class Trip {
         long now = System.currentTimeMillis(), mono = android.os.SystemClock.elapsedRealtime();
         boolean moving = kmh >= MOVING_KMH && rawKmh >= 1f;
         if (moving) {
-            if (lastMovingAt == 0 || now - lastMovingAt > RESET_AFTER_MS) {     // a new day's driving: a new trip
+            // a new day's driving: a new trip. Once it has moved since boot the monotonic clock decides, so the wall clock
+            // being set mid-drive (head units set it late) no longer ends the trip (2.35)
+            boolean longStop = lastMovingMono > 0 ? mono - lastMovingMono > RESET_AFTER_MS
+                    : lastMovingAt == 0 || now - lastMovingAt > RESET_AFTER_MS;
+            if (longStop) {
                 if (driveMs > 0) Diag.log("trip", "new trip after a long stop");
                 archive(c);
                 metres = 0; driveMs = 0; topKmh = 0; startedAt = now; last = null;
@@ -113,6 +118,7 @@ final class Trip {
             topKmh = Math.max(topKmh, kmh);
             last = loc;
             lastMovingAt = now;
+            lastMovingMono = mono;
             stoppedSince = 0;
             parkedSaved = false;
         } else {

@@ -33,6 +33,11 @@ final class Previews {
         Context app = c.getApplicationContext();
         if (worker == null) worker = java.util.concurrent.Executors.newSingleThreadExecutor();
         worker.execute(() -> {
+            // 2.35: a card whose page has closed, or that now shows another picture, is skipped (the whole queue of a
+            // first Backgrounds page used to run on after it closed and the home screen's background waited behind it)
+            if (!id.equals(view.getTag(R.id.preview_id))) return;
+            Context vc = view.getContext();
+            if (vc instanceof android.app.Activity && ((android.app.Activity) vc).isDestroyed() && MEM.get(id) == null) return;
             Bitmap made = MEM.get(id);
             if (made == null) made = load(app, id, maker);
             if (made == null) return;
@@ -79,8 +84,9 @@ final class Previews {
     static void layout(ImageView v, Context c, String layout, String world, boolean dark) {
         String pose = ThemeStore.carPose(layout);
         String arr = ThemeStore.arrangement(layout);
-        show(v, c, "lay-" + arr + "-" + pose + "-" + world + (dark ? "-d" : "-l"),
-                () -> SceneView.preview(c.getApplicationContext(), world, pose, arr, dark, 480, 243, true));
+        boolean car = ThemeStore.flag(c, "f_car", true);           // 2.35: as the home screen shows it
+        show(v, c, "lay-" + arr + "-" + pose + "-" + world + (dark ? "-d" : "-l") + (car ? "" : "-nocar"),
+                () -> SceneView.preview(c.getApplicationContext(), world, pose, arr, dark, 480, 243, car));
     }
 
     /** A background on its own: the scenery a static theme shows behind its layout. */

@@ -74,7 +74,13 @@ public class ForecastActivity extends AppCompatActivity {
             @Override public void onJson(JSONObject root) {
                 if (isFinishing()) return;
                 try { show(root); }
-                catch (Exception e) { Diag.err("weather", "forecast", e); status.setText("The forecast could not be read. Try Refresh."); }
+                catch (Exception e) {
+                    Diag.err("weather", "forecast", e);
+                    // 2.35: show() had already emptied the page, so the message was set on a word no longer shown
+                    page.removeAllViews();
+                    status.setText("The forecast could not be read. Try Refresh.");
+                    page.addView(status);
+                }
             }
             @Override public void onError() {
                 if (!isFinishing()) status.setText("No internet just now, so no forecast. Try Refresh when the unit is online.");
