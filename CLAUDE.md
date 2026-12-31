@@ -211,6 +211,24 @@ Developer options on the unit: long-press **Settings** in this launcher.
     `drawPhotoFitted`: smaller, its landmark whole (base on the horizon, top under the screen's top) in the open space in
     the left third of the column (beside the bonnet in front, beside the car behind), edges faded into the photo's own
     sky and ground colours, which fill the rest (mostly behind the rail and the map). Nothing is blurred.
+  **2.34, the owner on 2026-12-31** (a photo of the unit, Atlas · Front over Bahria Town Mosque with Android Auto playing:
+  "map is not showing song also not showing. Also the background is not coming good. One side is blurred"):
+  - **No smooth fills beside an Atlas photo** (`drawPhotoFitted`). Front: the photo stays small with its landmark whole
+    beside the bonnet; the rest of the screen carries on with the photo's own outer strip laid again and again, each copy
+    mirrored so it meets the last without a seam, and above its top its top rows mirrored. The strip is as wide as its
+    columns stay calm above the horizon (`calmStrip`, 8–18% of the photo), so a minaret or tower at a photo's edge is not
+    repeated (Bahria Town Mosque's right minaret was). Behind: the car stands under the horizon, so the real photo simply
+    covers the column with the landmark over the car (it may sink up to 20% behind the road).
+  - **The map offline** (`MapTile`): the unit has no internet while wireless Android Auto uses its Wi-Fi (the unit runs a
+    hotspot for the phone; the weather showed "--°" too). A square not kept is drawn from a wider one kept earlier
+    (zooms 15 to 12, enlarged), and each square fetched online also fetches its zoom-14 parent once, so roads driven
+    online show offline. Nothing kept: a quiet grid, the car's arrow and "Map needs internet" (only once a request
+    failed). Cache 40 MB. Before, the tile stayed empty (and a small tile turned black in an early 2.34 try: the mask).
+    Bluetooth tethering from the phone may give the unit internet while Android Auto runs (untested).
+  - **The weather offline:** the last loaded weather (prefs `wx_t`, `wx_c`, `wx_h`, `wx_l`, `wx_code`, `wx_at`) shows if
+    under 6 h old until a fresh one loads (`MainActivity.lastWeather`).
+  - **Android Auto's song:** still only "Android Auto · Playing". The host's session and notifications carry no title we
+    found; needs a report (`np-auto` in the diary) sent right after playing a song on Android Auto.
 - `ThemeStore` — 38 static themes + 4 dynamic layouts (2 since 2.21, Atlas's two since 2.32; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `bg_<theme>` = the background chosen for a theme or layout, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature

@@ -42,6 +42,12 @@ button is remapped, so nothing in the unit's own software is changed.
   weather, and a big live map (tap: Android Auto) with Home / Work above the player.
 - **Dust on the road** can be switched off (Car LCD settings › Look).
 
+**New in 2.34**
+- Atlas: the photo is never smoothed over at the sides any more; in front the landmark stands whole beside the car and the
+  photo carries on sharp to the edges, and behind the real photo fills the view over the car.
+- The map works offline with the roads it has seen; with nothing kept for a place it says "Map needs internet".
+- The weather shows its last reading while the unit has no internet.
+
 **New in 2.33**
 - **Your car** (Car LCD settings): the make (Toyota by default, or Suzuki, Honda and others, or typed) and the model,
   shown on the home screen where a theme names the car, and the welcome's badge: the make's name, your initial or your

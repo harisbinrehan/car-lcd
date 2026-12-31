@@ -1008,64 +1008,118 @@ public class SceneView extends View {
     }
 
     /**
-     * Atlas (2.33, the owner: "the background is not coming complete ... we'll need to make the background smaller"):
-     * the photo is made smaller so its landmark shows whole beside the car (see below). Its edges fade into the photo's own sky and ground colours,
-     * which fill what it does not cover (mostly behind the rail and the map). Nothing is blurred.
+     * Atlas (2.33, the owner: "the background is not coming complete ... we'll need to make the background smaller"; 2.34,
+     * on the unit: "One side is blurred"). The photo is small enough for its landmark to stand whole in the open space
+     * beside the car (the left third of the column, base on the horizon), and nothing is a smooth fill any more: beyond
+     * the photo's sides the screen carries on with the photo's own outer strip, laid again and again, each copy mirrored
+     * so it meets the last without a seam (sky, trees, ground; the landmark is in the middle of every photo, never in
+     * its outer 18%), and above its top with its own top rows mirrored. Everything stays sharp.
      */
     private boolean drawPhotoFitted(Canvas c, Bitmap ph, float[] g) {
         float pw = ph.getWidth(), phh = ph.getHeight();
+        float d = getResources().getDisplayMetrics().density;
         float minTop = 0.03f * h, lmFrac = Math.max(0.02f, g[1] - g[0]);
-        // The car fills the middle of the column, so the landmark stands in the open space beside its bonnet (front) or
-        // its side (behind): the left third of the column, whole, base on the horizon, centred in that space.
-        float pad = ATLAS_PHOTO_PAD * getResources().getDisplayMetrics().density;
+        float pad = ATLAS_PHOTO_PAD * d;
         float colL = photoL + pad, colR = photoR - pad;
-        float freeR = colL + 0.36f * (colR - colL);
+        float freeR = colL + 0.36f * (colR - colL);     // in front, the open space beside the bonnet
         float maxH = Math.min(horizon - minTop, (freeR - photoL) / 1.25f);
         float s = Math.min(w / pw, maxH / (lmFrac * phh));
         float tw = pw * s, th = phh * s;
         float left = (photoL + freeR) / 2f - g[2] * tw, top = horizon - g[1] * th;
+        if (pose != POSE_FRONT) {
+            // Behind: the car stands low, under the horizon, so the landmark shows over it at the end of the road. The
+            // photo simply covers the column (and a little beyond, under the rail and the map), the real photo everywhere.
+            float needL = photoL - 24 * d, needR = photoR + 24 * d;
+            s = Math.max((needR - needL) / pw, Math.min(w / pw, (horizon - minTop) / (lmFrac * 0.8f * phh)));
+            tw = pw * s;
+            th = phh * s;
+            left = Math.max(needR - tw, Math.min(needL, (photoL + photoR) / 2f - g[2] * tw));
+            top = horizon - g[1] * th;
+            if (top + g[0] * th < minTop) top = minTop - g[0] * th;
+        }
         if (top + th < horizon + 2) top = horizon + 2 - th;
         int hy = Math.round(Math.min(phh - 2, Math.max(1, (horizon - top) / s)));
         int groundC = averageRow(ph, hy);
         skyBot = averageRow(ph, Math.max(1, Math.round(hy - 0.04f * phh)));
-        int skyTop = averageRow(ph, 1);
         groundFar = groundC;
         groundNear = blend(groundC, 0xFF000000, dark ? 0.35f : 0.22f);
-        // what the photo does not cover: its sky down to the horizon, its ground below
-        Paint q = p;
-        q.setStyle(Paint.Style.FILL);
-        q.setColor(0xFFFFFFFF);
-        q.setShader(new LinearGradient(0, Math.min(0, top), 0, horizon, skyTop, skyBot, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, horizon + 1, q);
-        q.setShader(new LinearGradient(0, horizon, 0, h, groundFar, groundNear, Shader.TileMode.CLAMP));
-        c.drawRect(0, horizon, w, h, q);
-        q.setShader(null);
-        // the photo with its edges inside the screen faded out
-        int bw = Math.max(1, Math.round(tw)), bh = Math.max(1, Math.round(th));
-        Bitmap b;
-        try { b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888); }
+
+        // one row as wide as the screen: the photo, and its outer strips mirrored out to both edges
+        int bh = Math.max(1, Math.round(th));
+        Bitmap row;
+        try { row = Bitmap.createBitmap(w, bh, Bitmap.Config.ARGB_8888); }
         catch (OutOfMemoryError e) { ph.recycle(); return true; }
-        Canvas bc = new Canvas(b);
-        bc.drawBitmap(ph, null, new RectF(0, 0, bw, bh), new Paint(Paint.FILTER_BITMAP_FLAG));
+        Canvas rc = new Canvas(row);
+        Paint f = new Paint(Paint.FILTER_BITMAP_FLAG);
+        rc.drawBitmap(ph, null, new RectF(left, 0, left + tw, bh), f);
+        int calmTo = Math.round(phh * (g[0] + 0.97f * (g[1] - g[0])));
+        int spR = calmStrip(ph, calmTo, true), spL = calmStrip(ph, calmTo, false);
+        float sw = spR * s;
+        android.graphics.Rect rightStrip = new android.graphics.Rect((int) pw - spR, 0, (int) pw, (int) phh), leftStrip = new android.graphics.Rect(0, 0, spL, (int) phh);
+        boolean flip = true;
+        for (float x = left + tw; x < w; x += sw, flip = !flip) {
+            rc.save();
+            if (flip) { rc.scale(-1, 1, x + sw / 2f, 0); }
+            rc.drawBitmap(ph, rightStrip, new RectF(x, 0, x + sw, bh), f);
+            rc.restore();
+        }
+        flip = true;
+        sw = spL * s;
+        for (float x = left - sw; x + sw > 0; x -= sw, flip = !flip) {
+            rc.save();
+            if (flip) { rc.scale(-1, 1, x + sw / 2f, 0); }
+            rc.drawBitmap(ph, leftStrip, new RectF(x, 0, x + sw, bh), f);
+            rc.restore();
+        }
         ph.recycle();
-        Paint mask = new Paint();
-        mask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
-        float fx = bw * 0.07f, fy = bh * 0.10f;
-        boolean fl = left > 0, fr = left + tw < w, ft = top > 0, fb = top + th < h;
-        if (fl || fr) {
-            mask.setShader(new LinearGradient(0, 0, bw, 0, new int[]{fl ? 0 : 0xFF000000, 0xFF000000, 0xFF000000, fr ? 0 : 0xFF000000},
-                    new float[]{0, fx / bw, 1 - fx / bw, 1}, Shader.TileMode.CLAMP));
-            bc.drawRect(0, 0, bw, bh, mask);
+
+        // the row, its top rows mirrored above it while the screen's top is not reached, its ground carried on below
+        c.drawBitmap(row, 0, top, null);
+        android.graphics.Rect band = new android.graphics.Rect(0, 0, w, Math.max(1, Math.min(bh, Math.round(bh * 0.25f))));
+        float y = top;
+        flip = true;
+        while (y > 0) {
+            float bt = y - band.height();
+            c.save();
+            if (flip) c.scale(1, -1, 0, bt + band.height() / 2f);
+            c.drawBitmap(row, band, new RectF(0, bt, w, y), null);
+            c.restore();
+            y = bt;
+            flip = !flip;
         }
-        if (ft || fb) {
-            mask.setShader(new LinearGradient(0, 0, 0, bh, new int[]{ft ? 0 : 0xFF000000, 0xFF000000, 0xFF000000, fb ? 0 : 0xFF000000},
-                    new float[]{0, fy / bh, 1 - fy / bh, 1}, Shader.TileMode.CLAMP));
-            bc.drawRect(0, 0, bw, bh, mask);
+        if (top + bh < h) {
+            Paint q = p;
+            q.setStyle(Paint.Style.FILL);
+            q.setColor(0xFFFFFFFF);
+            q.setShader(new LinearGradient(0, top + bh, 0, h, groundFar, groundNear, Shader.TileMode.CLAMP));
+            c.drawRect(0, top + bh - 1, w, h, q);
+            q.setShader(null);
         }
-        c.drawBitmap(b, left, top, null);
-        b.recycle();
+        row.recycle();
         return true;
     }
+
+    /**
+     * How wide a strip at one side of a photo can be laid again and again (mirrored) without repeating a tower or a
+     * minaret: from the edge inwards, as long as the columns are calm (sky, cloud) above the horizon's band (rows to
+     * calmTo); between 8% and 18% of the photo's width (narrower, the copies would show as a pattern).
+     */
+    private static int calmStrip(Bitmap b, int calmTo, boolean right) {
+        int bw = b.getWidth(), bh = b.getHeight(), min = Math.max(2, Math.round(bw * 0.08f)), max = Math.round(bw * 0.18f);
+        int rows = Math.max(4, Math.min(bh - 1, calmTo));
+        int[] col = new int[rows], next = new int[rows];
+        for (int k = 0; k < max; k++) {
+            int x = right ? bw - 1 - k : k, x2 = right ? x - 1 : x + 1;
+            b.getPixels(col, 0, 1, x, 0, 1, rows);
+            b.getPixels(next, 0, 1, x2, 0, 1, rows);
+            long e = 0;
+            for (int y = 1; y < rows; y++) e += Math.abs(luma(col[y]) - luma(col[y - 1])) + Math.abs(luma(col[y]) - luma(next[y]));
+            if (e / (float) rows > 9f) return Math.max(min, k - 2);
+        }
+        return max;
+    }
+
+    private static int luma(int c) { return (Color.red(c) * 3 + Color.green(c) * 6 + Color.blue(c)) / 10; }
 
     private static int averageRow(Bitmap b, int y) {
         long r = 0, g = 0, bl = 0;

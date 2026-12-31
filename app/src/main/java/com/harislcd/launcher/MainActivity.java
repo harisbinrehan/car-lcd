@@ -127,7 +127,25 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
         ensureLocationPermission();
         updateClock();
+        lastWeather();
         maybeWeather();
+    }
+
+    /**
+     * 2.34: the weather last loaded, if it is under 6 hours old, until a fresh one comes. With wireless Android Auto the
+     * unit has no internet (its Wi-Fi is busy with the phone), and the owner's screen showed "--°" all drive.
+     */
+    private void lastWeather() {
+        if (wTemp != null) return;
+        android.content.SharedPreferences pr = getSharedPreferences("carlcd", MODE_PRIVATE);
+        long at = pr.getLong("wx_at", 0);
+        if (at == 0 || System.currentTimeMillis() - at > 6 * 3600_000L || System.currentTimeMillis() < at) return;
+        wTemp = pr.getString("wx_t", null);
+        if (wTemp == null) return;
+        wCond = pr.getString("wx_c", ""); wHigh = pr.getString("wx_h", ""); wLow = pr.getString("wx_l", "");
+        wCode = pr.getInt("wx_code", -1);
+        set(txtTemp, wTemp); set(txtCond, wCond); set(txtHigh, wHigh); set(txtLow, wLow);
+        if (glance != null) glance.setWeather(wTemp, wCond);
     }
 
     private boolean probed;
@@ -817,6 +835,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 set(txtHigh, wHigh);
                 set(txtLow, wLow);
                 if (glance != null) glance.setWeather(wTemp, wCond);
+                getSharedPreferences("carlcd", MODE_PRIVATE).edit().putString("wx_t", wTemp).putString("wx_c", wCond)
+                        .putString("wx_h", wHigh).putString("wx_l", wLow).putInt("wx_code", wCode)
+                        .putLong("wx_at", System.currentTimeMillis()).apply();
             }
             @Override public void onRainSoon(int hoursAhead, int probability) { rainSoon(hoursAhead, probability); }
             @Override public void onError() {

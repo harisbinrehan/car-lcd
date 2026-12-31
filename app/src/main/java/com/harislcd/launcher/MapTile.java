@@ -46,7 +46,7 @@ import java.util.concurrent.Executors;
  * 2.31: a live map of where the car is, drawn inside the Android Auto tile of every layout (the tile still opens
  * Android Auto). The map pictures are OpenStreetMap's own (tile.openstreetmap.org, used lightly as its tile policy asks:
  * a named User-Agent, one request at a time, everything kept), calmed for a light tile and turned dark for a dark one,
- * kept on the unit in the cache folder (`map/`, at most about 12 MB) and fetched only for the few squares the
+ * kept on the unit in the cache folder (`map/`, at most about 40 MB since 2.34) and fetched only for the few squares the
  * tile shows, so a drive costs well under 1 KB a second and a road already driven costs nothing. Offline it shows what
  * it has. The car is a small arrow (a dot when standing), put in the tile's freest corner, the map turned so the car
  * sits there; the icon and the name stay readable on a soft veil of the tile's colour. Nothing about the position is
@@ -55,7 +55,8 @@ import java.util.concurrent.Executors;
 final class MapTile extends Drawable {
     static final int ZOOM = 16;
     private static final int TILE = 256;
-    private static final long CACHE_BYTES = 12L << 20;
+    private static final long CACHE_BYTES = 40L << 20;
+    private static final int FALLBACK_MIN = 12, FALLBACK_KEEP = 14;
 
     // ---------------------------------------------------------------- one cache for the whole app
 
@@ -68,6 +69,7 @@ final class MapTile extends Drawable {
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static boolean pruned;
     private static String agent;
+    private static volatile boolean netDown;          // the last request failed (no internet), until one works
 
     /** Puts the map into the Android Auto tile of this screen; null if the tile is missing or the map is switched off. */
     @Nullable
@@ -95,12 +97,12 @@ final class MapTile extends Drawable {
     private final Paint bmp = new Paint(Paint.FILTER_BITMAP_FLAG), mask = new Paint(Paint.ANTI_ALIAS_FLAG),
             p = new Paint(Paint.ANTI_ALIAS_FLAG), small = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
-    private final Rect dst = new Rect();
+    private final Rect dst = new Rect(), src = new Rect();
     private final Path arrow = new Path(), clipPath = new Path();
     private float radius;
     private double lat = Double.NaN, lon = Double.NaN;
     private float bearing = Float.NaN;
-    private boolean any;
+    private boolean any, offline;
 
     private MapTile(Activity a, View tile, @Nullable Drawable orig) {
         app = a.getApplicationContext();
@@ -185,16 +187,42 @@ final class MapTile extends Drawable {
         boolean drew = false;
         for (int ty = ty0; ty <= ty1; ty++) {
             for (int tx = tx0; tx <= tx1; tx++) {
-                Bitmap t = tile(tx, ty, (int) n);
-                if (t == null) continue;
                 float sx = (float) (r.left + (tx * TILE - ox) * scale), sy = (float) (r.top + (ty * TILE - oy) * scale);
                 dst.set(Math.round(sx), Math.round(sy), Math.round(sx + TILE * scale), Math.round(sy + TILE * scale));
-                c.drawBitmap(t, null, dst, bmp);
-                drew = true;
+                Bitmap t = tile(ZOOM, tx, ty, true);
+                if (t != null) { c.drawBitmap(t, null, dst, bmp); drew = true; continue; }
+                // 2.34: not here yet (offline: the unit has no internet while wireless Android Auto uses its Wi-Fi):
+                // the same place from a wider square kept earlier, enlarged
+                for (int z = ZOOM - 1; z >= FALLBACK_MIN; z--) {
+                    int k = ZOOM - z;
+                    Bitmap w = tile(z, tx >> k, ty >> k, false);
+                    if (w == null) continue;
+                    int sub = TILE >> k, ix = (tx - ((tx >> k) << k)) * sub, iy = (ty - ((ty >> k) << k)) * sub;
+                    src.set(ix, iy, ix + sub, iy + sub);
+                    c.drawBitmap(w, src, dst, bmp);
+                    drew = true;
+                    break;
+                }
             }
         }
         if (drew) any = true;
-        if (!any) { c.restoreToCount(save); return; }   // nothing to show yet: the tile looks as it always did
+        offline = !drew && !any;
+        if (offline) {
+            // 2.34 (the owner: "map is not showing"): no map kept for this place and no internet. A quiet street grid,
+            // the car's arrow and a short note, so the tile says why instead of looking empty.
+            c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);          // the tile's own colour shows, not the mask
+            clipPath.reset();
+            clipPath.addRoundRect(r, rad, rad, Path.Direction.CW);
+            c.clipPath(clipPath);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(1.2f * density);
+            p.setColor(dark ? 0x24FFFFFF : 0x1E000000);
+            float step = 34 * density, gx = (float) (((-ox * scale) % step + step) % step), gy = (float) (((-oy * scale) % step + step) % step);
+            for (float x = r.left + gx; x < r.right; x += step) c.drawLine(x, r.top, x, r.bottom, p);
+            for (float y = r.top + gy; y < r.bottom; y += step) c.drawLine(r.left, y, r.right, y, p);
+            p.setStyle(Paint.Style.FILL);
+            c.restoreToCount(save);
+        } else {
 
         // a veil of the tile's colour, thicker behind the icon and name
         p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
@@ -209,6 +237,7 @@ final class MapTile extends Drawable {
         p.setShader(null);
         p.setXfermode(null);
         c.restoreToCount(save);
+        }
 
         // the car, as large as its corner allows, kept inside the tile (its glow clipped to the tile's shape)
         float s = Math.max(4.5f * density, Math.min(7.5f * density, best / 1.9f));
@@ -253,7 +282,9 @@ final class MapTile extends Drawable {
         small.setColor(dark ? 0xAAFFFFFF : 0xAA000000);
         RectF car = new RectF(mx - s * 1.4f, my - s * 1.4f, mx + s * 1.4f, my + s * 1.4f);
         float pad = 6 * density + Math.min(rad * 0.25f, 4 * density), th = 8 * density;
-        for (String credit : new String[]{"\u00a9 OpenStreetMap", "\u00a9 OSM"}) {
+        String[] notes = offline && netDown ? new String[]{"Map needs internet", "No internet"} : new String[]{"\u00a9 OpenStreetMap", "\u00a9 OSM"};
+        if (offline && netDown) small.setTextSize(12 * density);
+        for (String credit : notes) {
             float tw = small.measureText(credit);
             if (tw > r.width() - 2 * pad) continue;
             float[][] corners = {{r.right - pad - tw, r.bottom - 4 * density}, {r.left + pad, r.bottom - 4 * density},
@@ -263,6 +294,7 @@ final class MapTile extends Drawable {
                 if (RectF.intersects(box, content) || RectF.intersects(box, car)) continue;
                 small.setTextAlign(Paint.Align.LEFT);
                 c.drawText(credit, at[0], at[1], small);
+                small.setTextSize(8 * density);
                 return;
             }
         }
@@ -357,14 +389,16 @@ final class MapTile extends Drawable {
 
     // ---------------------------------------------------------------- map squares
 
+    /** A square at zoom z from memory or the unit; with fetch, asked for when it is not there (and its wider square). */
     @Nullable
-    private Bitmap tile(int x, int y, int n) {
+    private Bitmap tile(int z, int x, int y, boolean fetch) {
+        int n = 1 << z;
         if (y < 0 || y >= n) return null;
         x = ((x % n) + n) % n;
-        String key = ZOOM + "/" + x + "/" + y;
+        String key = z + "/" + x + "/" + y;
         Bitmap b = MEM.get(key);
         if (b != null) return b;
-        File f = new File(dir, ZOOM + "_" + x + "_" + y + ".png");
+        File f = new File(dir, z + "_" + x + "_" + y + ".png");
         if (f.isFile()) {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inPreferredConfig = Bitmap.Config.RGB_565;
@@ -378,18 +412,24 @@ final class MapTile extends Drawable {
             //noinspection ResultOfMethodCallIgnored
             f.delete();
         }
-        fetch(key, f, x, y);
+        if (fetch) {
+            fetch(key, f, z, x, y);
+            // the wider square too (one for about 16 of these), so a road driven while online can be shown offline
+            int k = z - FALLBACK_KEEP, wx = x >> k, wy = y >> k;
+            if (k > 0 && !new File(dir, FALLBACK_KEEP + "_" + wx + "_" + wy + ".png").isFile())
+                fetch(FALLBACK_KEEP + "/" + wx + "/" + wy, new File(dir, FALLBACK_KEEP + "_" + wx + "_" + wy + ".png"), FALLBACK_KEEP, wx, wy);
+        }
         return null;
     }
 
-    private void fetch(String key, File f, int x, int y) {
+    private void fetch(String key, File f, int z, int x, int y) {
         synchronized (QUEUED) {
             if (QUEUED.contains(key)) return;
             Long failed = FAILED.get(key);
             if (failed != null && SystemClock.elapsedRealtime() - failed < 30_000) return;
             QUEUED.add(key);
         }
-        String url = "https://tile.openstreetmap.org/" + ZOOM + "/" + x + "/" + y + ".png";
+        String url = "https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png";
         NET.execute(() -> {
             boolean ok = false;
             HttpURLConnection h = null;
@@ -417,6 +457,9 @@ final class MapTile extends Drawable {
                 if (h != null) h.disconnect();
             }
             final boolean done = ok;
+            boolean was = netDown;
+            netDown = !ok;
+            if (was != netDown) UI.post(this::invalidateSelf);
             synchronized (QUEUED) {
                 QUEUED.remove(key);
                 if (done) FAILED.remove(key); else FAILED.put(key, SystemClock.elapsedRealtime());
