@@ -42,6 +42,15 @@ button is remapped, so nothing in the unit's own software is changed.
   weather, and a big live map (tap: Android Auto) with Home / Work above the player.
 - **Dust on the road** can be switched off (Car LCD settings › Look).
 
+**New in 2.33**
+- **Your car** (Car LCD settings): the make (Toyota by default, or Suzuki, Honda and others, or typed) and the model,
+  shown on the home screen where a theme names the car, and the welcome's badge: the make's name, your initial or your
+  own picture.
+- The greeting says your name without a pause after "Good evening".
+- Settings buttons wrap onto a new line instead of running off the card.
+- Atlas on the moving road: the car stays in the middle on any screen width, and the photo is smaller so its landmark
+  shows whole beside the car.
+
 **New in 2.32**
 - The background photo behind the car is softly blurred so the car stands out. The car can be taken off the static
   themes (Car LCD settings › Look); without it the photo is sharp.

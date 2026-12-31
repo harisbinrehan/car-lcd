@@ -192,6 +192,25 @@ Developer options on the unit: long-press **Settings** in this launcher.
     (a woman) installed; English (India) adds cxx#male_1..3 and #female_1..3. Settings › Welcome: the Voice pills (a tap
     speaks the greeting) and "Get more voices" (`ACTION_INSTALL_TTS_DATA`, else Android's TTS settings). The diary lists
     the engine's English voices once (`welcome: English voices: …`), so a report shows what the unit has.
+  **2.33, the owner on 2026-12-31** (from their phone: "Why voices buttons are overlapped?", "Why I can't set the car
+  name?", the voice "says good afternoon then a gap and then says the name", "the welcome logo should be customizeable.
+  Major companies ... like Toyota Suzuki Honda. By default it should be Toyota", in Atlas the "car doesn't seem centered"
+  and "the background is not coming complete ... make the background smaller"):
+  - **Pill rows wrap** (`Ui.Flow`, used by `SettingsActivity.scrollRow`): before, a sideways-scrolling row ran its last pills
+    under the card's edge on the unit, and rows touched. The voices are two rows (men, women).
+  - **No comma before the name** in the spoken greeting (`Welcome.speak`): the engine read it as a pause.
+  - **Your car** (Car LCD settings, a card above Welcome): make (`car_make`, Toyota by default; `Welcome.MAKES` or Other…
+    typed), model (`car_model`, Vitz Hybrid by default), the welcome badge (`welcome_logo`: `make` = the make's name in our
+    own chrome letters in the ring, `initial`, `pic` = the owner's own picture, `files/welcome_logo.png`, at most 512 px,
+    kept on the unit only). The makers' real emblems are not drawn or shipped (trademarks, public repo); the owner can
+    pick a picture of one. `MainActivity.showCarName` puts the make / model into `txt_car_make` / `txt_car_model` (Atlas)
+    and `txt_car_title` (Gazette, Kumiko, Trail, in capitals), at build and on every return.
+  - **Atlas over the moving road on any width** (`SceneView.findCar`): the car is centred over the middle column
+    (`ATLAS_MID_L` 154 dp, `ATLAS_MID_INSET` 426 dp from the right, matching `layouts.py`), its margin set before the first
+    background build. On the owner's phone (wider than 1280 dp) it stood left of the column. A photo is drawn by
+    `drawPhotoFitted`: smaller, its landmark whole (base on the horizon, top under the screen's top) in the open space in
+    the left third of the column (beside the bonnet in front, beside the car behind), edges faded into the photo's own
+    sky and ground colours, which fill the rest (mostly behind the rail and the map). Nothing is blurred.
 - `ThemeStore` — 38 static themes + 4 dynamic layouts (2 since 2.21, Atlas's two since 2.32; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `bg_<theme>` = the background chosen for a theme or layout, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature

@@ -175,6 +175,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         appliedBgTime = ThemeStore.bgTime(this);
         appliedCar = ThemeStore.flag(this, "f_car", true);
         boolean carShown = showCar();
+        showCarName();
         if (!ThemeStore.isDrive(appliedMode) && appliedBg != null) addScenery(appliedBg, carShown);
         Diag.log("home", "open, theme " + appliedMode + ", mode " + ThemeStore.mode(this) + ", " + (ThemeStore.isDark(this) ? "dark" : "light"));
 
@@ -370,6 +371,22 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             }
         }
         return false;
+    }
+
+    /**
+     * 2.33 (the owner: "Why I can't set the car name?"): the make and model from Car LCD settings › Your car, in the
+     * layouts that name the car (Atlas: make over model; Gazette, Kumiko, Trail: the model in capitals).
+     */
+    private void showCarName() {
+        String make = Welcome.make(this), model = Welcome.model(this);
+        TextView t = findViewById(R.id.txt_car_make);
+        if (t != null) t.setText(make);
+        t = findViewById(R.id.txt_car_model);
+        if (t != null) t.setText(model.isEmpty() ? make : model);
+        t = findViewById(R.id.txt_car_title);
+        if (t != null) t.setText((model.isEmpty() ? make : model).toUpperCase(java.util.Locale.getDefault()));
+        View car = findViewById(R.id.car_view);
+        if (car != null) car.setContentDescription((make + " " + model).trim());
     }
 
     /** The world or photo behind a static theme; blurred where the car stands in front of it (2.32), sharp without it. */
@@ -1040,6 +1057,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     protected void onResume() {
         super.onResume();
+        showCarName();                                                      // may have changed in Car LCD settings
         if (!ThemeStore.theme(this).equals(appliedMode)                     // changed on the Themes page
                 || !java.util.Objects.equals(ThemeStore.background(this, appliedMode), appliedBg)
                 || !ThemeStore.bgTime(this).equals(appliedBgTime)

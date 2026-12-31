@@ -57,7 +57,7 @@ def wmini(extra=""): return L([I("ic_sun",26,id="img_weather"),T("--°",22,id="t
 def speed(sz,usz=17): return [T("0",sz,id="txt_speed",extra=LIGHT),T("km/h",usz,"cMuted",extra=f'{ms(8)} {MED}')]
 def heading(sz,dsz=15): return L([T("--",sz,id="txt_heading_card",extra=LIGHT),T("",dsz,"cMuted",id="txt_heading_deg")],"vertical",w="wrap_content",extra=f'android:gravity="center" {ms(14)}')
 def label(t,extra=""): return T(t,12.5,"cMuted",extra=f'{MED} android:letterSpacing="0.16" android:textAllCaps="true" {extra}')
-def title(sz=13,sp="0.42",extra="",color="cMuted"): return T("VITZ HYBRID",sz,color,extra=f'{MED} android:letterSpacing="{sp}" {extra}')
+def title(sz=13,sp="0.42",extra="",color="cMuted"): return T("VITZ HYBRID",sz,color,id="txt_car_title",extra=f'{MED} android:letterSpacing="{sp}" android:singleLine="true" android:ellipsize="end" {extra}')
 def div(h=44,mx=24): return V("1dp",f"{h}dp","?attr/cHair",f'android:layout_marginStart="{mx}dp" android:layout_marginEnd="{mx}dp"')
 def wcard(extra="",box=70):
     return L([F([I("ic_sun",int(box*0.58),id="img_weather",extra=GC)],w=f"{box}dp",h=f"{box}dp",extra='android:background="@drawable/tile_bg"'),
@@ -436,7 +436,7 @@ kpanel=L([clock(64,22,SERIF),date(18,f'{mt(4)} {SERIF}'),V("72dp","3dp","?attr/c
           L([bigspeed(60,SERIF),T("km/h",17,"cMuted",extra=f'{ms(8)} {MED}')],w="wrap_content",extra=f'android:gravity="bottom" {mt(4)}'),
           L([compass(76),heading(26)],extra=f'android:gravity="center_vertical" {mt(14)}')],
          "vertical",w="330dp",h="match_parent",extra=f'{CARD} android:paddingStart="26dp" android:paddingEnd="18dp" android:gravity="center_vertical"')
-kright=L([L([T("VITZ HYBRID",14,"cMuted",extra=f'{SERIF} {BOLD} android:letterSpacing="0.5" android:layout_marginStart="12dp"'),SP(),mini("music"),mini("theme"),mini("set")],h="60dp",extra='android:gravity="center_vertical"'),
+kright=L([L([T("VITZ HYBRID",14,"cMuted",id="txt_car_title",extra=f'{SERIF} {BOLD} android:letterSpacing="0.5" android:layout_marginStart="12dp" android:singleLine="true" android:ellipsize="end"'),SP(),mini("music"),mini("theme"),mini("set")],h="60dp",extra='android:gravity="center_vertical"'),
           F([car("kumiko",GC)],h="0dp",extra=W1()),
           np(w="match_parent",h="92dp",wt=False,bg="@drawable/card_focus_bg",extra=f'android:paddingStart="16dp" android:paddingEnd="8dp" {mt(10)}'),
           L([sq(k,ic_sz=30,size=15,bg="@drawable/ink_tile_bg",extra=f'{W1()} '+("" if n==0 else ms(10))) for n,k in enumerate(["radio","bt","aa","eq","yt","apps"])],h="88dp",extra=mt(10))],
@@ -457,7 +457,7 @@ save("aero",root("L",[aetop,aemid,L([npcard(art=True,weight="1.3"),L([aecells],w
 # divided by rules (the driving news, the car as the front-page photo, the music), the apps along the foot
 INKRULE=lambda hgt,extra="": V("match_parent",f"{hgt}dp","?attr/cFg",extra)
 gzmast=F([wmini('android:layout_gravity="start|center_vertical" android:layout_marginStart="6dp"'),
-          T("VITZ HYBRID",40,extra=f'{GC} {SERIF} {BOLD} android:letterSpacing="0.06"'),
+          T("VITZ HYBRID",40,id="txt_car_title",extra=f'{GC} {SERIF} {BOLD} android:letterSpacing="0.06" android:singleLine="true" android:ellipsize="end"'),
           L([mini("theme"),mini("set")],w="wrap_content",extra='android:layout_gravity="end|center_vertical"')],h="74dp")
 gzline=L([date(15,f'{SERIF} android:textAllCaps="true" android:letterSpacing="0.12"'),SP(),label("Late edition",'android:layout_marginEnd="12dp"'),clock(24,13,SERIF)],
          h="40dp",extra='android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="8dp"')
@@ -528,7 +528,8 @@ def atlas(dyn):
            +[sq(k,28,13,w="match_parent",h="0dp",extra=W1()+(' android:focusedByDefault="true"' if dyn and k=="radio" else ""),bg=BL)
              for k in ["radio","bt","music","yt","eq","apps","theme","set"]],
            "vertical",w="128dp",h="match_parent",extra=f'{card} android:padding="8dp"')
-    name=L([label("Toyota",f'{sh} {tg("onscene_muted")}'),T("Vitz Hybrid",26,extra=f'{MED} {mt(4)} {sh} {tg("onscene")}')],"vertical",h="64dp",extra='android:paddingStart="8dp" android:paddingTop="6dp"')
+    # the car's make and model: Car LCD settings › Your car (2.33), set by MainActivity.showCarName
+    name=L([label("Toyota",f'android:id="@+id/txt_car_make" {sh} {tg("onscene_muted")}'),T("Vitz Hybrid",26,id="txt_car_model",extra=f'{MED} {mt(4)} {sh} {tg("onscene")} android:singleLine="true" android:ellipsize="end"')],"vertical",h="64dp",extra='android:paddingStart="8dp" android:paddingTop="6dp"')
     slot=F([],h="0dp",extra=W1()) if dyn else F([V("520dp","300dp","@drawable/halo",GC),car("atlas",GC)],h="0dp",extra=W1())
     # on the moving road the speed is in a small glass pill (as in Glass), so it reads over any part of the scene
     spd=(L([T("0",44,id="txt_speed",extra=LIGHT),T("km/h",16,"cMuted",extra=f'{ms(8)} {MED}')],w="wrap_content",h="72dp",
@@ -538,7 +539,8 @@ def atlas(dyn):
     strip=L([stat("ic_timer","0 min","Drive time",vid="txt_drive_time"),div(48,0),
              stat("ic_calendar","Wed 30 Dec","Date",vid="txt_date"),div(48,0),
              stat("ic_sun","--°","",vid="txt_temp",lid="txt_cond",iid="img_weather")],h="96dp",extra=card)
-    centre=L([name,slot,spd,strip],"vertical",w="0dp",h="match_parent",extra=f'{W1()} android:layout_marginStart="12dp" android:layout_marginEnd="12dp"')
+    # the middle column: in the moving form MainActivity centres the car over it and fits the photo to it (2.33)
+    centre=L([name,slot,spd,strip],"vertical",w="0dp",h="match_parent",id="atlas_mid",extra=f'{W1()} android:layout_marginStart="12dp" android:layout_marginEnd="12dp"')
     amap=F([L([compass(60,'android:nextFocusDown="@+id/tile_auto"'),hrow(20,14,ms(2))],w="wrap_content",h="60dp",extra='android:layout_gravity="top|start" android:layout_margin="12dp" android:paddingEnd="20dp" android:gravity="center_vertical" android:background="@drawable/pill_card_bg"'),
             L([I("ic_aa",34),T("Android Auto",18,extra=f'{ms(12)} {MED}')],w="wrap_content",extra='android:layout_gravity="bottom|start" android:layout_marginStart="18dp" android:layout_marginBottom="84dp" android:gravity="center_vertical"'),
             L([place("btn_place_home","ic_home","Home","btn_place_work","Right"),place("btn_place_work","ic_work","Work","btn_place_home","Left")],w="wrap_content",extra='android:layout_gravity="bottom|start" android:layout_margin="12dp" android:layout_marginStart="2dp"')],

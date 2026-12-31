@@ -59,7 +59,7 @@
 </LinearLayout>
 <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:baselineAligned="false" android:layout_weight="1" android:background="@drawable/ink_bg" android:layout_marginStart="12dp">
 <LinearLayout android:layout_width="match_parent" android:layout_height="60dp" android:orientation="horizontal" android:baselineAligned="false" android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="6dp">
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="VITZ HYBRID" android:textSize="14sp" android:textColor="?attr/cMuted" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:letterSpacing="0.42" />
+<TextView android:id="@+id/txt_car_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="VITZ HYBRID" android:textSize="14sp" android:textColor="?attr/cMuted" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:letterSpacing="0.42" android:singleLine="true" android:ellipsize="end" />
 <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
 <ImageView android:id="@+id/item_music" android:layout_width="60dp" android:layout_height="60dp" android:src="@drawable/ic_music" android:padding="15dp" android:background="@drawable/focus_bg" android:clickable="true" android:focusable="true" android:contentDescription="Music"/>
 <ImageView android:id="@+id/item_theme" android:layout_width="60dp" android:layout_height="60dp" android:src="@drawable/ic_theme" android:padding="15dp" android:background="@drawable/focus_bg" android:clickable="true" android:focusable="true" android:contentDescription="Themes"/>

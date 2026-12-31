@@ -109,6 +109,11 @@ public class SceneView extends View {
     static final float CAR_L = 376f, CAR_T = 226f, CAR_W = 528f, CAR_H = 297f;
     // the car in the Atlas arrangement (2.32; layouts.py ATLAS_CAR): the middle column between the rail and the map
     static final float ATLAS_L = 193f, ATLAS_T = 96f, ATLAS_W = 622f, ATLAS_H = 350f;
+    // 2.33: Atlas's middle column (layouts.py atlas(): padding 14 + rail 128 + margin 12 on the left; margin 12 + the right
+    // column 400 + padding 14 on the right). On a screen wider than the unit's the column widens, so the car is centred
+    // over it and the photo fitted to it from these, before anything is laid out (no second background build).
+    static final float ATLAS_MID_L = 154f, ATLAS_MID_INSET = 426f, ATLAS_PHOTO_PAD = 12f;
+    private float photoL = -1, photoR = -1;          // the span a photo is fitted to (Atlas), else the whole width
 
     private static final float NEAR = 0.8f;
 
@@ -770,6 +775,23 @@ public class SceneView extends View {
 
     private void findCar() {
         View v = getRootView().findViewById(R.id.car_view);
+        View mid = getRootView().findViewById(R.id.atlas_mid);
+        if (mid != null && v instanceof CarView && w > 0 && v.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            // Atlas over the moving road: the car stands in the middle of the middle column, however wide the screen
+            // (2.33, the owner on a phone: "car doesn't seem centered"); the photo is fitted to the column
+            float s = getResources().getDisplayMetrics().density;
+            ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+            float midL = ATLAS_MID_L * s, midR = w - ATLAS_MID_INSET * s;
+            int left = Math.round((midL + midR) / 2f - m.width / 2f);
+            carBox.set(left, m.topMargin, left + m.width, m.topMargin + m.height);
+            photoL = midL - ATLAS_PHOTO_PAD * s;
+            photoR = midR + ATLAS_PHOTO_PAD * s;
+            if (m.leftMargin != left) { m.leftMargin = left; v.post(v::requestLayout); }
+            carView = (CarView) v;
+            carView.setPaced(true);
+            carView.setReverse(isReversingShown());
+            return;
+        }
         if (!(v instanceof CarView) || v.getWidth() == 0) {
             // not laid out yet: where its layout puts it (the car stands at a fixed place over the scene), else the
             // Glass layout's place for it
@@ -951,6 +973,7 @@ public class SceneView extends View {
         // exactly as wide as the screen (2.21, the owner: "make sure the background is not blurred at all"): the photos are
         // made 1280 wide, so on the unit every pixel is the photo's own. The landmark's base stands on the horizon; one too
         // tall for the sky above the road sinks a little behind it (a quarter at most) before its top would be cut.
+        if (photoR > photoL) return drawPhotoFitted(c, ph, g);
         float s = w / pw;
         float lmTop = g[0] * phh * s, lmBase = g[1] * phh * s, lmH = lmBase - lmTop;
         float top = horizon - lmBase, minTop = 0.02f * h;
@@ -981,6 +1004,66 @@ public class SceneView extends View {
             c.drawRect(0, bottom - 1, w, h, q);
             q.setShader(null);
         }
+        return true;
+    }
+
+    /**
+     * Atlas (2.33, the owner: "the background is not coming complete ... we'll need to make the background smaller"):
+     * the photo is made smaller so its landmark shows whole beside the car (see below). Its edges fade into the photo's own sky and ground colours,
+     * which fill what it does not cover (mostly behind the rail and the map). Nothing is blurred.
+     */
+    private boolean drawPhotoFitted(Canvas c, Bitmap ph, float[] g) {
+        float pw = ph.getWidth(), phh = ph.getHeight();
+        float minTop = 0.03f * h, lmFrac = Math.max(0.02f, g[1] - g[0]);
+        // The car fills the middle of the column, so the landmark stands in the open space beside its bonnet (front) or
+        // its side (behind): the left third of the column, whole, base on the horizon, centred in that space.
+        float pad = ATLAS_PHOTO_PAD * getResources().getDisplayMetrics().density;
+        float colL = photoL + pad, colR = photoR - pad;
+        float freeR = colL + 0.36f * (colR - colL);
+        float maxH = Math.min(horizon - minTop, (freeR - photoL) / 1.25f);
+        float s = Math.min(w / pw, maxH / (lmFrac * phh));
+        float tw = pw * s, th = phh * s;
+        float left = (photoL + freeR) / 2f - g[2] * tw, top = horizon - g[1] * th;
+        if (top + th < horizon + 2) top = horizon + 2 - th;
+        int hy = Math.round(Math.min(phh - 2, Math.max(1, (horizon - top) / s)));
+        int groundC = averageRow(ph, hy);
+        skyBot = averageRow(ph, Math.max(1, Math.round(hy - 0.04f * phh)));
+        int skyTop = averageRow(ph, 1);
+        groundFar = groundC;
+        groundNear = blend(groundC, 0xFF000000, dark ? 0.35f : 0.22f);
+        // what the photo does not cover: its sky down to the horizon, its ground below
+        Paint q = p;
+        q.setStyle(Paint.Style.FILL);
+        q.setColor(0xFFFFFFFF);
+        q.setShader(new LinearGradient(0, Math.min(0, top), 0, horizon, skyTop, skyBot, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, horizon + 1, q);
+        q.setShader(new LinearGradient(0, horizon, 0, h, groundFar, groundNear, Shader.TileMode.CLAMP));
+        c.drawRect(0, horizon, w, h, q);
+        q.setShader(null);
+        // the photo with its edges inside the screen faded out
+        int bw = Math.max(1, Math.round(tw)), bh = Math.max(1, Math.round(th));
+        Bitmap b;
+        try { b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888); }
+        catch (OutOfMemoryError e) { ph.recycle(); return true; }
+        Canvas bc = new Canvas(b);
+        bc.drawBitmap(ph, null, new RectF(0, 0, bw, bh), new Paint(Paint.FILTER_BITMAP_FLAG));
+        ph.recycle();
+        Paint mask = new Paint();
+        mask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+        float fx = bw * 0.07f, fy = bh * 0.10f;
+        boolean fl = left > 0, fr = left + tw < w, ft = top > 0, fb = top + th < h;
+        if (fl || fr) {
+            mask.setShader(new LinearGradient(0, 0, bw, 0, new int[]{fl ? 0 : 0xFF000000, 0xFF000000, 0xFF000000, fr ? 0 : 0xFF000000},
+                    new float[]{0, fx / bw, 1 - fx / bw, 1}, Shader.TileMode.CLAMP));
+            bc.drawRect(0, 0, bw, bh, mask);
+        }
+        if (ft || fb) {
+            mask.setShader(new LinearGradient(0, 0, 0, bh, new int[]{ft ? 0 : 0xFF000000, 0xFF000000, 0xFF000000, fb ? 0 : 0xFF000000},
+                    new float[]{0, fy / bh, 1 - fy / bh, 1}, Shader.TileMode.CLAMP));
+            bc.drawRect(0, 0, bw, bh, mask);
+        }
+        c.drawBitmap(b, left, top, null);
+        b.recycle();
         return true;
     }
 
@@ -3821,8 +3904,11 @@ public class SceneView extends View {
         float s = pw / 1280f;
         v.w = pw; v.h = ph;
         v.carBoxGiven = true;
-        if ("atlas".equals(arrangement)) v.carBox.set(ATLAS_L * s, ATLAS_T * s, (ATLAS_L + ATLAS_W) * s, (ATLAS_T + ATLAS_H) * s);
-        else v.carBox.set(CAR_L * s, CAR_T * s, (CAR_L + CAR_W) * s, (CAR_T + CAR_H) * s);
+        if ("atlas".equals(arrangement)) {
+            v.carBox.set(ATLAS_L * s, ATLAS_T * s, (ATLAS_L + ATLAS_W) * s, (ATLAS_T + ATLAS_H) * s);
+            v.photoL = (ATLAS_MID_L - ATLAS_PHOTO_PAD) * s;
+            v.photoR = (1280f - ATLAS_MID_INSET + ATLAS_PHOTO_PAD) * s;
+        } else v.carBox.set(CAR_L * s, CAR_T * s, (CAR_L + CAR_W) * s, (CAR_T + CAR_H) * s);
         v.layoutCamera();
         v.dist = 37.0;
         v.time = 4.2f;

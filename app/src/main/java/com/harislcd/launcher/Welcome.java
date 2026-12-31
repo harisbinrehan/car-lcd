@@ -71,6 +71,41 @@ final class Welcome {
     static final String[] VOICE_NAMES = {"Man 1", "Man 2", "Man 3", "Woman 1", "Woman 2", "Woman 3"};
     static File ownSound(Context c) { return new File(c.getFilesDir(), "welcome_sound"); }
 
+    // ---------- the car (2.33, the owner: "Why I can't set the car name?", "the welcome logo should be customizeable.
+    // Major companies ... like Toyota Suzuki Honda. By default it should be Toyota") ----------
+    static final String[] MAKES = {"Toyota", "Suzuki", "Honda", "Nissan", "Daihatsu", "Mitsubishi", "Mazda", "Lexus",
+            "KIA", "Hyundai", "MG", "Changan", "Haval", "Proton"};
+    static String make(Context c) { String m = prefs(c).getString("car_make", "Toyota").trim(); return m.isEmpty() ? "Toyota" : m; }
+    static String model(Context c) { return prefs(c).getString("car_model", "Vitz Hybrid").trim(); }
+    /** The welcome's badge: the make's name in chrome letters (make), the owner's initial (initial) or their own picture (pic). */
+    static String logo(Context c) {
+        String l = prefs(c).getString("welcome_logo", "make");
+        return "pic".equals(l) && !ownLogo(c).exists() ? "make" : l;
+    }
+    static File ownLogo(Context c) { return new File(c.getFilesDir(), "welcome_logo.png"); }
+
+    /** Keeps a picture the owner picked as the welcome's badge (at most 512 px, on the unit only). False if it can't be read. */
+    static boolean keepOwnLogo(Context c, Uri from) {
+        try {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            try (java.io.InputStream in = c.getContentResolver().openInputStream(from)) { android.graphics.BitmapFactory.decodeStream(in, null, o); }
+            if (o.outWidth <= 0 || o.outHeight <= 0) return false;
+            int sample = 1;
+            while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= 512) sample *= 2;
+            o = new android.graphics.BitmapFactory.Options();
+            o.inSampleSize = sample;
+            android.graphics.Bitmap b;
+            try (java.io.InputStream in = c.getContentResolver().openInputStream(from)) { b = android.graphics.BitmapFactory.decodeStream(in, null, o); }
+            if (b == null) return false;
+            float k = 512f / Math.max(b.getWidth(), b.getHeight());
+            if (k < 1) b = android.graphics.Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true);
+            File tmp = new File(c.getFilesDir(), "welcome_logo.new");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out); }
+            return tmp.renameTo(ownLogo(c));
+        } catch (Exception | OutOfMemoryError e) { Diag.err("welcome", "own logo", e); return false; }
+    }
+
     // ---------- when ----------
 
     /** From App.onCreate: a boot is a start; listen for the screen and for switch-off. */
@@ -320,7 +355,8 @@ final class Welcome {
     private static void speak(Context c, long delay) {
         Context app = c.getApplicationContext();
         String n = name(c).trim();
-        String words = WelcomeView.greeting() + (n.isEmpty() ? "" : ", " + n);
+        // no comma before the name: the engines read one as a pause ("Good afternoon ... Haris", the owner in 2.33)
+        String words = WelcomeView.greeting() + (n.isEmpty() ? "" : " " + n);
         if (ttsFailed) { chime(false); return; }
         if (tts != null && ttsReady) { say(app, words, delay); return; }
         try {

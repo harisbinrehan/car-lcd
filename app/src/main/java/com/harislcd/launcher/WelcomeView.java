@@ -17,7 +17,7 @@ import android.view.View;
 /**
  * 2.31: the welcome when the car starts and the goodbye when it is switched off, drawn in code over black.
  *
- * Welcome (about 6.5 s): a chrome ring with the owner's initial glows in, narrows into a line of light across the
+ * Welcome (about 6.5 s): a chrome ring with the car's make (2.33; or the owner's initial or own picture) glows in, narrows into a line of light across the
  * screen, the line lifts the car out of the dark, its headlamps come on, and the greeting appears under it; then it
  * all fades and the home screen shows. Goodbye (about 7 s): the car comes up with its lamps lit, the lamps blink twice
  * as when the doors lock, the day's drive shows under it, and everything fades to black.
@@ -28,6 +28,8 @@ final class WelcomeView extends View {
     private final int mode;
     private final String initial, title, line;
     private final Bitmap car, lamps;
+    private final String word;                       // the make in chrome letters in the ring, or "" (2.33)
+    private Bitmap logoPic;                          // or the owner's own picture
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
@@ -39,7 +41,12 @@ final class WelcomeView extends View {
         super(c);
         this.mode = mode;
         String n = name == null ? "" : name.trim();
-        initial = n.isEmpty() ? "" : n.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+        String lg = Welcome.logo(c);
+        initial = !"initial".equals(lg) || n.isEmpty() ? "" : n.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+        word = "make".equals(lg) ? Welcome.make(c).toUpperCase(java.util.Locale.ROOT) : "";
+        if ("pic".equals(lg)) {
+            try { logoPic = BitmapFactory.decodeFile(Welcome.ownLogo(c).getPath()); } catch (Throwable e) { logoPic = null; }
+        }
         if (mode == WELCOME) title = n.isEmpty() ? greeting() : greeting() + ", " + n;
         else title = n.isEmpty() ? "Goodbye" : "Goodbye, " + n;
         this.line = line;
@@ -126,7 +133,30 @@ final class WelcomeView extends View {
             p.setAlpha(a);
             c.drawCircle(cx, cy, rad, p);
             p.setStyle(Paint.Style.FILL);
-            if (!initial.isEmpty()) {
+            if (logoPic != null) {
+                // the owner's own picture, fitted inside the ring
+                float box = rad * 1.5f, k = box / Math.max(logoPic.getWidth(), logoPic.getHeight());
+                float bw = logoPic.getWidth() * k, bh = logoPic.getHeight() * k;
+                p.setShader(null);
+                p.setAlpha(a);
+                r.set(cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2);
+                c.drawBitmap(logoPic, null, r, p);
+            } else if (!word.isEmpty()) {
+                // the make in chrome letters, as wide as fits inside the ring
+                text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                text.setTextAlign(Paint.Align.CENTER);
+                text.setLetterSpacing(0.12f);
+                text.setTextSize(40 * d);
+                float tw = text.measureText(word), max = rad * 1.6f;
+                if (tw > max) text.setTextSize(40 * d * max / tw);
+                float ts = text.getTextSize();
+                text.setShader(new LinearGradient(cx, cy - ts / 2, cx, cy + ts / 2,
+                        new int[]{0xFFFFFFFF, 0xFFA7B0BE, 0xFFF2F4F8}, null, Shader.TileMode.CLAMP));
+                text.setAlpha(a);
+                c.drawText(word, cx, cy + ts * 0.36f, text);
+                text.setShader(null);
+                text.setLetterSpacing(0f);
+            } else if (!initial.isEmpty()) {
                 text.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
                 text.setTextAlign(Paint.Align.CENTER);
                 text.setTextSize(86 * d);

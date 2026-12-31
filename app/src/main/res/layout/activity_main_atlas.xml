@@ -41,10 +41,10 @@
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Settings" android:textSize="13sp" android:textColor="?attr/cFg" android:includeFontPadding="false" android:layout_marginTop="9dp" android:fontFamily="sans-serif-medium"/>
 </LinearLayout>
 </LinearLayout>
-<LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:baselineAligned="false" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_marginEnd="12dp">
+<LinearLayout android:id="@+id/atlas_mid" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:baselineAligned="false" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_marginEnd="12dp">
 <LinearLayout android:layout_width="match_parent" android:layout_height="64dp" android:orientation="vertical" android:baselineAligned="false" android:paddingStart="8dp" android:paddingTop="6dp">
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Toyota" android:textSize="12.5sp" android:textColor="?attr/cMuted" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:letterSpacing="0.16" android:textAllCaps="true"  />
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Vitz Hybrid" android:textSize="26sp" android:textColor="?attr/cFg" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:layout_marginTop="4dp"  />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Toyota" android:textSize="12.5sp" android:textColor="?attr/cMuted" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:letterSpacing="0.16" android:textAllCaps="true" android:id="@+id/txt_car_make"  />
+<TextView android:id="@+id/txt_car_model" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Vitz Hybrid" android:textSize="26sp" android:textColor="?attr/cFg" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:layout_marginTop="4dp"   android:singleLine="true" android:ellipsize="end"/>
 </LinearLayout>
 <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
 <View android:layout_width="520dp" android:layout_height="300dp" android:background="@drawable/halo" android:layout_gravity="center"/>

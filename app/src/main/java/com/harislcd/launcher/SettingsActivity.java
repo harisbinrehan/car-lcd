@@ -184,6 +184,64 @@ public class SettingsActivity extends AppCompatActivity {
         }
         extra.addView(scrollRow(amb));
 
+        // ---- 2.33: the car's make and model (home screen and welcome) and the welcome's badge
+        LinearLayout carC = card(left, "Your car");
+        android.content.SharedPreferences cp = getSharedPreferences("carlcd", MODE_PRIVATE);
+        carC.addView(sub("Make (the welcome's badge, and the name on the home screen in Atlas, Gazette, Kumiko and Trail)"));
+        LinearLayout mk = new LinearLayout(this);
+        String curMake = Welcome.make(this);
+        boolean listed = false;
+        for (int i = 0; i < Welcome.MAKES.length; i++) {
+            final String m = Welcome.MAKES[i];
+            boolean on = m.equalsIgnoreCase(curMake);
+            listed |= on;
+            TextView p = Ui.pill(this, m, on);
+            p.setTag("c_make" + m);
+            p.setOnClickListener(v -> { cp.edit().putString("car_make", m).apply(); Diag.log("settings", "car make " + m); rebuildAt("c_make" + m); });
+            mk.addView(p, Ui.pillParams(this, i == 0 ? 0 : 8));
+        }
+        final String typed = listed ? "" : curMake;
+        TextView other = Ui.pill(this, listed ? "Other…" : "Other: " + curMake, !listed);
+        other.setTag("c_makeother");
+        other.setOnClickListener(v -> askText("Make", "The car's make, e.g. Kia", typed, 20, "car_make", "c_makeother"));
+        mk.addView(other, Ui.pillParams(this, 8));
+        carC.addView(scrollRow(mk));
+        LinearLayout md = new LinearLayout(this);
+        String curModel = Welcome.model(this);
+        TextView model = Ui.pill(this, curModel.isEmpty() ? "Model: not set" : "Model: " + curModel, false);
+        model.setTag("c_model");
+        model.setOnClickListener(v -> askText("Model", "The car's model, e.g. Vitz Hybrid", Welcome.model(this), 24, "car_model", "c_model"));
+        md.addView(model, Ui.pillParams(this, 0));
+        carC.addView(scrollRow(md));
+        carC.addView(sub("Welcome badge (in the glowing ring when the car starts)"));
+        LinearLayout lg = new LinearLayout(this);
+        String curLogo = Welcome.logo(this);
+        String[] lk = {"make", "initial", "pic"};
+        String[] ln = {curMake, "Your initial", Welcome.ownLogo(this).exists() ? "Your picture" : "Your picture…"};
+        for (int i = 0; i < lk.length; i++) {
+            final String k = lk[i];
+            TextView p = Ui.pill(this, ln[i], k.equals(curLogo));
+            p.setTag("c_logo" + k);
+            p.setOnClickListener(v -> {
+                if (k.equals("pic") && !Welcome.ownLogo(this).exists()) { pickLogo(); return; }
+                if (k.equals("initial") && Welcome.name(this).trim().isEmpty()) { askName(); }
+                cp.edit().putString("welcome_logo", k).apply();
+                rebuildAt("c_logo" + k);
+            });
+            lg.addView(p, Ui.pillParams(this, i == 0 ? 0 : 8));
+        }
+        if (Welcome.ownLogo(this).exists()) {
+            TextView again = Ui.pill(this, "Choose another picture", false);
+            again.setOnClickListener(v -> pickLogo());
+            lg.addView(again, Ui.pillParams(this, 8));
+        }
+        TextView seeW = Ui.pill(this, "Try the welcome", true);
+        seeW.setOnClickListener(v -> Welcome.show(this, WelcomeView.WELCOME));
+        lg.addView(seeW, Ui.pillParams(this, 8));
+        carC.addView(scrollRow(lg));
+        carC.addView(sub("The make's name is drawn in Car LCD's own chrome letters. For the maker's real emblem, save a picture of "
+                + "it on the unit and choose it with Your picture (it is kept only on this unit)."));
+
         // ---- 2.31: the welcome when the car starts, the goodbye when it is switched off
         LinearLayout wel = card(left, "Welcome and goodbye");
         android.content.SharedPreferences wp = getSharedPreferences("carlcd", MODE_PRIVATE);
@@ -192,7 +250,7 @@ public class SettingsActivity extends AppCompatActivity {
         name.setTag("w_name");
         name.setOnClickListener(v -> askName());
         wel.addView(name, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(56)));
-        toggle(wel, new Object[]{"welcome", "Welcome on start", "When the car starts: your initial glows in, your car rises out of the "
+        toggle(wel, new Object[]{"welcome", "Welcome on start", "When the car starts: the badge glows in, your car rises out of the "
                 + "dark with its lamps on, and a greeting plays over the music.", true});
         wel.addView(sub("When"));
         LinearLayout gaps = new LinearLayout(this);
@@ -239,6 +297,7 @@ public class SettingsActivity extends AppCompatActivity {
                     rebuildAt("w_voice" + k);
                 });
                 vr.addView(p, Ui.pillParams(this, i == 0 ? 0 : 8));
+                if (i == 2) { wel.addView(scrollRow(vr)); vr = new LinearLayout(this); }     // the men, then the women
             }
             wel.addView(scrollRow(vr));
             String said = "\u201c" + WelcomeView.greeting() + (nm.isEmpty() ? "" : ", " + nm) + "\u201d";
@@ -472,7 +531,37 @@ public class SettingsActivity extends AppCompatActivity {
         }
     }
 
-    private static final int PICK_SOUND = 7101;
+    private static final int PICK_SOUND = 7101, PICK_LOGO = 7102;
+
+    private void pickLogo() {
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PICK_LOGO);
+        } catch (Exception e) {
+            try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), PICK_LOGO); }
+            catch (Exception e2) { Toast.makeText(this, "No app on this unit can pick a picture", Toast.LENGTH_LONG).show(); }
+        }
+    }
+
+    /** A one-line text pref typed in a dialog (the car's make or model); empty puts back the default. */
+    private void askText(String title, String hint, String now, int max, String key, String tag) {
+        EditText e = field(hint, false);
+        e.setText(now);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        LinearLayout box = new LinearLayout(this);
+        box.setPadding(dp(24), dp(12), dp(24), 0);
+        box.addView(e, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56)));
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle(title).setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    String t = e.getText().toString().trim();
+                    if (t.length() > max) t = t.substring(0, max);
+                    android.content.SharedPreferences.Editor ed = getSharedPreferences("carlcd", MODE_PRIVATE).edit();
+                    if (t.isEmpty()) ed.remove(key); else ed.putString(key, t);
+                    ed.apply();
+                    Diag.log("settings", key + " " + t);
+                    rebuildAt(tag);
+                })
+                .setNegativeButton("Cancel", null).show();
+    }
 
     private void pickSound() {
         try {
@@ -486,6 +575,15 @@ public class SettingsActivity extends AppCompatActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_LOGO && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            if (Welcome.keepOwnLogo(this, data.getData())) {
+                getSharedPreferences("carlcd", MODE_PRIVATE).edit().putString("welcome_logo", "pic").apply();
+                Diag.log("settings", "own welcome badge picture");
+                Toast.makeText(this, "Kept. It shows when the car starts", Toast.LENGTH_LONG).show();
+                rebuildAt("c_logopic");
+            } else Toast.makeText(this, "That file could not be read as a picture", Toast.LENGTH_LONG).show();
+            return;
+        }
         if (requestCode != PICK_SOUND || resultCode != RESULT_OK || data == null || data.getData() == null) return;
         int sec = Welcome.keepOwnSound(this, data.getData());
         if (sec < 0) { Toast.makeText(this, "That file could not be read as a sound", Toast.LENGTH_LONG).show(); return; }
@@ -528,11 +626,19 @@ public class SettingsActivity extends AppCompatActivity {
         return t;
     }
 
+    /** The pills of a row, wrapping onto a second line where the card is too narrow (2.33: before, a sideways-scrolling
+     *  row ran its last pills under the card's edge). */
     private View scrollRow(LinearLayout row) {
-        android.widget.HorizontalScrollView h = new android.widget.HorizontalScrollView(this);
-        h.setHorizontalScrollBarEnabled(false);
-        h.addView(row);
-        return h;
+        Ui.Flow f = new Ui.Flow(this, 8, 10);
+        f.setPadding(0, dp(4), 0, dp(4));
+        while (row.getChildCount() > 0) {
+            View v = row.getChildAt(0);
+            android.view.ViewGroup.LayoutParams lp = v.getLayoutParams();
+            row.removeViewAt(0);
+            f.addView(v, new android.view.ViewGroup.LayoutParams(lp == null ? android.view.ViewGroup.LayoutParams.WRAP_CONTENT : lp.width,
+                    lp == null ? dp(56) : lp.height));
+        }
+        return f;
     }
 
     /** Builds the page again and puts the remote's focus back on the control with this tag. */

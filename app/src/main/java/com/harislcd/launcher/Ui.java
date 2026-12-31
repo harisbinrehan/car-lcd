@@ -17,6 +17,55 @@ final class Ui {
 
     static int dp(Activity a, float v) { return Math.round(v * a.getResources().getDisplayMetrics().density); }
 
+    /**
+     * A row of pills that wraps onto the next line where the card is too narrow (2.33: in a sideways-scrolling row the
+     * last pills ran under the card's edge, and two rows one above the other touched). Children keep their own
+     * height; the gaps are hGap across and vGap down.
+     */
+    static final class Flow extends android.view.ViewGroup {
+        private final int hGap, vGap;
+        Flow(Activity a, float hGapDp, float vGapDp) { super(a); hGap = dp(a, hGapDp); vGap = dp(a, vGapDp); }
+
+        @Override
+        protected void onMeasure(int ws, int hs) {
+            int max = MeasureSpec.getMode(ws) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE : MeasureSpec.getSize(ws);
+            int inner = max == Integer.MAX_VALUE ? max : max - getPaddingLeft() - getPaddingRight();
+            int x = 0, y = 0, lineH = 0, widest = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                if (v.getVisibility() == GONE) continue;
+                android.view.ViewGroup.LayoutParams lp = v.getLayoutParams();
+                v.measure(lp.width >= 0 ? MeasureSpec.makeMeasureSpec(lp.width, MeasureSpec.EXACTLY)
+                                : MeasureSpec.makeMeasureSpec(inner == Integer.MAX_VALUE ? 0 : inner, inner == Integer.MAX_VALUE ? MeasureSpec.UNSPECIFIED : MeasureSpec.AT_MOST),
+                        lp.height >= 0 ? MeasureSpec.makeMeasureSpec(lp.height, MeasureSpec.EXACTLY) : MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                int cw = v.getMeasuredWidth(), ch = v.getMeasuredHeight();
+                if (x > 0 && x + hGap + cw > inner) { y += lineH + vGap; x = 0; lineH = 0; }
+                x += (x > 0 ? hGap : 0) + cw;
+                lineH = Math.max(lineH, ch);
+                widest = Math.max(widest, x);
+            }
+            int wantW = widest + getPaddingLeft() + getPaddingRight();
+            int wantH = y + lineH + getPaddingTop() + getPaddingBottom();
+            setMeasuredDimension(resolveSize(wantW, ws), resolveSize(wantH, hs));
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int inner = r - l - getPaddingLeft() - getPaddingRight();
+            int x = 0, y = 0, lineH = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                if (v.getVisibility() == GONE) continue;
+                int cw = v.getMeasuredWidth(), ch = v.getMeasuredHeight();
+                if (x > 0 && x + hGap + cw > inner) { y += lineH + vGap; x = 0; lineH = 0; }
+                if (x > 0) x += hGap;
+                v.layout(getPaddingLeft() + x, getPaddingTop() + y, getPaddingLeft() + x + cw, getPaddingTop() + y + ch);
+                x += cw;
+                lineH = Math.max(lineH, ch);
+            }
+        }
+    }
+
     static GradientDrawable shape(Activity a, int fill, float radius, float stroke, int strokeColor) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(fill);
