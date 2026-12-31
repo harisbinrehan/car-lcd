@@ -92,7 +92,11 @@ final class ThemeStore {
      * photo from straight behind, a chase camera. 2.19 and 2.20 had ten (Glass and Vista, five sides each); a saved
      * one of those becomes the nearer of these two (theme()).
      */
-    static final String[][] LAYOUTS = {{"dyn_glass_front", "Glass · Front"}, {"dyn_glass_back", "Glass · Behind"}};
+    static final String[][] LAYOUTS = {{"dyn_glass_front", "Glass · Front"}, {"dyn_glass_back", "Glass · Behind"},
+            {"dyn_atlas_front", "Atlas · Front"}, {"dyn_atlas_back", "Atlas · Behind"}};     // 2.32: Atlas over the moving world
+
+    /** A dynamic layout's arrangement: "glass" (2.16) or "atlas" (2.32). */
+    static String arrangement(String theme) { return theme.startsWith("dyn_atlas_") ? "atlas" : "glass"; }
 
     /** The layout a 2.19 / 2.20 one turns into: the views from behind the car go to Behind, the others to Front. */
     private static String nearestLayout(String old) {
@@ -172,11 +176,12 @@ final class ThemeStore {
 
     /** A dynamic layout's background until one is chosen: a real photo (2.21: "real should be by default"). */
     private static String defaultWorld(Context c, String layout) {
-        String want = "dyn_glass_back".equals(layout) ? "real_monument" : "real_faisal";
+        boolean back = layout.endsWith("_back");
+        String want = back ? "real_monument" : "real_faisal";
         if (c.getResources().getIdentifier(want, "drawable", c.getPackageName()) != 0) return want;
         java.util.List<String[]> real = realWorlds(c);
         if (!real.isEmpty()) return real.get(0)[0];
-        return "dyn_glass_back".equals(layout) ? "sunset" : "islamabad";
+        return back ? "sunset" : "islamabad";
     }
 
     /**
@@ -459,7 +464,7 @@ final class ThemeStore {
 
     /** Each theme has its own arrangement of the same apps and widgets. */
     static int layout(String theme) {
-        if (isDrive(theme)) return R.layout.activity_main_drive;
+        if (isDrive(theme)) return "atlas".equals(arrangement(theme)) ? R.layout.activity_main_drive_atlas : R.layout.activity_main_drive;
         switch (theme) {
             case "crimson": return R.layout.activity_main_crimson;
             case "ivory": return R.layout.activity_main_ivory;

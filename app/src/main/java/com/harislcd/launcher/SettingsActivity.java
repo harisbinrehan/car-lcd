@@ -29,6 +29,8 @@ public class SettingsActivity extends AppCompatActivity {
             {"f_glow", "Album-art glow", "A soft light along the bottom of the screen in the colour of the song's artwork.", true},
             {"f_map", "Map on the Android Auto tile", "A live map of where you are inside the Android Auto tile (a tap still "
                     + "opens Android Auto). The map comes from OpenStreetMap over the internet and is kept on the unit.", true},
+            {"f_car", "The car on the home screen", "In the static themes. With the car the background photo behind it is "
+                    + "softly blurred, so the car stands out; without it the photo is sharp.", true},
             {"f_dust", "Dust and spray on the road", "In the moving backgrounds: the dust, snow or water the wheels throw "
                     + "up, sand blowing across the road and dust in the desert air.", true},
             {"f_chime", "Speed warning sound", "A short chime when the car goes over the speed limit above.", false},
@@ -223,10 +225,46 @@ public class SettingsActivity extends AppCompatActivity {
         }
         wel.addView(scrollRow(snd));
         TextView sndNote = sub(Welcome.ownSound(this).length() > 0 ? "Your own sound is kept (up to 20 seconds plays)." : "");
+        if ("voice".equals(cur)) {
+            wel.addView(sub("Voice"));
+            LinearLayout vr = new LinearLayout(this);
+            String cv = Welcome.voice(this);
+            for (int i = 0; i < Welcome.VOICE_KEYS.length; i++) {
+                final String k = Welcome.VOICE_KEYS[i];
+                TextView p = Ui.pill(this, Welcome.VOICE_NAMES[i], k.equals(cv));
+                p.setTag("w_voice" + k);
+                p.setOnClickListener(v -> {
+                    wp.edit().putString("welcome_voice", k).apply();
+                    Welcome.sayNow(this);                     // hear it at once
+                    rebuildAt("w_voice" + k);
+                });
+                vr.addView(p, Ui.pillParams(this, i == 0 ? 0 : 8));
+            }
+            wel.addView(scrollRow(vr));
+            String said = "\u201c" + WelcomeView.greeting() + (nm.isEmpty() ? "" : ", " + nm) + "\u201d";
+            Welcome.describeVoice(this, how -> sndNote.setText(how.isEmpty()
+                    ? "This unit has no voice installed, so the chime plays instead."
+                    : how.startsWith("the unit's own")
+                    ? "The unit says " + said + ". It has no men's and women's voices of its own, so its voice is made deeper or lighter."
+                    : how.contains("pitch changed")
+                    ? "The unit says " + said + ". The unit has fewer voices than choices, so this one is a voice made deeper "
+                      + "or lighter. Get more voices downloads English (India) or English (UK) in the unit's speech engine (needs internet)."
+                    : "The unit says " + said + ". Tap a voice to hear it."));
+            LinearLayout vb = new LinearLayout(this);
+            TextView more = Ui.pill(this, "Get more voices", false);
+            more.setOnClickListener(v -> {
+                // the engine's own voice downloads, else Android's text-to-speech settings (no lookup first: Android 11
+                // hides other apps' screens from a lookup, not from starting them)
+                try { startActivity(new Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)); }
+                catch (Exception e) {
+                    try { startActivity(new Intent("com.android.settings.TTS_SETTINGS")); }
+                    catch (Exception e2) { android.widget.Toast.makeText(this, "This unit cannot add voices", android.widget.Toast.LENGTH_SHORT).show(); }
+                }
+            });
+            vb.addView(more, Ui.pillParams(this, 0));
+            wel.addView(scrollRow(vb));
+        }
         wel.addView(sndNote);
-        if ("voice".equals(cur)) Welcome.voiceAvailable(this, ok -> sndNote.setText(ok
-                ? "The unit says \u201c" + WelcomeView.greeting() + (nm.isEmpty() ? "" : ", " + nm) + "\u201d in its own voice."
-                : "This unit has no voice installed, so the chime plays instead."));
         LinearLayout wb = new LinearLayout(this);
         TextView file = Ui.pill(this, Welcome.ownSound(this).length() > 0 ? "Choose another sound" : "Choose a sound file", false);
         file.setOnClickListener(v -> pickSound());
@@ -257,7 +295,7 @@ public class SettingsActivity extends AppCompatActivity {
 
         // ---- look
         LinearLayout look = card(right, "Look");
-        for (Object[] s : SWITCHES) if (s[0].equals("f_fade") || s[0].equals("f_glow") || s[0].equals("f_map") || s[0].equals("f_dust")) toggle(look, s);
+        for (Object[] s : SWITCHES) if (s[0].equals("f_car") || s[0].equals("f_fade") || s[0].equals("f_glow") || s[0].equals("f_map") || s[0].equals("f_dust")) toggle(look, s);
         look.addView(sub("Accent colour (icons, buttons, dials; every theme)"));
         LinearLayout acc = new LinearLayout(this);
         String curAcc = ThemeStore.accent(this);

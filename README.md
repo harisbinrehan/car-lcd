@@ -42,6 +42,13 @@ button is remapped, so nothing in the unit's own software is changed.
   weather, and a big live map (tap: Android Auto) with Home / Work above the player.
 - **Dust on the road** can be switched off (Car LCD settings › Look).
 
+**New in 2.32**
+- The background photo behind the car is softly blurred so the car stands out. The car can be taken off the static
+  themes (Car LCD settings › Look); without it the photo is sharp.
+- **Atlas** is also a dynamic layout (Atlas · Front and Atlas · Behind): the same arrangement over the moving road.
+- The welcome greeting is spoken by a man's voice by default; Man 1–3 and Woman 1–3 in Car LCD settings › Welcome
+  ("Get more voices" downloads more English voices into the unit's speech engine).
+
 **Dynamic themes (2.15, as layouts since 2.19): animated**
 - Since 2.19 the Themes page has two sections, **Static themes** and **Dynamic themes**. Since 2.21 there are two
   dynamic layouts, **Glass · Front** and **Glass · Behind** (the car seen from the front or from behind); a tap on one

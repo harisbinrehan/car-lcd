@@ -16,6 +16,7 @@ import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 
 /**
  * The moving world of the Drive themes (2.15): the car stands on a road that runs past it. Driving forward, the
@@ -106,6 +107,8 @@ public class SceneView extends View {
 
     /** Where the drive layout puts the car (dp): left, top, width, height. Moved back (smaller, higher) in 2.17. */
     static final float CAR_L = 376f, CAR_T = 226f, CAR_W = 528f, CAR_H = 297f;
+    // the car in the Atlas arrangement (2.32; layouts.py ATLAS_CAR): the middle column between the rail and the map
+    static final float ATLAS_L = 193f, ATLAS_T = 96f, ATLAS_W = 622f, ATLAS_H = 350f;
 
     private static final float NEAR = 0.8f;
 
@@ -768,9 +771,14 @@ public class SceneView extends View {
     private void findCar() {
         View v = getRootView().findViewById(R.id.car_view);
         if (!(v instanceof CarView) || v.getWidth() == 0) {
-            // no car yet: assume the drive layout's place for it
+            // not laid out yet: where its layout puts it (the car stands at a fixed place over the scene), else the
+            // Glass layout's place for it
             float s = getResources().getDisplayMetrics().density;
-            carBox.set(CAR_L * s, CAR_T * s, (CAR_L + CAR_W) * s, (CAR_T + CAR_H) * s);
+            ViewGroup.LayoutParams p = v == null ? null : v.getLayoutParams();
+            if (p instanceof ViewGroup.MarginLayoutParams && p.width > 0 && p.height > 0) {
+                ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) p;
+                carBox.set(m.leftMargin, m.topMargin, m.leftMargin + p.width, m.topMargin + p.height);
+            } else carBox.set(CAR_L * s, CAR_T * s, (CAR_L + CAR_W) * s, (CAR_T + CAR_H) * s);
             return;
         }
         carView = (CarView) v;
@@ -3692,6 +3700,7 @@ public class SceneView extends View {
             textP.setTextSize(15 * d);
             float tw = textP.measureText(note) + 28 * d;
             float x = w / 2f, y = 22 * d;                                  // top middle, between the clock and the controls
+            if (carBox.top < 150 * d) { x = carBox.centerX(); y = 6 * d; }    // Atlas: over its middle column, above the chip
             fill(0xB3000000);
             rf.set(x - tw / 2, y, x + tw / 2, y + 30 * d);
             c.drawRoundRect(rf, 15 * d, 15 * d, p);
@@ -3812,7 +3821,8 @@ public class SceneView extends View {
         float s = pw / 1280f;
         v.w = pw; v.h = ph;
         v.carBoxGiven = true;
-        v.carBox.set(CAR_L * s, CAR_T * s, (CAR_L + CAR_W) * s, (CAR_T + CAR_H) * s);
+        if ("atlas".equals(arrangement)) v.carBox.set(ATLAS_L * s, ATLAS_T * s, (ATLAS_L + ATLAS_W) * s, (ATLAS_T + ATLAS_H) * s);
+        else v.carBox.set(CAR_L * s, CAR_T * s, (CAR_L + CAR_W) * s, (CAR_T + CAR_H) * s);
         v.layoutCamera();
         v.dist = 37.0;
         v.time = 4.2f;
@@ -3854,6 +3864,11 @@ public class SceneView extends View {
         Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
         g.setColor(dark ? 0xA00E1420 : 0xB8FFFFFF);
         RectF r = new RectF();
+        if ("atlas".equals(arrangement)) {      // the rail, the strip under the car, the map and the player
+            float[][] boxes = {{14, 14, 142, 634}, {154, 538, 854, 634}, {866, 14, 1266, 426}, {866, 438, 1266, 634}};
+            for (float[] b : boxes) { r.set(b[0] * s, b[1] * s, b[2] * s, b[3] * s); cv.drawRoundRect(r, 24 * s, 24 * s, g); }
+            return;
+        }
         float pad = 18 * s, top = 0;
         r.set(1280 * s - pad - 356 * s, top + pad, 1280 * s - pad, top + pad + 64 * s); cv.drawRoundRect(r, 32 * s, 32 * s, g);
         r.set(1280 * s - pad - 230 * s, top + 94 * s, 1280 * s - pad, top + 158 * s); cv.drawRoundRect(r, 32 * s, 32 * s, g);

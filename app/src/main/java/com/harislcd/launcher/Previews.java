@@ -78,11 +78,61 @@ final class Previews {
     /** A dynamic layout as it looks with a background. */
     static void layout(ImageView v, Context c, String layout, String world, boolean dark) {
         String pose = ThemeStore.carPose(layout);
-        show(v, c, "lay-" + pose + "-" + world + (dark ? "-d" : "-l"),
-                () -> SceneView.preview(c.getApplicationContext(), world, pose, "glass", dark, 480, 243, true));
+        String arr = ThemeStore.arrangement(layout);
+        show(v, c, "lay-" + arr + "-" + pose + "-" + world + (dark ? "-d" : "-l"),
+                () -> SceneView.preview(c.getApplicationContext(), world, pose, arr, dark, 480, 243, true));
     }
 
     /** A background on its own: the scenery a static theme shows behind its layout. */
+    /** The same, softly blurred (2.32: behind the car of a static theme, so the car stands out). */
+    static void stillBlurred(ImageView v, Context c, String world, boolean dark, int w, int h) {
+        Context app = c.getApplicationContext();
+        show(v, c, "blur-" + world + (dark ? "-d-" : "-l-") + w + "x" + h, () -> {
+            Bitmap b = ThemeStore.isReal(world) ? RealArt.still(app, world, dark, w, h)
+                    : SceneView.preview(app, world, "back", null, dark, w, h, false);
+            return b == null ? null : blur(b);
+        });
+    }
+
+    /**
+     * A soft blur: a quarter-size copy, three box blurs (close to a Gaussian), shown scaled back up by the ImageView.
+     * About a 20 px radius on the full picture, enough to take the detail away while the scene stays recognisable.
+     */
+    static Bitmap blur(Bitmap src) {
+        int w = Math.max(1, src.getWidth() / 4), h = Math.max(1, src.getHeight() / 4);
+        Bitmap small = Bitmap.createScaledBitmap(src, w, h, true);
+        if (small != src) src.recycle();
+        if (small.getConfig() != Bitmap.Config.ARGB_8888 || !small.isMutable()) {
+            Bitmap m = small.copy(Bitmap.Config.ARGB_8888, true);
+            small.recycle();
+            small = m;
+        }
+        int[] px = new int[w * h], tmp = new int[w * h];
+        small.getPixels(px, 0, w, 0, 0, w, h);
+        for (int pass = 0; pass < 3; pass++) { boxH(px, tmp, w, h, 3); boxH(tmp, px, h, w, 3); }   // rows, then columns (transposed)
+        small.setPixels(px, 0, w, 0, 0, w, h);
+        return small;
+    }
+
+    /** One box blur along rows, written transposed (so a second call blurs the columns and turns it back). */
+    private static void boxH(int[] in, int[] out, int w, int h, int r) {
+        float div = 2 * r + 1;
+        for (int y = 0; y < h; y++) {
+            int row = y * w, rs = 0, gs = 0, bs = 0;
+            for (int i = -r; i <= r; i++) {
+                int p = in[row + Math.max(0, Math.min(w - 1, i))];
+                rs += (p >> 16) & 255; gs += (p >> 8) & 255; bs += p & 255;
+            }
+            for (int x = 0; x < w; x++) {
+                out[x * h + y] = 0xFF000000 | (Math.round(rs / div) << 16) | (Math.round(gs / div) << 8) | Math.round(bs / div);
+                int a = in[row + Math.min(w - 1, x + r + 1)], d = in[row + Math.max(0, x - r)];
+                rs += ((a >> 16) & 255) - ((d >> 16) & 255);
+                gs += ((a >> 8) & 255) - ((d >> 8) & 255);
+                bs += (a & 255) - (d & 255);
+            }
+        }
+    }
+
     static void still(ImageView v, Context c, String world, boolean dark, int w, int h) {
         show(v, c, "still-" + world + (dark ? "-d-" : "-l-") + w + "x" + h,
                 () -> ThemeStore.isReal(world) ? RealArt.still(c.getApplicationContext(), world, dark, w, h)      // the photo itself

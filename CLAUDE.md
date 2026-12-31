@@ -170,7 +170,29 @@ Developer options on the unit: long-press **Settings** in this launcher.
   - **Dust on / off** (Car LCD settings › Look, pref `f_dust`, on): in the moving backgrounds, the dust, snow or spray
     the wheels throw up (`stepSpray`), sand blowing across the road (Cholistan, Karakoram) and the dust in the desert
     air (`P_DUST`). `SceneView` reads it whenever its window shows again.
-- `ThemeStore` — 38 static themes + 2 dynamic layouts (2.21; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
+  **2.32, the owner on 2026-12-30** (a photo of Atlas over the Faisal Mosque photo: "when we have car like this the background
+  should be blurred. And give an option to remove the car. When we don't have the car the background should not be
+  blurred. And this layout should also be added in the dynamic themes. Also the default audio should be [a] man. And add
+  2-3 more Audios for men and women and those can be changed from settings"):
+  - **Blur behind the car:** a static theme's world or photo (`addScenery`) is blurred where a car shows
+    (`Previews.stillBlurred`: a quarter-size copy, three box blurs, about a 20 px radius; cached as `blur-…`), sharp
+    without one. **The car on the home screen** (Car LCD settings › Look, pref `f_car`, on): off makes the car of every
+    static theme INVISIBLE (`MainActivity.showCar`, nothing else moves) with the plain decoration views beside it (halo,
+    floor glow); the dynamic layouts always show it. A change is picked up on return (`appliedCar`).
+  - **Atlas as a dynamic layout:** `dyn_atlas_front` (Atlas · Front) and `dyn_atlas_back` (Atlas · Behind),
+    `activity_main_drive_atlas.xml` from `layouts.py` (`atlas(dyn)` builds both forms): glass panels over the moving world,
+    the car outside the arrangement at `ATLAS_CAR` (193, 96, 622 x 350; `SceneView.ATLAS_L/T/W/H` for the previews), the
+    speed in a glass pill, Radio first for the remote (`focusedByDefault`), the car's name tagged `onscene` /
+    `onscene_muted` for `clockOnScene`. `ThemeStore.arrangement`; `SceneView.findCar` takes the car's place from its layout
+    params before it is laid out (no second background build); the demo note goes above the chip in Atlas.
+  - **Voices:** pref `welcome_voice`, Man 1–3 / Woman 1–3, Man 1 by default (`Welcome.useVoice`). Google's engine names
+    carry no gender, so `Welcome.MEN` / `WOMEN` list its voices; only installed ones (no network voices); other engines: a
+    name with male / female; with fewer voices than choices the rest are one of them a little deeper or lighter, and with
+    none the engine's own voice deeper (men) or lighter (women). The emulator's engine has only en-us tpd (a man) and sfg
+    (a woman) installed; English (India) adds cxx#male_1..3 and #female_1..3. Settings › Welcome: the Voice pills (a tap
+    speaks the greeting) and "Get more voices" (`ACTION_INSTALL_TTS_DATA`, else Android's TTS settings). The diary lists
+    the engine's English voices once (`welcome: English voices: …`), so a report shows what the unit has.
+- `ThemeStore` — 38 static themes + 4 dynamic layouts (2 since 2.21, Atlas's two since 2.32; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `bg_<theme>` = the background chosen for a theme or layout, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature
   switches `f_dim` `f_focus` `f_fade` `f_glow` `f_chime`, `speed_limit`, `bg_time` (2.25), `bg_favs` = favourite backgrounds (2.26)); maps theme to style and layout.

@@ -70,6 +70,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private String appliedAccent = "";        // and the accent colour (2.31)
     private String appliedBg;                 // and its background (null: a static theme's own)
     private String appliedBgTime;             // 2.25: day, night or auto for the background (Themes page)
+    private boolean appliedCar = true;        // 2.32: the car shown in a static theme (Car LCD settings)
 
     private TextView txtTime, txtAmpm, txtGreeting, txtDate, txtSpeed, txtHeadingCard, txtHeadingDeg;
     private TextView txtDriveTime;    // 2.31, Atlas: this trip's driving time in its strip
@@ -144,6 +145,10 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         if (sceneDark == uiDark) return;
         int fg = sceneDark ? 0xFFF4F6FA : 0xFF14171C, muted = sceneDark ? 0xFFBAC2CE : 0xFF4A5260;
         int halo = sceneDark ? 0xFF03050C : 0xFFFAFCFF;
+        if ("atlas".equals(ThemeStore.arrangement(appliedMode))) {     // 2.32: the clock is in a panel; the words on the scene are tagged
+            recolourOnScene(findViewById(android.R.id.content), fg, muted, halo);
+            return;
+        }
         for (int id : new int[]{R.id.txt_time, R.id.txt_ampm, R.id.txt_date}) {
             android.widget.TextView t = findViewById(id);
             if (t == null) continue;
@@ -152,12 +157,25 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
     }
 
+    private static void recolourOnScene(View v, int fg, int muted, int halo) {
+        if (v instanceof android.widget.TextView && v.getTag() instanceof String && ((String) v.getTag()).startsWith("onscene")) {
+            android.widget.TextView t = (android.widget.TextView) v;
+            t.setTextColor("onscene".equals(v.getTag()) ? fg : muted);
+            if (t.getShadowRadius() > 0) t.setShadowLayer(t.getShadowRadius(), 0, 0, halo);
+        } else if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) recolourOnScene(g.getChildAt(i), fg, muted, halo);
+        }
+    }
+
     /** Lays out the home screen and wires every control (from onCreate, and again in place on a light / dark change). */
     private void buildScreen() {
         setContentView(ThemeStore.layout(appliedMode));
         appliedBg = ThemeStore.background(this, appliedMode);
         appliedBgTime = ThemeStore.bgTime(this);
-        if (!ThemeStore.isDrive(appliedMode) && appliedBg != null) addScenery(appliedBg);
+        appliedCar = ThemeStore.flag(this, "f_car", true);
+        boolean carShown = showCar();
+        if (!ThemeStore.isDrive(appliedMode) && appliedBg != null) addScenery(appliedBg, carShown);
         Diag.log("home", "open, theme " + appliedMode + ", mode " + ThemeStore.mode(this) + ", " + (ThemeStore.isDark(this) ? "dark" : "light"));
 
         txtTime = findViewById(R.id.txt_time);
@@ -334,7 +352,28 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
      * kept, Previews), under a veil of the theme's own screen colour so its text stays readable; the theme's own
      * background and pattern make way for it.
      */
-    private void addScenery(String world) {
+    /**
+     * 2.32 (the owner: "give an option to remove the car"): in a static theme the car can be taken off the home screen
+     * (`f_car`, Car LCD settings › Look). It is only made invisible, so nothing else moves, and so are the plain
+     * decoration views beside it (the halo or floor glow under it). Returns whether a car shows.
+     */
+    private boolean showCar() {
+        View car = findViewById(R.id.car_view);
+        if (car == null) return false;
+        if (ThemeStore.isDrive(appliedMode) || ThemeStore.flag(this, "f_car", true)) return true;
+        car.setVisibility(View.INVISIBLE);
+        if (car.getParent() instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) car.getParent();
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View v = g.getChildAt(i);
+                if (v.getClass() == View.class && v.getBackground() != null) v.setVisibility(View.INVISIBLE);
+            }
+        }
+        return false;
+    }
+
+    /** The world or photo behind a static theme; blurred where the car stands in front of it (2.32), sharp without it. */
+    private void addScenery(String world, boolean blur) {
         android.view.ViewGroup content = findViewById(android.R.id.content);
         if (content == null || content.getChildCount() == 0) return;
         View layoutRoot = content.getChildAt(0);
@@ -349,7 +388,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         content.post(() -> {
             int w = content.getWidth() > 0 ? content.getWidth() : getResources().getDisplayMetrics().widthPixels;
             int h = content.getHeight() > 0 ? content.getHeight() : getResources().getDisplayMetrics().heightPixels;
-            Previews.still(pic, this, world, dark, w, h);
+            if (blur) Previews.stillBlurred(pic, this, world, dark, w, h); else Previews.still(pic, this, world, dark, w, h);
         });
     }
 
@@ -1004,6 +1043,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         if (!ThemeStore.theme(this).equals(appliedMode)                     // changed on the Themes page
                 || !java.util.Objects.equals(ThemeStore.background(this, appliedMode), appliedBg)
                 || !ThemeStore.bgTime(this).equals(appliedBgTime)
+                || ThemeStore.flag(this, "f_car", true) != appliedCar
                 || !ThemeStore.accent(this).equals(appliedAccent)) {
             HomeExtras.captureFade(this);
             recreate();

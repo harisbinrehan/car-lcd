@@ -515,25 +515,41 @@ def place(id_,ic,lab,other,side):
     return L([I(ic,24,extra=TINT),T(lab,16,extra=f'{ms(8)} {MED}')],w="wrap_content",h="56dp",id=id_,
              extra=f'android:gravity="center_vertical" android:paddingStart="18dp" android:paddingEnd="20dp" android:background="@drawable/pill_card_bg" {CLICK} {ms(10)} '
                    f'android:nextFocusUp="@+id/tile_auto" android:nextFocusDown="@+id/np_play" android:nextFocus{side}="@+id/{other}"')
-atrail=L([L([clock(30,13)],h="64dp",extra='android:gravity="center"'),V("match_parent","1dp","?attr/cHair",'android:layout_marginStart="14dp" android:layout_marginEnd="14dp" android:layout_marginBottom="6dp"')]
-         +[railbtn(k) for k in ["radio","bt","music","yt","eq","apps","theme","set"]],
-         "vertical",w="128dp",h="match_parent",extra=f'{CARD} android:padding="8dp"')
-atname=L([label("Toyota"),T("Vitz Hybrid",26,extra=f'{MED} {mt(4)}')],"vertical",h="64dp",extra='android:paddingStart="8dp" android:paddingTop="6dp"')
-atcar=F([V("520dp","300dp","@drawable/halo",GC),car("atlas",GC)],h="0dp",extra=W1())
-atspeed=L(speed(64,18),w="wrap_content",extra='android:layout_gravity="center_horizontal" android:gravity="bottom" android:layout_marginBottom="10dp"')
-atstrip=L([stat("ic_timer","0 min","Drive time",vid="txt_drive_time"),div(48,0),
-           stat("ic_calendar","Wed 30 Dec","Date",vid="txt_date"),div(48,0),
-           stat("ic_sun","--°","",vid="txt_temp",lid="txt_cond",iid="img_weather")],h="96dp",extra=CARD)
-atcentre=L([atname,atcar,atspeed,atstrip],"vertical",w="0dp",h="match_parent",extra=f'{W1()} android:layout_marginStart="12dp" android:layout_marginEnd="12dp"')
-atmap=F([L([compass(60,'android:nextFocusDown="@+id/tile_auto"'),hrow(20,14,ms(2))],w="wrap_content",h="60dp",extra='android:layout_gravity="top|start" android:layout_margin="12dp" android:paddingEnd="20dp" android:gravity="center_vertical" android:background="@drawable/pill_card_bg"'),
-         L([I("ic_aa",34),T("Android Auto",18,extra=f'{ms(12)} {MED}')],w="wrap_content",extra='android:layout_gravity="bottom|start" android:layout_marginStart="18dp" android:layout_marginBottom="84dp" android:gravity="center_vertical"'),
-         L([place("btn_place_home","ic_home","Home","btn_place_work","Right"),place("btn_place_work","ic_work","Work","btn_place_home","Left")],w="wrap_content",extra='android:layout_gravity="bottom|start" android:layout_margin="12dp" android:layout_marginStart="2dp"')],
-        h="0dp",id="tile_auto",extra=f'{W1()} android:background="@drawable/tile_bg" {CLICK} android:contentDescription="Android Auto" android:nextFocusUp="@+id/btn_compass" android:nextFocusDown="@+id/btn_place_home"')
-atnp=L([L([F([I("ic_music",30,id="np_art",extra=GC)],w="64dp",h="64dp",extra='android:background="@drawable/tile_bg"'),
-           L([nptv("np_title","Nothing playing",20,"cFg",MED+MARQ),nptv("np_sub","Tap play to start",15,"cMuted",mt(4))],"vertical",w="0dp",extra=f'{W1()} {ms(14)}')],extra='android:gravity="center_vertical"'),
-        L([npbtn("np_prev","ic_prev"),npplay(),npbtn("np_next","ic_next")],w="wrap_content",extra=f'android:layout_gravity="center_horizontal" android:gravity="center_vertical" {mt(8)}')],
-       "vertical",h="196dp",id="np_root",extra=f'{mt(12)} android:padding="16dp" android:background="@drawable/card_focus_bg" android:clickable="true" android:focusable="false"')
-atright=L([atmap,atnp],"vertical",w="400dp",h="match_parent")
+# dyn: the same arrangement as a dynamic layout (2.32, the owner: "this layout should also be added in the dynamic themes"):
+# glass panels over the moving world; the car stands outside the arrangement (so the near rain or snow can fall in front of
+# it) at the place its slot has here, and the words straight on the scene (the car's name, the speed) carry a halo and the
+# tag "onscene" (MainActivity.clockOnScene recolours them when the scene is darker or lighter than the panels).
+ATLAS_CAR=(193,96,622,350)      # the car in the dynamic Atlas: centred in the middle column (x 154 to 854), y 96
+def atlas(dyn):
+    card='android:background="@drawable/glass_bg"' if dyn else CARD
+    sh=('android:shadowColor="?attr/cScreenTop" android:shadowRadius="14" android:shadowDx="0" android:shadowDy="0"' if dyn else "")
+    tg=(lambda t: f'android:tag="{t}"') if dyn else (lambda t: "")
+    rail=L([L([clock(30,13)],h="64dp",extra='android:gravity="center"'),V("match_parent","1dp","?attr/cHair",'android:layout_marginStart="14dp" android:layout_marginEnd="14dp" android:layout_marginBottom="6dp"')]
+           +[sq(k,28,13,w="match_parent",h="0dp",extra=W1()+(' android:focusedByDefault="true"' if dyn and k=="radio" else ""),bg=BL)
+             for k in ["radio","bt","music","yt","eq","apps","theme","set"]],
+           "vertical",w="128dp",h="match_parent",extra=f'{card} android:padding="8dp"')
+    name=L([label("Toyota",f'{sh} {tg("onscene_muted")}'),T("Vitz Hybrid",26,extra=f'{MED} {mt(4)} {sh} {tg("onscene")}')],"vertical",h="64dp",extra='android:paddingStart="8dp" android:paddingTop="6dp"')
+    slot=F([],h="0dp",extra=W1()) if dyn else F([V("520dp","300dp","@drawable/halo",GC),car("atlas",GC)],h="0dp",extra=W1())
+    # on the moving road the speed is in a small glass pill (as in Glass), so it reads over any part of the scene
+    spd=(L([T("0",44,id="txt_speed",extra=LIGHT),T("km/h",16,"cMuted",extra=f'{ms(8)} {MED}')],w="wrap_content",h="72dp",
+           extra='android:layout_gravity="center_horizontal" android:gravity="center_vertical" android:layout_marginBottom="12dp" android:paddingStart="26dp" android:paddingEnd="26dp" android:background="@drawable/glass_pill_bg"')
+         if dyn else
+         L(speed(64,18),w="wrap_content",extra='android:layout_gravity="center_horizontal" android:gravity="bottom" android:layout_marginBottom="10dp"'))
+    strip=L([stat("ic_timer","0 min","Drive time",vid="txt_drive_time"),div(48,0),
+             stat("ic_calendar","Wed 30 Dec","Date",vid="txt_date"),div(48,0),
+             stat("ic_sun","--°","",vid="txt_temp",lid="txt_cond",iid="img_weather")],h="96dp",extra=card)
+    centre=L([name,slot,spd,strip],"vertical",w="0dp",h="match_parent",extra=f'{W1()} android:layout_marginStart="12dp" android:layout_marginEnd="12dp"')
+    amap=F([L([compass(60,'android:nextFocusDown="@+id/tile_auto"'),hrow(20,14,ms(2))],w="wrap_content",h="60dp",extra='android:layout_gravity="top|start" android:layout_margin="12dp" android:paddingEnd="20dp" android:gravity="center_vertical" android:background="@drawable/pill_card_bg"'),
+            L([I("ic_aa",34),T("Android Auto",18,extra=f'{ms(12)} {MED}')],w="wrap_content",extra='android:layout_gravity="bottom|start" android:layout_marginStart="18dp" android:layout_marginBottom="84dp" android:gravity="center_vertical"'),
+            L([place("btn_place_home","ic_home","Home","btn_place_work","Right"),place("btn_place_work","ic_work","Work","btn_place_home","Left")],w="wrap_content",extra='android:layout_gravity="bottom|start" android:layout_margin="12dp" android:layout_marginStart="2dp"')],
+           h="0dp",id="tile_auto",extra=f'{W1()} android:background="@drawable/tile_bg" {CLICK} android:contentDescription="Android Auto" android:nextFocusUp="@+id/btn_compass" android:nextFocusDown="@+id/btn_place_home"')
+    npl=L([L([F([I("ic_music",30,id="np_art",extra=GC)],w="64dp",h="64dp",extra='android:background="@drawable/tile_bg"'),
+              L([nptv("np_title","Nothing playing",20,"cFg",MED+MARQ),nptv("np_sub","Tap play to start",15,"cMuted",mt(4))],"vertical",w="0dp",extra=f'{W1()} {ms(14)}')],extra='android:gravity="center_vertical"'),
+           L([npbtn("np_prev","ic_prev"),npplay(),npbtn("np_next","ic_next")],w="wrap_content",extra=f'android:layout_gravity="center_horizontal" android:gravity="center_vertical" {mt(8)}')],
+          "vertical",h="196dp",id="np_root",extra=f'{mt(12)} android:padding="16dp" android:background="@drawable/{"glass_bg" if dyn else "card_focus_bg"}" android:clickable="true" android:focusable="false"')
+    right=L([amap,npl],"vertical",w="400dp",h="match_parent")
+    return [rail,centre,right]
+atrail,atcentre,atright=atlas(False)
 save("atlas",root("L",[atrail,atcentre,atright],"horizontal"))
 
 p=f"{R}/layout/activity_main.xml"; c=open(p).read()
@@ -565,6 +581,10 @@ front='<com.harislcd.launcher.SceneView android:layout_width="match_parent" andr
 dcar=f'<com.harislcd.launcher.CarView android:id="@+id/car_view" android:layout_width="528dp" android:layout_height="297dp" android:contentDescription="Toyota Vitz" android:focusable="true" android:layout_gravity="top|start" android:layout_marginStart="376dp" android:layout_marginTop="226dp"/>\n'
 open(f"{R}/layout/activity_main_drive.xml","w").write('<?xml version="1.0" encoding="utf-8"?>\n'+F([scene,dcar,front,
      F([dtop,dchip,dinst,dbottom],h="match_parent",extra='android:padding="18dp"')],h="match_parent",extra=f'{NS} android:background="@drawable/screen_bg"'))
+x,y,cw,ch=ATLAS_CAR
+acar=f'<com.harislcd.launcher.CarView android:id="@+id/car_view" android:layout_width="{cw}dp" android:layout_height="{ch}dp" android:contentDescription="Toyota Vitz" android:focusable="true" android:layout_gravity="top|start" android:layout_marginStart="{x}dp" android:layout_marginTop="{y}dp"/>\n'
+open(f"{R}/layout/activity_main_drive_atlas.xml","w").write('<?xml version="1.0" encoding="utf-8"?>\n'+F([scene,acar,front,
+     L(atlas(True),"horizontal",h="match_parent",extra='android:padding="14dp"')],h="match_parent",extra=f'{NS} android:background="@drawable/screen_bg"'))
 
 w,h=SZ["classic"]
 a=c.index("            <!-- STAGE"); b=c.index("            <!-- RIGHT COLUMN -->")

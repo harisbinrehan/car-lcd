@@ -35,7 +35,8 @@ import java.util.Locale;
  * When is "the car starts"? The unit has no ignition signal for apps, so: the app starting in the first minutes after
  * the unit boots, or the screen coming on after it was off for a while (units that sleep with the ignition instead of
  * shutting down). Prefs: `welcome` (on), `welcome_gap` (minutes the car must have been off: 0 = every start),
- * `welcome_sound` (voice / chime / own / none), `user_name` (kept on the unit only, never logged).
+ * `welcome_sound` (voice / chime / own / none), `welcome_voice` (m1..m3 men, f1..f3 women; m1 by default, the owner in
+ * 2.32: "the default audio should be of man"), `user_name` (kept on the unit only, never logged).
  *
  * And "switched off"? Android's shutdown notice, and any setting of the unit whose name says ACC (the ignition line)
  * going to 0: every such setting is listed in the diary at start, so a report shows what this unit has. The goodbye
@@ -65,6 +66,9 @@ final class Welcome {
     static String name(Context c) { return prefs(c).getString("user_name", ""); }
     static String sound(Context c) { return prefs(c).getString("welcome_sound", "voice"); }
     static int gap(Context c) { return prefs(c).getInt("welcome_gap", 0); }
+    static String voice(Context c) { return prefs(c).getString("welcome_voice", "m1"); }
+    static final String[] VOICE_KEYS = {"m1", "m2", "m3", "f1", "f2", "f3"};
+    static final String[] VOICE_NAMES = {"Man 1", "Man 2", "Man 3", "Woman 1", "Woman 2", "Woman 3"};
     static File ownSound(Context c) { return new File(c.getFilesDir(), "welcome_sound"); }
 
     // ---------- when ----------
@@ -307,18 +311,24 @@ final class Welcome {
         return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(content).build();
     }
 
-    /** "Good evening, <name>" in the unit's own voice; a chime where the unit has no voice. */
-    private static void speak(Context c) {
+    /** "Good evening, <name>" in the chosen voice; a chime where the unit has no voice. */
+    private static void speak(Context c) { speak(c, 3600); }
+
+    /** The greeting spoken now, in the chosen voice (the settings page, when a voice is picked). */
+    static void sayNow(Context c) { speak(c, 0); }
+
+    private static void speak(Context c, long delay) {
+        Context app = c.getApplicationContext();
         String n = name(c).trim();
         String words = WelcomeView.greeting() + (n.isEmpty() ? "" : ", " + n);
         if (ttsFailed) { chime(false); return; }
-        if (tts != null && ttsReady) { say(words); return; }
+        if (tts != null && ttsReady) { say(app, words, delay); return; }
         try {
-            tts = new TextToSpeech(c.getApplicationContext(), status -> {
+            tts = new TextToSpeech(app, status -> {
                 if (status == TextToSpeech.SUCCESS) {
                     ttsReady = true;
                     try { tts.setAudioAttributes(attrs(AudioAttributes.CONTENT_TYPE_SPEECH)); } catch (Exception ignored) {}
-                    say(words);
+                    say(app, words, delay);
                 } else {
                     ttsFailed = true;
                     Diag.log("welcome", "no voice on this unit, playing the chime");
@@ -328,27 +338,90 @@ final class Welcome {
         } catch (Exception e) { ttsFailed = true; chime(false); }
     }
 
-    private static void say(String words) {
+    private static void say(Context c, String words, long delay) {
         ui.postDelayed(() -> {          // in time with the greeting on the screen
             try {
+                useVoice(c, tts, voice(c));
                 int r = tts.speak(words, TextToSpeech.QUEUE_FLUSH, null, "welcome");
                 if (r != TextToSpeech.SUCCESS) { Diag.log("welcome", "voice failed, chime"); chime(false); }
             } catch (Exception e) { chime(false); }
-        }, 3600);
+        }, delay);
     }
 
-    /** Whether this unit can speak (for the settings page). Calls back on the main thread. */
-    static void voiceAvailable(Context c, java.util.function.Consumer<Boolean> then) {
-        if (ttsReady) { then.accept(true); return; }
-        if (ttsFailed) { then.accept(false); return; }
+    // The voices of Google's speech engine (the one on most units, the emulator's too) that are men's and women's, in
+    // the order they are offered: its voice names carry no gender, so they are listed here. Only voices installed on
+    // the unit are used (no network voices: the car is often offline). An engine with none of these: voices whose name
+    // says male / female, else the engine's own voice made deeper or lighter.
+    private static final String[] MEN = {"en-us-x-iom-local", "en-gb-x-rjs-local", "en-us-x-tpd-local", "en-gb-x-gbd-local",
+            "en-us-x-iol-local", "en-gb-x-gbb-local", "en-au-x-aud-local", "en-au-x-aub-local"};
+    private static final String[] WOMEN = {"en-us-x-sfg-local", "en-gb-x-gba-local", "en-us-x-tpf-local", "en-in-x-ahp-local",
+            "en-us-x-iog-local", "en-gb-x-gbc-local", "en-us-x-iob-local", "en-us-x-tpc-local", "en-in-x-cxx-local",
+            "en-gb-x-gbg-local", "en-au-x-aua-local", "en-au-x-auc-local"};
+    private static String voiceShown = "";
+    private static boolean voicesLogged;
+
+    /** The voices this unit has of one kind, in the order above. */
+    private static List<android.speech.tts.Voice> voicesOf(TextToSpeech t, boolean man) {
+        List<android.speech.tts.Voice> out = new ArrayList<>();
+        java.util.Set<android.speech.tts.Voice> all;
+        try { all = t.getVoices(); } catch (Exception e) { all = null; }
+        if (all == null) return out;
+        java.util.Map<String, android.speech.tts.Voice> usable = new java.util.HashMap<>();
+        StringBuilder en = new StringBuilder();
+        for (android.speech.tts.Voice v : all) {
+            if (v == null || v.getName() == null) continue;
+            boolean inst = !v.isNetworkConnectionRequired() && (v.getFeatures() == null || !v.getFeatures().contains("notInstalled"));
+            if (v.getLocale() != null && "en".equals(v.getLocale().getLanguage()))
+                en.append(' ').append(v.getName()).append(inst ? "" : v.isNetworkConnectionRequired() ? "(net)" : "(not installed)");
+            if (inst) usable.put(v.getName().toLowerCase(Locale.US), v);
+        }
+        if (!voicesLogged) { voicesLogged = true; Diag.log("welcome", "English voices:" + en); }   // what this unit's engine has
+        for (String n : man ? MEN : WOMEN) { android.speech.tts.Voice v = usable.get(n); if (v != null) out.add(v); }
+        for (android.speech.tts.Voice v : usable.values()) {         // other engines: a gender in the name
+            String n = v.getName().toLowerCase(Locale.US);
+            boolean f = n.contains("female"), m = !f && n.contains("male");
+            if ((man ? m : f) && !out.contains(v) && v.getLocale() != null && "en".equals(v.getLocale().getLanguage())) out.add(v);
+        }
+        return out;
+    }
+
+    /** Sets the voice for a key (m1..m3, f1..f3); returns how it was found, for the settings page and the diary. */
+    private static String useVoice(Context c, TextToSpeech t, String key) {
+        boolean man = !key.startsWith("f");
+        int i = Math.max(0, Math.min(2, key.length() > 1 ? key.charAt(1) - '1' : 0));
+        List<android.speech.tts.Voice> vs = voicesOf(t, man);
+        String how;
+        if (i < vs.size()) {                                          // a voice of its own
+            t.setVoice(vs.get(i)); t.setPitch(1f); t.setSpeechRate(1f);
+            how = vs.get(i).getName();
+        } else if (!vs.isEmpty()) {                                   // fewer voices than choices: one of them, a little deeper or lighter
+            t.setVoice(vs.get(i % vs.size())); t.setPitch(i == 1 ? 0.88f : 1.1f); t.setSpeechRate(1f);
+            how = vs.get(i % vs.size()).getName() + " (pitch changed)";
+        } else {                                                      // no such voices: the engine's own voice, deeper or lighter
+            try { if (t.getDefaultVoice() != null) t.setVoice(t.getDefaultVoice()); } catch (Exception ignored) {}
+            float[] p = man ? new float[]{0.78f, 0.66f, 0.9f} : new float[]{1.08f, 0.98f, 1.2f};
+            t.setPitch(p[i]); t.setSpeechRate(0.97f);
+            how = "the unit's own voice (pitch changed)";
+        }
+        if (!how.equals(voiceShown)) { voiceShown = how; Diag.log("welcome", "voice " + key + ": " + how); }
+        return how;
+    }
+
+    /** Whether the chosen voice is one of the unit's own men's / women's voices (for the settings page). */
+    static void describeVoice(Context c, java.util.function.Consumer<String> then) {
+        String key = voice(c);
+        Runnable go = () -> { try { then.accept(useVoice(c, tts, key)); } catch (Exception e) { then.accept(""); } };
+        if (tts != null && ttsReady) { ui.post(go); return; }
+        if (ttsFailed) { then.accept(""); return; }
         try {
-            final TextToSpeech[] t = new TextToSpeech[1];
-            t[0] = new TextToSpeech(c.getApplicationContext(), status -> {
-                boolean ok = status == TextToSpeech.SUCCESS;
-                ui.post(() -> then.accept(ok));
-                try { t[0].shutdown(); } catch (Exception ignored) {}
+            tts = new TextToSpeech(c.getApplicationContext(), status -> {
+                if (status == TextToSpeech.SUCCESS) {
+                    ttsReady = true;
+                    try { tts.setAudioAttributes(attrs(AudioAttributes.CONTENT_TYPE_SPEECH)); } catch (Exception ignored) {}
+                    ui.post(go);
+                } else { ttsFailed = true; ui.post(() -> then.accept("")); }
             });
-        } catch (Exception e) { then.accept(false); }
+        } catch (Exception e) { ttsFailed = true; then.accept(""); }
     }
 
     private static void own(Context c) {
