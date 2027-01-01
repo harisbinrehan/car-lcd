@@ -70,6 +70,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private String appliedAccent = "";        // and the accent colour (2.31)
     private String appliedBg;                 // and its background (null: a static theme's own)
     private String appliedBgTime;             // 2.25: day, night or auto for the background (Themes page)
+    private boolean appliedBigAuto;           // 2.36: the big Android Auto map in Glass (Car LCD settings)
     private boolean appliedCar = true;        // 2.32: the car shown in a static theme (Car LCD settings)
 
     private TextView txtTime, txtAmpm, txtGreeting, txtDate, txtSpeed, txtHeadingCard, txtHeadingDeg;
@@ -292,6 +293,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         launchOn(R.id.tile_radio, PKG_RADIO);
         launchOn(R.id.tile_bt, PKG_BT);
         // these two have no normal launcher entry of their own, so open the exact screen
+        bigAuto();
         componentOn(R.id.tile_auto, PKG_AUTO, PKG_AUTO + ".AndroidAuto");
         if (mapTile != null) mapTile.release();                 // the screen before a light/dark rebuild
         mapTile = MapTile.attach(this, findViewById(R.id.tile_auto));
@@ -1123,6 +1125,19 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         recreate();
     }
 
+    /** 2.36, the owner: "bigger android auto" in the Glass layouts (Car LCD settings › Look, f_aa_big, off; needs the
+     *  map on the tile). The dock's Android Auto tile leaves (the other apps spread out) and the big panel in the space
+     *  right of the car becomes the Android Auto tile: same id, tap and map. Off, the layout is as it always was. */
+    private void bigAuto() {
+        appliedBigAuto = ThemeStore.flag(this, "f_aa_big", false);
+        View big = findViewById(R.id.tile_auto_big);
+        if (big == null || !appliedBigAuto || !ThemeStore.flag(this, "f_map", true)) return;
+        View small = findViewById(R.id.tile_auto);
+        if (small != null) { small.setVisibility(View.GONE); small.setId(View.NO_ID); }
+        big.setId(R.id.tile_auto);
+        big.setVisibility(View.VISIBLE);
+    }
+
     // ---------- lifecycle ----------
 
     @Override
@@ -1133,6 +1148,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 || !java.util.Objects.equals(ThemeStore.background(this, appliedMode), appliedBg)
                 || !ThemeStore.bgTime(this).equals(appliedBgTime)
                 || ThemeStore.flag(this, "f_car", true) != appliedCar
+                || ThemeStore.flag(this, "f_aa_big", false) != appliedBigAuto
                 || !ThemeStore.accent(this).equals(appliedAccent)) {
             HomeExtras.captureFade(this);
             recreate();

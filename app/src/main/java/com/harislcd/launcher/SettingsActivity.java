@@ -29,6 +29,8 @@ public class SettingsActivity extends AppCompatActivity {
             {"f_glow", "Album-art glow", "A soft light along the bottom of the screen in the colour of the song's artwork.", true},
             {"f_map", "Map on the Android Auto tile", "A live map of where you are inside the Android Auto tile (a tap still "
                     + "opens Android Auto). The map comes from OpenStreetMap over the internet and is kept on the unit.", true},
+            {"f_aa_big", "Big Android Auto map", "In the Glass layouts: the map fills the space right of the car and "
+                    + "takes the Android Auto tile's place in the dock. Needs the map above.", false},
             {"f_car", "The car on the home screen", "In every theme and moving layout. Off, the background shows whole and "
                     + "sharp; on, a static theme's photo is softly blurred behind the car so the car stands out.", true},
             {"f_dust", "Dust and spray on the road", "In the moving backgrounds: the dust, snow or water the wheels throw "
@@ -362,7 +364,7 @@ public class SettingsActivity extends AppCompatActivity {
 
         // ---- look
         LinearLayout look = card(right, "Look");
-        for (Object[] s : SWITCHES) if (s[0].equals("f_car") || s[0].equals("f_fade") || s[0].equals("f_glow") || s[0].equals("f_map") || s[0].equals("f_dust")) toggle(look, s);
+        for (Object[] s : SWITCHES) if (s[0].equals("f_car") || s[0].equals("f_fade") || s[0].equals("f_glow") || s[0].equals("f_map") || s[0].equals("f_aa_big") || s[0].equals("f_dust")) toggle(look, s);
         look.addView(sub("Accent colour (icons, buttons, dials; every theme)"));
         LinearLayout acc = new LinearLayout(this);
         String curAcc = ThemeStore.accent(this);

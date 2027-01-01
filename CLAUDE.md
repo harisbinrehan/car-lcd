@@ -256,6 +256,11 @@ Developer options on the unit: long-press **Settings** in this launcher.
     still needs a report sent while Android Auto plays. The map needs internet, which the unit lacks while wireless
     Android Auto uses its Wi-Fi (2.34 shows what it kept).
   - `tools/test/emu.sh set` takes `EXTRA` (raw pref lines), used for car-off sweeps.
+  **2.36, the owner on 2027-01-01** (a photo of Glass · Front: "Give an option for bigger android auto in this theme. When
+  off theme will remain as it is"): **Big Android Auto map** (Car LCD settings › Look, pref `f_aa_big`, off; needs
+  `f_map`). In both Glass layouts a hidden panel `tile_auto_big` (`layouts.py` `dbig`: 340 dp wide under the speed pill,
+  down to the dock, clear of the car) is shown by `MainActivity.bigAuto`, which hides the dock's Android Auto tile and
+  gives the panel the id `tile_auto`, so its tap and `MapTile` are the tile's own. Picked up on return (`appliedBigAuto`).
 - `ThemeStore` — 38 static themes + 4 dynamic layouts (2 since 2.21, Atlas's two since 2.32; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `bg_<theme>` = the background chosen for a theme or layout, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature

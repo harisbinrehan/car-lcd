@@ -42,6 +42,10 @@ button is remapped, so nothing in the unit's own software is changed.
   weather, and a big live map (tap: Android Auto) with Home / Work above the player.
 - **Dust on the road** can be switched off (Car LCD settings › Look).
 
+**New in 2.36**
+- **Big Android Auto map** (Car LCD settings › Look, off by default): in the Glass layouts the map fills the space to the
+  right of the car, and a tap on it opens Android Auto. Off, the layout stays as it was.
+
 **New in 2.35**
 - The Settings tile on the home screen opens Car LCD settings; its "Unit settings" button opens the unit's own.
 - "The car on the home screen" off now hides the car in the moving layouts too (its lights, guide lines and dust go

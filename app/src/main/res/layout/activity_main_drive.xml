@@ -34,6 +34,12 @@
 <TextView android:id="@+id/txt_heading_deg" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textSize="13sp" android:textColor="?attr/cMuted" android:includeFontPadding="false" android:layout_marginStart="10dp"/>
 </LinearLayout>
 </LinearLayout>
+<FrameLayout android:id="@+id/tile_auto_big" android:layout_width="340dp" android:layout_height="match_parent" android:layout_gravity="top|end" android:layout_marginTop="152dp" android:layout_marginBottom="108dp" android:visibility="gone" android:background="@drawable/tile_bg" android:clickable="true" android:focusable="true" android:contentDescription="Android Auto">
+<LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false" android:layout_gravity="bottom|start" android:layout_margin="18dp" android:gravity="center_vertical">
+<ImageView android:layout_width="34dp" android:layout_height="34dp" android:src="@drawable/ic_aa" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Android Auto" android:textSize="18sp" android:textColor="?attr/cFg" android:includeFontPadding="false" android:layout_marginStart="12dp" android:fontFamily="sans-serif-medium"/>
+</LinearLayout>
+</FrameLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="96dp" android:orientation="horizontal" android:baselineAligned="false" android:background="@drawable/glass_bg" android:layout_gravity="bottom" android:padding="6dp" android:gravity="center_vertical">
 <LinearLayout android:id="@+id/np_root" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false" android:gravity="center_vertical" android:minHeight="80dp" android:background="@drawable/focus_bg" android:clickable="true" android:focusable="false" android:layout_weight="1.22" android:paddingStart="8dp" android:paddingEnd="2dp">
 <FrameLayout android:layout_width="54dp" android:layout_height="54dp" android:background="@drawable/tile_bg">

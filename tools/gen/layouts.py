@@ -576,13 +576,18 @@ dnp=np(w="0dp",h="match_parent",art=True,weight="1.22",side=64,play=76,bg=BL,ext
 dapps=L([cellx(k,13) for k in ["radio","bt","aa","eq","yt","apps"]],w="0dp",h="match_parent",extra='android:layout_weight="1.78"')
 dbottom=L([dnp,V("1dp","56dp","?attr/cHair",'android:layout_gravity="center_vertical" android:layout_marginStart="8dp" android:layout_marginEnd="8dp"'),dapps],h="96dp",
           extra=f'{GLASS} android:layout_gravity="bottom" android:padding="6dp" android:gravity="center_vertical"')
+# 2.36, the owner: "bigger android auto" in Glass (Car LCD settings › Look, f_aa_big, off): this panel fills the space
+# under the speed pill, right of the car (at 1280 dp: 340 dp wide, clear of the car's right edge at 904 dp). Hidden
+# here; MainActivity.bigAuto shows it, takes the dock's Android Auto tile away and gives it the tile's id (and map).
+dbig=F([L([I("ic_aa",34),T("Android Auto",18,extra=f'{ms(12)} {MED}')],w="wrap_content",extra='android:layout_gravity="bottom|start" android:layout_margin="18dp" android:gravity="center_vertical"')],
+       w="340dp",h="match_parent",id="tile_auto_big",extra=f'android:layout_gravity="top|end" android:layout_marginTop="152dp" android:layout_marginBottom="108dp" android:visibility="gone" android:background="@drawable/tile_bg" {CLICK} android:contentDescription="Android Auto"')
 scene='<com.harislcd.launcher.SceneView android:id="@+id/scene_view" android:layout_width="match_parent" android:layout_height="match_parent" />\n'
 front='<com.harislcd.launcher.SceneView android:layout_width="match_parent" android:layout_height="match_parent" android:tag="front" android:clickable="false" android:focusable="false" android:importantForAccessibility="no" />\n'
 # the car stands a little way back on the road (2.17), in the middle of the screen (2.19): 528 x 297 dp at (376, 226),
 # as SceneView.CAR_L/T/W/H expects
 dcar=f'<com.harislcd.launcher.CarView android:id="@+id/car_view" android:layout_width="528dp" android:layout_height="297dp" android:contentDescription="Toyota Vitz" android:focusable="true" android:layout_gravity="top|start" android:layout_marginStart="376dp" android:layout_marginTop="226dp"/>\n'
 open(f"{R}/layout/activity_main_drive.xml","w").write('<?xml version="1.0" encoding="utf-8"?>\n'+F([scene,dcar,front,
-     F([dtop,dchip,dinst,dbottom],h="match_parent",extra='android:padding="18dp"')],h="match_parent",extra=f'{NS} android:background="@drawable/screen_bg"'))
+     F([dtop,dchip,dinst,dbig,dbottom],h="match_parent",extra='android:padding="18dp"')],h="match_parent",extra=f'{NS} android:background="@drawable/screen_bg"'))
 x,y,cw,ch=ATLAS_CAR
 acar=f'<com.harislcd.launcher.CarView android:id="@+id/car_view" android:layout_width="{cw}dp" android:layout_height="{ch}dp" android:contentDescription="Toyota Vitz" android:focusable="true" android:layout_gravity="top|start" android:layout_marginStart="{x}dp" android:layout_marginTop="{y}dp"/>\n'
 open(f"{R}/layout/activity_main_drive_atlas.xml","w").write('<?xml version="1.0" encoding="utf-8"?>\n'+F([scene,acar,front,
