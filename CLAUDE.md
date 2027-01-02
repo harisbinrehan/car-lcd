@@ -273,6 +273,13 @@ Developer options on the unit: long-press **Settings** in this launcher.
     (`SceneView.GF_L/T/W/H`), 0.88 of before, centred, the horizon kept at 293.5 dp so it stands further down the same
     road. The layout is shared with Glass · Behind (which keeps 528 x 297 at (376, 226)), so `findCar` sets the car view's
     size and margins for the front pose outside Atlas; the Themes-page preview uses the same box.
+  **2.38, the owner on 2027-01-02** ("The dust feature is still not working"; the car "on the right side ... it should
+  remain in the middle ... but ... a bit behind"):
+  - **Glass · Front's car** is shrunk about its front, not the box's middle: 465 x 262 dp at (389, 234), the number plate
+    at x 485 dp as in the layout's place (2.37's (408, 234) moved the front 18 dp right). `findCar` sets the start margin
+    too (the layouts give the car `layout_marginStart`, which wins over `leftMargin` when Android resolves margins again).
+  - **Dust** also takes off the tarmac patches (`drawRoadDetail`): the light ones sliding past read as dust over the
+    photo and city backgrounds, which have no sand or spray.
 - `ThemeStore` — 38 static themes + 4 dynamic layouts (2 since 2.21, Atlas's two since 2.32; 10 in 2.19 and 2.20), each x light/dark; modes `auto` (car lights) / `sun` (dark from sunset to sunrise,
   `Sun.java`, offline from the last GPS position rounded to ~10 km, prefs `sun_lat`/`sun_lon`) / `light` / `dark`;
   prefs file `carlcd` (keys `theme`, `mode`, `bg_<theme>` = the background chosen for a theme or layout, `favourites` = Apps page, `theme_favs`, `theme_deleted`, feature

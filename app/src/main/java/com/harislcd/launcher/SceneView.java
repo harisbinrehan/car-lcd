@@ -111,7 +111,10 @@ public class SceneView extends View {
     // Glass · Behind, so findCar sets the car view to this): 0.88 of the size, still centred at 640 dp, and placed so the
     // horizon stays where it was (horizon = top + width / PIC_W x 75.1 for the front camera: 293.5 dp), so the car
     // stands further down the same road.
-    static final float GF_L = 408f, GF_T = 234f, GF_W = 465f, GF_H = 262f;
+    // 2.38: shrunk about the car's front (its number plate stays at x 485 dp, as in the layout's place), not about the
+    // middle of the box: shrunk about the middle (2.37, left 408) the front moved 18 dp right, and the owner saw the car
+    // "on the right side"
+    static final float GF_L = 389f, GF_T = 234f, GF_W = 465f, GF_H = 262f;
     private boolean glassFront;         // the front pose outside Atlas: set from the pose name, checked in findCar
     // the car in the Atlas arrangement (2.32; layouts.py ATLAS_CAR): the middle column between the rail and the map
     static final float ATLAS_L = 193f, ATLAS_T = 96f, ATLAS_W = 622f, ATLAS_H = 350f;
@@ -794,7 +797,7 @@ public class SceneView extends View {
             carBox.set(left, m.topMargin, left + m.width, m.topMargin + m.height);
             photoL = midL - ATLAS_PHOTO_PAD * s;
             photoR = midR + ATLAS_PHOTO_PAD * s;
-            if (m.leftMargin != left) { m.leftMargin = left; v.post(v::requestLayout); }
+            if (m.leftMargin != left || m.getMarginStart() != left) { m.leftMargin = left; m.setMarginStart(left); v.post(v::requestLayout); }
             carView = (CarView) v;
             carView.setPaced(true);
             carView.setReverse(isReversingShown());
@@ -807,8 +810,10 @@ public class SceneView extends View {
             ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
             int l = Math.round(GF_L * s), t = Math.round(GF_T * s), cw = Math.round(GF_W * s), ch = Math.round(GF_H * s);
             carBox.set(l, t, l + cw, t + ch);
-            if (m.leftMargin != l || m.topMargin != t || m.width != cw || m.height != ch) {
-                m.leftMargin = l; m.topMargin = t; m.width = cw; m.height = ch;
+            if (m.leftMargin != l || m.getMarginStart() != l || m.topMargin != t || m.width != cw || m.height != ch) {
+                // the layout gives the car layout_marginStart: a start margin wins over leftMargin whenever Android
+                // resolves the margins again, so both are set
+                m.leftMargin = l; m.setMarginStart(l); m.topMargin = t; m.width = cw; m.height = ch;
                 v.post(v::requestLayout);
             }
             carView = (CarView) v;
@@ -1992,9 +1997,12 @@ public class SceneView extends View {
             float z = (float) (seamPos(kk) - dist);
             decal(c, roadFar + 0.35f, roadNear - 0.35f, z, z + 0.16f, seam);
         }
-        // patches of older and newer tarmac
+        // patches of older and newer tarmac: the light ones sliding past read as dust on the road (2.38, the owner:
+        // "The dust feature is still not working" over a mosque photo, where no sand or spray is drawn), so the dust
+        // switch takes them off too
         float gap = 21f;
         k0 = (long) Math.floor((dist + zmin(110f, 30f)) / gap); k1 = (long) Math.ceil((dist + zmax(110f, 30f)) / gap);
+        if (!dustOn) k1 = k0 - 1;
         for (long kk = k0; kk <= k1; kk++) {
             int k = (int) kk;
             if (rnd(k, 81) > 0.45f) continue;

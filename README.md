@@ -42,6 +42,10 @@ button is remapped, so nothing in the unit's own software is changed.
   weather, and a big live map (tap: Android Auto) with Home / Work above the player.
 - **Dust on the road** can be switched off (Car LCD settings › Look).
 
+**New in 2.38**
+- Dust off also clears the light patches that slide along the road on every background.
+- Glass · Front: the car's front stays where it was before; the car is smaller behind it, further back on the road.
+
 **New in 2.37**
 - The dust switch works at once: before, a change in Car LCD settings showed only after the home screen was rebuilt.
 - The welcome plays the same chime as the goodbye instead of speaking a greeting (the spoken greeting can still be
