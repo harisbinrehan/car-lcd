@@ -279,7 +279,7 @@ public class SettingsActivity extends AppCompatActivity {
         LinearLayout snd = new LinearLayout(this);
         String cur = Welcome.sound(this);
         String[] sk = {"voice", "chime", "own", "none"};
-        String[] sn = {"Your name spoken", "Chime", "Your own sound", "None"};
+        String[] sn = {"Your name spoken", "Chime (as goodbye)", "Your own sound", "None"};
         for (int i = 0; i < sk.length; i++) {
             final String k = sk[i];
             TextView p = Ui.pill(this, sn[i], k.equals(cur));

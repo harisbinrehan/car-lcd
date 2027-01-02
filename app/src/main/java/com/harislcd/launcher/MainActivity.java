@@ -1125,6 +1125,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         recreate();
     }
 
+    private static void readSceneSwitches(View v) {
+        if (v instanceof SceneView) ((SceneView) v).readSwitches();
+        else if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) readSceneSwitches(((android.view.ViewGroup) v).getChildAt(i));
+    }
+
     /** 2.36, the owner: "bigger android auto" in the Glass layouts (Car LCD settings › Look, f_aa_big, off; needs the
      *  map on the tile). The dock's Android Auto tile leaves (the other apps spread out) and the big panel in the space
      *  right of the car becomes the Android Auto tile: same id, tap and map. Off, the layout is as it always was. */
@@ -1154,6 +1159,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             recreate();
             return;
         }
+        readSceneSwitches(findViewById(android.R.id.content));            // dust, traffic: changed while away
         Diag.log("home", "shown");
         front = this;
         Welcome.maybeShow(this);                  // 2.31: the welcome, when the car has just started

@@ -42,6 +42,12 @@ button is remapped, so nothing in the unit's own software is changed.
   weather, and a big live map (tap: Android Auto) with Home / Work above the player.
 - **Dust on the road** can be switched off (Car LCD settings › Look).
 
+**New in 2.37**
+- The dust switch works at once: before, a change in Car LCD settings showed only after the home screen was rebuilt.
+- The welcome plays the same chime as the goodbye instead of speaking a greeting (the spoken greeting can still be
+  chosen in Car LCD settings › Welcome).
+- Glass · Front: the car stands a little further back on the road.
+
 **New in 2.36**
 - **Big Android Auto map** (Car LCD settings › Look, off by default): in the Glass layouts the map fills the space to the
   right of the car, and a tap on it opens Android Auto. Off, the layout stays as it was.

@@ -35,7 +35,7 @@ import java.util.Locale;
  * When is "the car starts"? The unit has no ignition signal for apps, so: the app starting in the first minutes after
  * the unit boots, or the screen coming on after it was off for a while (units that sleep with the ignition instead of
  * shutting down). Prefs: `welcome` (on), `welcome_gap` (minutes the car must have been off: 0 = every start),
- * `welcome_sound` (voice / chime / own / none), `welcome_voice` (m1..m3 men, f1..f3 women; m1 by default, the owner in
+ * `welcome_sound` (voice / chime / own / none; chime, the goodbye's sound, by default since 2.37), `welcome_voice` (m1..m3 men, f1..f3 women; m1 by default, the owner in
  * 2.32: "the default audio should be of man"), `user_name` (kept on the unit only, never logged).
  *
  * And "switched off"? Android's shutdown notice, and any setting of the unit whose name says ACC (the ignition line)
@@ -103,7 +103,18 @@ final class Welcome {
     static boolean on(Context c) { return prefs(c).getBoolean("welcome", true); }
     static boolean goodbyeOn(Context c) { return prefs(c).getBoolean("goodbye", true); }
     static String name(Context c) { return prefs(c).getString("user_name", ""); }
-    static String sound(Context c) { return prefs(c).getString("welcome_sound", "voice"); }
+    /** 2.37, the owner: "it shouldn't have the welcome note. Instead it should have the same sound as it has on the
+     *  good bye": the chime (the goodbye's two falling notes) is the default, and a spoken greeting chosen before is
+     *  turned into it once (`welcome_snd37`). The spoken greeting can still be picked again in Car LCD settings. */
+    static String sound(Context c) {
+        SharedPreferences p = prefs(c);
+        if (!p.getBoolean("welcome_snd37", false)) {
+            SharedPreferences.Editor e = p.edit().putBoolean("welcome_snd37", true);
+            if ("voice".equals(p.getString("welcome_sound", "chime"))) e.putString("welcome_sound", "chime");
+            e.apply();
+        }
+        return p.getString("welcome_sound", "chime");
+    }
     static int gap(Context c) { return prefs(c).getInt("welcome_gap", 0); }
     static String voice(Context c) { return prefs(c).getString("welcome_voice", "m1"); }
     static final String[] VOICE_KEYS = {"m1", "m2", "m3", "f1", "f2", "f3"};
@@ -379,7 +390,7 @@ final class Welcome {
         if (mode == WelcomeView.GOODBYE) { chime(true); return; }
         if ("own".equals(s) && ownSound(c).length() > 0) { own(c); return; }
         if ("voice".equals(s)) { speak(c); return; }
-        chime(false);
+        chime(true);
     }
 
     private static AudioAttributes attrs(int content) {
@@ -397,7 +408,7 @@ final class Welcome {
         String n = name(c).trim();
         // no comma before the name: the engines read one as a pause ("Good afternoon ... Haris", the owner in 2.33)
         String words = WelcomeView.greeting() + (n.isEmpty() ? "" : " " + n);
-        withTts(app, () -> say(app, words, delay), () -> chime(false));
+        withTts(app, () -> say(app, words, delay), () -> chime(true));
     }
 
     private static void say(Context c, String words, long delay) {
@@ -405,8 +416,8 @@ final class Welcome {
             try {
                 useVoice(c, tts, voice(c));
                 int r = tts.speak(words, TextToSpeech.QUEUE_FLUSH, null, "welcome");
-                if (r != TextToSpeech.SUCCESS) { Diag.log("welcome", "voice failed, chime"); chime(false); }
-            } catch (Exception e) { chime(false); }
+                if (r != TextToSpeech.SUCCESS) { Diag.log("welcome", "voice failed, chime"); chime(true); }
+            } catch (Exception e) { chime(true); }
         }, delay);
     }
 
@@ -487,10 +498,11 @@ final class Welcome {
             mp.start();
             final MediaPlayer me = mp;
             ui.postDelayed(() -> { if (mp == me) { try { me.stop(); me.release(); } catch (Exception ignored) {} mp = null; } }, 20_000);
-        } catch (Exception e) { Diag.err("welcome", "own sound", e); chime(false); }
+        } catch (Exception e) { Diag.err("welcome", "own sound", e); chime(true); }
     }
 
-    /** Two soft bell notes made here (no sound file): rising for hello, falling for goodbye. */
+    /** Two soft bell notes made here (no sound file): falling, for the goodbye and (since 2.37, the owner) the welcome too;
+     *  `down` false, rising, is no longer used. */
     static void chime(boolean down) {
         new Thread(() -> {
             int rate = 44100;

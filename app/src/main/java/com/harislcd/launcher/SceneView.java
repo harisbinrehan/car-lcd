@@ -107,6 +107,12 @@ public class SceneView extends View {
 
     /** Where the drive layout puts the car (dp): left, top, width, height. Moved back (smaller, higher) in 2.17. */
     static final float CAR_L = 376f, CAR_T = 226f, CAR_W = 528f, CAR_H = 297f;
+    // 2.37, the owner: "In glass front theme move the car a bit behind". Glass · Front only (the layout is shared with
+    // Glass · Behind, so findCar sets the car view to this): 0.88 of the size, still centred at 640 dp, and placed so the
+    // horizon stays where it was (horizon = top + width / PIC_W x 75.1 for the front camera: 293.5 dp), so the car
+    // stands further down the same road.
+    static final float GF_L = 408f, GF_T = 234f, GF_W = 465f, GF_H = 262f;
+    private boolean glassFront;         // the front pose outside Atlas: set from the pose name, checked in findCar
     // the car in the Atlas arrangement (2.32; layouts.py ATLAS_CAR): the middle column between the rail and the map
     static final float ATLAS_L = 193f, ATLAS_T = 96f, ATLAS_W = 622f, ATLAS_H = 350f;
     // 2.33: Atlas's middle column (layouts.py atlas(): padding 14 + rail 128 + margin 12 on the left; margin 12 + the right
@@ -264,6 +270,7 @@ public class SceneView extends View {
         this.photoKey = ThemeStore.isReal(worldKey) && worldOf(worldKey) >= 0 ? worldKey : null;
         this.dark = dark;
         setPose(pose);
+        glassFront = "front".equals(pose);
         this.front = a != null && "front".equals(String.valueOf(getTag()));
         textP.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         textP.setTextAlign(Paint.Align.CENTER);
@@ -788,6 +795,22 @@ public class SceneView extends View {
             photoL = midL - ATLAS_PHOTO_PAD * s;
             photoR = midR + ATLAS_PHOTO_PAD * s;
             if (m.leftMargin != left) { m.leftMargin = left; v.post(v::requestLayout); }
+            carView = (CarView) v;
+            carView.setPaced(true);
+            carView.setReverse(isReversingShown());
+            return;
+        }
+        if (glassFront && mid == null && v instanceof CarView && v.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            // Glass · Front: the car a little further back than the layout's place (shared with Glass · Behind), set
+            // before the first background build so the road is drawn once, under it
+            float s = getResources().getDisplayMetrics().density;
+            ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+            int l = Math.round(GF_L * s), t = Math.round(GF_T * s), cw = Math.round(GF_W * s), ch = Math.round(GF_H * s);
+            carBox.set(l, t, l + cw, t + ch);
+            if (m.leftMargin != l || m.topMargin != t || m.width != cw || m.height != ch) {
+                m.leftMargin = l; m.topMargin = t; m.width = cw; m.height = ch;
+                v.post(v::requestLayout);
+            }
             carView = (CarView) v;
             carView.setPaced(true);
             carView.setReverse(isReversingShown());
@@ -1762,13 +1785,20 @@ public class SceneView extends View {
         invalidate();
     }
 
+    /** The owner's switches: traffic (Themes page), dust and the car (Car LCD settings). Read when the window shows
+     *  again and, since 2.37, by MainActivity.onResume: a switch changed in Car LCD settings did not reach
+     *  the scene on Back (the owner: "Dust feature isn't working"; the window's visibility was not re-sent). */
+    void readSwitches() {
+        trafficOn = ThemeStore.flag(getContext(), "f_traffic", true);
+        dustOn = ThemeStore.flag(getContext(), "f_dust", true);
+        carOn = ThemeStore.flag(getContext(), "f_car", true);
+    }
+
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
         lastNanos = 0;
-        if (visibility == VISIBLE) trafficOn = ThemeStore.flag(getContext(), "f_traffic", true);   // set on the Themes page
-        if (visibility == VISIBLE) dustOn = ThemeStore.flag(getContext(), "f_dust", true);         // set in Car LCD settings
-        if (visibility == VISIBLE) carOn = ThemeStore.flag(getContext(), "f_car", true);
+        if (visibility == VISIBLE) readSwitches();
         if (visibility == VISIBLE && BuildConfig.DEBUG)                 // tests: "idx lane z same;..." parks vehicles
             vehTest = getContext().getSharedPreferences("carlcd", Context.MODE_PRIVATE).getString("veh_test", null);
         if (visibility == VISIBLE) kick(); else removeCallbacks(tick);
@@ -3965,7 +3995,8 @@ public class SceneView extends View {
             v.carBox.set(ATLAS_L * s, ATLAS_T * s, (ATLAS_L + ATLAS_W) * s, (ATLAS_T + ATLAS_H) * s);
             v.photoL = (ATLAS_MID_L - ATLAS_PHOTO_PAD) * s;
             v.photoR = (1280f - ATLAS_MID_INSET + ATLAS_PHOTO_PAD) * s;
-        } else v.carBox.set(CAR_L * s, CAR_T * s, (CAR_L + CAR_W) * s, (CAR_T + CAR_H) * s);
+        } else if ("front".equals(pose)) v.carBox.set(GF_L * s, GF_T * s, (GF_L + GF_W) * s, (GF_T + GF_H) * s);
+        else v.carBox.set(CAR_L * s, CAR_T * s, (CAR_L + CAR_W) * s, (CAR_T + CAR_H) * s);
         v.layoutCamera();
         v.dist = 37.0;
         v.time = 4.2f;
